@@ -1,17 +1,17 @@
 /**
  * 三角色统一入口分流（classic script，IIFE 自包含）
  * ==================================================================
- * 独立 App 用统一「我的课堂」页，按登录态 role 决定展示哪份列表：
- *   teacher / platform_admin / admin → 教师工作台（排期 → 开课）
- *   student                          → 学生工作台（预约 / 课堂号 → 加入）
+ * 独立 App 用统一「我的课堂」页，按登录�role 决定展示哪份列表�
+ *   teacher / platform_admin / admin �教师工作台（排期 �开课）
+ *   student                          �学生工作台（预约 / 课堂��加入�
  *
- * ★ P1 增强：深链构建
- *   - classroomDeepLink(scheduleId)      → 统一进课堂（课堂页按登录态取 role）
- *   - prepDeepLink(scheduleId, role)     → 课前检测（学生带 mode=student）
- *   - params()                            → 解析 URL 参数，支持通知/二维码直达
+ * �P1 增强：深链构�
+ *   - classroomDeepLink(scheduleId)      �统一进课堂（课堂页按登录态取 role�
+ *   - prepDeepLink(scheduleId, role)     �课前检测（学生�mode=student�
+ *   - params()                            �解析 URL 参数，支持通知/二维码直�
  *
- * 课堂页 URL 契约（与 classroom.html / classroom-prep.html 一致）：
- *   classroom.html?scheduleId=<key>           第1课次裸id，第2起 "<id>~N"
+ * 课堂�URL 契约（与 classroom.html / classroom-prep.html 一致）�
+ *   classroom.html?scheduleId=<key>           �课次裸id，第2�"<id>~N"
  *   classroom-prep.html?scheduleId=<key>[&mode=student]
  */
 (function (global) {
@@ -21,12 +21,12 @@
     teacher: 'teacher.html',
     platform_admin: 'teacher.html',
     student: 'student.html',
-    // 2026-11-26 用户拍板：App 端无 platform 登录；admin 走教师工作台。
-    // www 不同步 admin.html，原值会让租户管理员登录后落到 404（见 FP-009）。
+    admin: 'ops.html'   // 轻运营台；完整重后台仍在主站 admin.html
+    // www 不同�admin.html，原值会让租户管理员登录后落�404（见 FP-009）�
     admin: 'teacher.html'
   };
   var ROLE_LABEL = {
-    teacher: '教师', platform_admin: '平台管理员', student: '学生', admin: '管理员'
+    teacher: '教师', platform_admin: '平台管理�, student: '学生', admin: '管理�
   };
 
   function currentUser() {
@@ -66,13 +66,13 @@
 
   function enc(s) { return encodeURIComponent(String(s == null ? '' : s)); }
 
-  /** 统一进课堂：课堂页按登录态取 role，不信任 URL role（配合 FP-001） */
+  /** 统一进课堂：课堂页按登录态取 role，不信任 URL role（配�FP-001�*/
   function classroomDeepLink(scheduleId) {
     if (!scheduleId) return '';
     return 'classroom.html?scheduleId=' + enc(scheduleId);
   }
 
-  /** 课前检测：学生带 mode=student，教师/管理员用缺省教师模式 */
+  /** 课前检测：学生�mode=student，教�管理员用缺省教师模式 */
   function prepDeepLink(scheduleId, role) {
     if (!scheduleId) return '';
     var r = role || currentRole();

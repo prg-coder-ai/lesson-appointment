@@ -81,10 +81,10 @@
           ops: true
         },
         admin: {
-          title: '课堂运营管理',
-          desc: '临时建课、加学员、巡课、强制结课、发通知等轻运营能力。',
-          target: 'admin.html',
-          ops: true
+          title: '课堂轻运营',
+          desc: '本站仅提供巡课、复制链接、发通知、强制结课等轻运营能力；完整管理后台请回主站。',
+          target: 'ops.html',
+          cta: '进入轻运营台'
         }
       };
       var v = views[info.role] || { title: '课堂', desc: '未识别的角色。', target: 'login.html' };
@@ -93,7 +93,7 @@
         '<div class="mc-card">' +
           '<h2>' + v.title + '</h2>' +
           '<p>' + v.desc + '</p>' +
-          '<a class="mc-btn" href="' + v.target + '">进入工作台</a>' +
+          '<a class="mc-btn" href="' + v.target + '">' + (v.cta || '进入工作台') + '</a>' +
           (v.ops ? ' <a class="mc-btn" href="ops.html">轻运营（巡课/强结/分发）</a>' : '') +
         '</div>' +
         '<div class="mc-card">' +

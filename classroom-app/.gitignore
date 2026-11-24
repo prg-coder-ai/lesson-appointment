@@ -23,6 +23,9 @@ desktop/release*/
 # 依赖
 node_modules/
 
+# 发布脚本渲染的 nginx 中间产物
+deploy/.rendered-classroom-h5.conf
+
 # 本地环境覆盖
 .env
 .env.local

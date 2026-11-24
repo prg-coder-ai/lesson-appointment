@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>跳转中…</title>
+</head>
+<body>
+  <p>正在进入课堂轻运营台…</p>
+  <script>
+    // 独立站不提供完整管理后台；所有指向 admin.html 的历史引用统一落到 ops.html。
+    // 保留 query / hash，兼容 pageUrl() 自动携带的 tCode 等参数。
+    location.replace('ops.html' + location.search + location.hash);
+  </script>
+  <noscript><a href="ops.html">轻运营台</a></noscript>
+</body>
+</html>

@@ -64,8 +64,8 @@
       RR.prepDeepLink('sid', 'teacher'));
     add('深链', '角色 → 工作台映射',
       RR.targetFor('teacher') === 'teacher.html' && RR.targetFor('student') === 'student.html' &&
-      RR.targetFor('admin') === 'admin.html' && RR.targetFor('platform_admin') === 'teacher.html',
-      '教师/平台→teacher，学生→student，管理员→admin');
+      RR.targetFor('admin') === 'ops.html' && RR.targetFor('platform_admin') === 'teacher.html',
+      '教师/平台→teacher，学生→student，管理员→ops');
   }
 
   // ---------- 3) 补丁落位（fetch 真实产物文本） ----------
