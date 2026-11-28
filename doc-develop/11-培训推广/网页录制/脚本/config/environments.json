@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "active": "remote",
+  "environments": {
+    "remote": {
+      "label": "远端演示环境",
+      "baseUrl": "https://<远端主机>",
+      "entrypoints": {
+        "login": "/login.html",
+        "platform.home": "/platform_admin.html",
+        "admin.home": "/admin.html",
+        "admin.templates": "/admin.html#course-templates",
+        "teacher.home": "/teacher.html",
+        "student.home": "/student.html",
+        "teacher.list": "/teacher-list.html",
+        "teacher.info": "/teacherInfo.html",
+        "course.detail": "/course-detail.html",
+        "auditLog": "/auditLog.html"
+      },
+      "readiness": [
+        { "name": "登录页可渲染", "entry": "login", "expectTitle": "语言教学预约系统", "expectSelector": "login.form" },
+        { "name": "登录接口可用", "probe": "login.once" }
+      ],
+      "video": { "width": 1920, "height": 1080, "fps": 25, "codec": "h264", "pixFmt": "yuv420p", "crf": 20 },
+      "tolerances": {
+        "durationSeconds": 0.4,
+        "nodeLagSeconds": 0.3,
+        "dualDurationDeltaSeconds": 0.5,
+        "padLimitSeconds": 0.3,
+        "inputCharDelayMs": 90
+      },
+      "launch": {
+        "headless": false,
+        "extraArgs": [
+          "--disable-backgrounding-occluded-windows",
+          "--disable-renderer-backgrounding",
+          "--disable-background-timer-throttling"
+        ]
+      }
+    },
+    "local": {
+      "label": "本地开发环境",
+      "baseUrl": "http://<本机前端入口>",
+      "entrypoints": { "login": "/login.html" },
+      "readiness": [
+        { "name": "登录页可渲染", "entry": "login", "expectTitle": "语言教学预约系统", "expectSelector": "login.form" }
+      ],
+      "video": { "width": 1920, "height": 1080, "fps": 25, "codec": "h264", "pixFmt": "yuv420p", "crf": 20 },
+      "tolerances": {
+        "durationSeconds": 0.4,
+        "nodeLagSeconds": 0.3,
+        "dualDurationDeltaSeconds": 0.5,
+        "padLimitSeconds": 0.3,
+        "inputCharDelayMs": 90
+      },
+      "launch": { "headless": false, "extraArgs": [] }
+    }
+  }
+}

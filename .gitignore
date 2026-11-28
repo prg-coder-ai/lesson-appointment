@@ -147,3 +147,7 @@ cloudBased/classroom-service/classroom-service-1.0.0.jar
 # server-side key instance file: holds real JWT_SECRET / AES_KEY / HMAC_KEY.
 # never commit. copy deploy/keys.env.template instead.
 deploy/keys.env
+
+# local recording runtime
+.venv-video/
+config.local.json

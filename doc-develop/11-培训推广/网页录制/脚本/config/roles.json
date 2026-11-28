@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "roles": {
+    "platform_admin": {
+      "label": "平台管理员",
+      "entry": "login",
+      "identity": { "target": "login.role", "value": "platform_admin", "label": "平台管理员" },
+      "tenantCode": { "mode": "readonly", "expect": "platform" },
+      "landing": { "type": "url", "pattern": "platform_admin\\.html" },
+      "credentialKeys": ["account", "password"],
+      "forbiddenActions": []
+    },
+    "tenant_admin": {
+      "label": "租户管理员",
+      "entry": "login",
+      "identity": { "target": "login.role", "value": "tenant", "label": "租户端" },
+      "tenantCode": { "mode": "input", "from": "credential.tenantCode", "expectPattern": "^[a-z0-9_-]+$" },
+      "landing": { "type": "url", "pattern": "admin\\.html" },
+      "credentialKeys": ["account", "password", "tenantCode"],
+      "forbiddenActions": []
+    },
+    "teacher": {
+      "label": "教师",
+      "entry": "login",
+      "identity": { "target": "login.role", "value": "tenant", "label": "租户端" },
+      "tenantCode": { "mode": "input", "from": "credential.tenantCode" },
+      "landing": { "type": "url", "pattern": "teacher\\.html" },
+      "credentialKeys": ["account", "password", "tenantCode"],
+      "forbiddenActions": []
+    },
+    "student": {
+      "label": "学生",
+      "entry": "login",
+      "identity": { "target": "login.role", "value": "tenant", "label": "租户端" },
+      "tenantCode": { "mode": "input", "from": "credential.tenantCode" },
+      "landing": { "type": "url", "pattern": "student\\.html" },
+      "credentialKeys": ["account", "password", "tenantCode"],
+      "forbiddenActions": []
+    },
+    "guest": {
+      "label": "游客（未登录）",
+      "entry": "login",
+      "identity": null,
+      "tenantCode": null,
+      "landing": { "type": "url", "pattern": "teacher-list\\.html" },
+      "credentialKeys": [],
+      "forbiddenActions": ["composite.login", "input.typeText", "dialog.confirm", "file.upload"]
+    }
+  }
+}

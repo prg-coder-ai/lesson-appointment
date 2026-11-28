@@ -1,0 +1,8 @@
+{
+  "shot": "E98_S01",
+  "title": "时间轴超时示例",
+  "targetSeconds": 5.0,
+  "timeline": [
+    { "at": 0.0, "until": 9.0, "action": "hold", "duration": 9.0, "label": "超出目标时长" }
+  ]
+}
