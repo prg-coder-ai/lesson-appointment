@@ -76,7 +76,14 @@ def compute_fingerprint(payload: Any) -> str:
 # 动作表加载
 # --------------------------------------------------------------------------- #
 def load_raw_shot(shot: str) -> dict:
-    return _read_json(settings.DIR_ACTION / f"{shot}.json")
+    path = settings.DIR_ACTION / f"{shot}.json"
+    if not path.exists():
+        for sub in ("roles", "teacher", "student"):
+            candidate = settings.DIR_ACTION / sub / f"{shot}.json"
+            if candidate.exists():
+                path = candidate
+                break
+    return _read_json(path)
 
 
 def _normalize_step(item: dict, warnings: list[str], assertions: list[dict]) -> dict | None:
@@ -138,6 +145,33 @@ def _normalize_step(item: dict, warnings: list[str], assertions: list[dict]) -> 
         return {"at": at, "until": until, "action": "pointer.hover", "target": item.get("selector"), "params": {}, "label": label}
     if action == "click":
         return {"at": at, "until": until, "action": "pointer.click", "target": item.get("selector"), "params": {}, "label": label}
+    if action == "clickFirst":
+        return {
+            "at": at,
+            "until": until,
+            "action": "pointer.click",
+            "target": item.get("selector"),
+            "params": {"first": True},
+            "label": label,
+        }
+    if action == "waitVisible":
+        return {
+            "at": at,
+            "until": until,
+            "action": "wait.visible",
+            "target": item.get("selector"),
+            "params": {"timeoutMs": item.get("timeout", 15000)},
+            "label": label,
+        }
+    if action == "scrollTo":
+        return {
+            "at": at,
+            "until": until,
+            "action": "scroll.intoView",
+            "target": item.get("selector"),
+            "params": {},
+            "label": label,
+        }
     if action == "waitUrl":
         return {
             "at": at,

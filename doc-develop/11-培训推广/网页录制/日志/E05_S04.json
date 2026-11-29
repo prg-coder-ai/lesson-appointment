@@ -1,0 +1,146 @@
+{
+  "shot": "E05_S04",
+  "role": null,
+  "title": "第5集 5-4 学生端课程筛选",
+  "startedAt": "2026-11-28T22:49:32+08:00",
+  "url": "https://152.136.254.127",
+  "account": "",
+  "targetSeconds": 27.5,
+  "actualTargetSeconds": 27.5,
+  "overrun": false,
+  "durationSeconds": 27.52,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E05_S04.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E05_S04.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S04_frame_01_1.8s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S04_frame_02_15.1s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S04_frame_03_25.7s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 2.0,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "进入课程预订",
+      "action": "click",
+      "at": 0.6,
+      "spent": 0.813
+    },
+    {
+      "label": "等待筛选行渲染",
+      "action": "waitVisible",
+      "at": 1.4,
+      "spent": 0.984
+    },
+    {
+      "label": "输入课程名称",
+      "action": "type",
+      "at": 2.4,
+      "spent": 2.203
+    },
+    {
+      "label": "授课语言筛选",
+      "action": "selectOverlay",
+      "at": 4.6,
+      "spent": 2.797
+    },
+    {
+      "label": "难度筛选",
+      "action": "selectOverlay",
+      "at": 7.4,
+      "spent": 2.797
+    },
+    {
+      "label": "授课形式筛选",
+      "action": "selectOverlay",
+      "at": 10.2,
+      "spent": 2.812
+    },
+    {
+      "label": "点击搜索",
+      "action": "click",
+      "at": 13.0,
+      "spent": 1.391
+    },
+    {
+      "label": "点击重置",
+      "action": "click",
+      "at": 14.4,
+      "spent": 1.406
+    },
+    {
+      "label": "滚动到课程卡片",
+      "action": "scrollTo",
+      "at": 15.8,
+      "spent": 2.203
+    },
+    {
+      "label": "停留课程卡片",
+      "action": "hover",
+      "at": 18.0,
+      "spent": 4.985
+    },
+    {
+      "label": "查看课程分页",
+      "action": "hover",
+      "at": 23.0,
+      "spent": 4.5
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "duration": 27.52,
+    "offsetSeconds": 2.0,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": true,
+  "error": null
+}

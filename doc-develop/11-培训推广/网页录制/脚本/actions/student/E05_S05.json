@@ -1,0 +1,115 @@
+{
+  "shot": "E05_S05",
+  "title": "第5集 5-5 学生端选排期与预览",
+  "level": "A",
+  "entry": "student.home",
+  "session": "student",
+  "readySelector": "#dynamic-content-center",
+  "targetSeconds": 27.5,
+  "frameTimes": [1.8, 15.1, 25.7],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "click",
+      "selector": "div.menu-item[key=\"booking\"]",
+      "until": 1.4,
+      "label": "进入课程预订"
+    },
+    {
+      "at": 1.4,
+      "action": "waitVisible",
+      "selector": "#courseCardList",
+      "until": 2.6,
+      "label": "等待课程卡片加载"
+    },
+    {
+      "at": 2.6,
+      "action": "clickFirst",
+      "selector": "#courseCardList .course-card",
+      "until": 4.0,
+      "label": "选中第一门课程"
+    },
+    {
+      "at": 4.0,
+      "action": "hover",
+      "selector": "#scheduleSelect",
+      "until": 6.4,
+      "label": "展示请选择排期默认文案"
+    },
+    {
+      "at": 6.4,
+      "action": "selectOverlay",
+      "selector": "#scheduleSelect",
+      "selectIndex": 1,
+      "items": ["请选择排期", "第 1 条排期", "第 2 条排期"],
+      "index": 1,
+      "hold": 1.4,
+      "settle": 0.3,
+      "until": 8.8,
+      "label": "选择一条排期"
+    },
+    {
+      "at": 8.8,
+      "action": "hover",
+      "selector": "#btn-toggle-history",
+      "until": 10.6,
+      "label": "悬停含历史开关"
+    },
+    {
+      "at": 10.6,
+      "action": "click",
+      "selector": "#btn-toggle-history",
+      "until": 11.8,
+      "label": "切换含历史"
+    },
+    {
+      "at": 11.8,
+      "action": "click",
+      "selector": "#previewBtn",
+      "until": 13.2,
+      "label": "点击预览排期"
+    },
+    {
+      "at": 13.2,
+      "action": "scrollTo",
+      "selector": "#teacherNameForCourse",
+      "until": 15.2,
+      "label": "展示教师与排期字段"
+    },
+    {
+      "at": 15.2,
+      "action": "hover",
+      "selector": "#originalTimeZone",
+      "until": 17.6,
+      "label": "展示排期时区"
+    },
+    {
+      "at": 17.6,
+      "action": "hover",
+      "selector": "#quotaText",
+      "until": 20.0,
+      "label": "展示剩余员额与占用"
+    },
+    {
+      "at": 20.0,
+      "action": "click",
+      "selector": ".result-tab[data-tab=\"calendar\"]",
+      "until": 22.2,
+      "label": "切换到日历视图"
+    },
+    {
+      "at": 22.2,
+      "action": "click",
+      "selector": ".result-tab[data-tab=\"list\"]",
+      "until": 24.2,
+      "label": "切回日期列表"
+    },
+    {
+      "at": 24.2,
+      "action": "hover",
+      "selector": "#resultPanelList",
+      "until": 27.5,
+      "label": "停留课次列表"
+    }
+  ]
+}

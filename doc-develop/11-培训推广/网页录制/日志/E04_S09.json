@@ -1,0 +1,146 @@
+{
+  "shot": "E04_S09",
+  "role": null,
+  "title": "第4集 4-9 消息中心四页签与详情",
+  "startedAt": "2026-11-28T22:23:26+08:00",
+  "url": "https://152.136.254.127",
+  "account": "",
+  "targetSeconds": 18.5,
+  "actualTargetSeconds": 18.5,
+  "overrun": false,
+  "durationSeconds": 18.48,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E04_S09.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E04_S09.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E04_S09_frame_01_1.2s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E04_S09_frame_02_10.2s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E04_S09_frame_03_17.3s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 2.265,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "打开消息中心",
+      "action": "click",
+      "at": 0.6,
+      "spent": 0.64
+    },
+    {
+      "label": "等待消息列表加载",
+      "action": "waitVisible",
+      "at": 1.2,
+      "spent": 1.75
+    },
+    {
+      "label": "悬停收藏页签",
+      "action": "hover",
+      "at": 3.0,
+      "spent": 1.594
+    },
+    {
+      "label": "切换到收藏",
+      "action": "click",
+      "at": 4.6,
+      "spent": 1.39
+    },
+    {
+      "label": "切换到回收站",
+      "action": "click",
+      "at": 6.0,
+      "spent": 1.219
+    },
+    {
+      "label": "回到收件箱",
+      "action": "click",
+      "at": 7.2,
+      "spent": 1.391
+    },
+    {
+      "label": "打开第一条消息详情",
+      "action": "clickFirst",
+      "at": 8.6,
+      "spent": 1.406
+    },
+    {
+      "label": "等待详情弹层",
+      "action": "waitVisible",
+      "at": 10.0,
+      "spent": 0.984
+    },
+    {
+      "label": "悬停关闭按钮",
+      "action": "hover",
+      "at": 11.0,
+      "spent": 2.016
+    },
+    {
+      "label": "关闭消息详情",
+      "action": "click",
+      "at": 13.0,
+      "spent": 1.203
+    },
+    {
+      "label": "停留消息列表",
+      "action": "scrollTo",
+      "at": 14.2,
+      "spent": 4.297
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "duration": 18.48,
+    "offsetSeconds": 2.265,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": true,
+  "error": null
+}

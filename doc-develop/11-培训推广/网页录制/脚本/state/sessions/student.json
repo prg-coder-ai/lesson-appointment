@@ -1,0 +1,33 @@
+{
+  "cookies": [
+    {
+      "name": "currentUser",
+      "value": "%7B%22userId%22%3A%22f19bf4a7051b460589b69de13f48556c%22%2C%22account%22%3A%22student1%22%2C%22name%22%3A%22student1%22%2C%22role%22%3A%22student%22%2C%22token%22%3A%22eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJmMTliZjRhNzA1MWI0NjA1ODliNjlkZTEzZjQ4NTU2YyIsInJvbGUiOiJzdHVkZW50IiwidGVuYW50SWQiOjE4LCJ0eXBlIjoiYWNjZXNzIiwiaWF0IjoxNzk1ODc3MDQ0LCJleHAiOjE3OTU4ODA2NDR9.Dx8hELaYv2y_vAO1c_jJ6jIodCr4rQ-jjm38J5LrQoimzDAS87IHG_yMx_c68ziu7nPzBRBUnsqF-c1e6-2z1A%22%7D",
+      "domain": "152.136.254.127",
+      "path": "/",
+      "expires": 1795949044,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": [
+    {
+      "origin": "https://152.136.254.127",
+      "localStorage": [
+        {
+          "name": "refreshToken",
+          "value": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmMTliZjRhNzA1MWI0NjA1ODliNjlkZTEzZjQ4NTU2YyIsInRlbmFudElkIjoxOCwidHlwZSI6InJlZnJlc2giLCJleHAiOjE3OTY0ODE4NDR9.NaRaxqrMBkYZZloqVo5lyCWvdoLh3gZ9XR3wGltfTLg"
+        },
+        {
+          "name": "currentUser",
+          "value": "{\"userId\":\"f19bf4a7051b460589b69de13f48556c\",\"account\":\"student1\",\"role\":\"student\",\"token\":\"eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJmMTliZjRhNzA1MWI0NjA1ODliNjlkZTEzZjQ4NTU2YyIsInJvbGUiOiJzdHVkZW50IiwidGVuYW50SWQiOjE4LCJ0eXBlIjoiYWNjZXNzIiwiaWF0IjoxNzk1ODc3MDQ0LCJleHAiOjE3OTU4ODA2NDR9.Dx8hELaYv2y_vAO1c_jJ6jIodCr4rQ-jjm38J5LrQoimzDAS87IHG_yMx_c68ziu7nPzBRBUnsqF-c1e6-2z1A\",\"name\":\"student1\",\"tenantCode\":\"demo\"}"
+        },
+        {
+          "name": "token",
+          "value": "eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJmMTliZjRhNzA1MWI0NjA1ODliNjlkZTEzZjQ4NTU2YyIsInJvbGUiOiJzdHVkZW50IiwidGVuYW50SWQiOjE4LCJ0eXBlIjoiYWNjZXNzIiwiaWF0IjoxNzk1ODc3MDQ0LCJleHAiOjE3OTU4ODA2NDR9.Dx8hELaYv2y_vAO1c_jJ6jIodCr4rQ-jjm38J5LrQoimzDAS87IHG_yMx_c68ziu7nPzBRBUnsqF-c1e6-2z1A"
+        }
+      ]
+    }
+  ]
+}

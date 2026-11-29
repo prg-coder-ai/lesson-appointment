@@ -15,6 +15,7 @@ class Panel:
         self.queue: queue.Queue = queue.Queue()
         self.result: dict | None = None
         self.closed = False
+        self.auto_close_on_done = False
         self.t_start: float | None = None
         self.root = tk.Tk()
         x, y, w, h = rect
@@ -51,9 +52,16 @@ class Panel:
         label.pack(fill="x", pady=(0, 8))
         return label
 
-    def show_form(self, defaults: dict) -> None:
+    def show_form(
+        self,
+        defaults: dict,
+        *,
+        role_label: str = "平台管理员",
+        need_tenant: bool = False,
+    ) -> None:
         self._clear()
         self._label(f"{self.shot} 自动录制", 16, "#e2e8f0", True)
+        self._label(f"录制角色：{role_label}", 11, "#38bdf8", True)
         self._label("浏览器将打开在右侧屏幕，本窗口保留在左侧。录制期间请勿操作键鼠。", 10, "#94a3b8")
 
         def row(title: str, value: str, secret: bool = False) -> tk.StringVar:
@@ -75,8 +83,11 @@ class Panel:
             return var
 
         self.var_url = row("远端登录页地址", defaults.get("url", ""))
-        self.var_account = row("平台管理员账号", defaults.get("account", ""))
+        self.var_account = row(f"{role_label}账号", defaults.get("account", ""))
         self.var_password = row("密码", "", secret=True)
+        self.var_tenant = row("租户编码", defaults.get("tenantCode", "")) if need_tenant else None
+        self.role_label = role_label
+        self.need_tenant = need_tenant
         self.form_tip = tk.Label(
             self.body,
             text="密码只用于本次自动填写，不写入日志与本地配置。",
@@ -126,11 +137,19 @@ class Panel:
         if not account or not password:
             self.form_tip.config(text="账号与密码不能为空", fg="#f87171")
             return
+        tenant_code = ""
+        if getattr(self, "need_tenant", False):
+            tenant_code = (self.var_tenant.get() if self.var_tenant else "").strip()
+            if not tenant_code:
+                self.form_tip.config(text="租户端登录必须填写机构租户编码", fg="#f87171")
+                return
         save_local({"url": url, "account": account})
         self.result = {
             "url": url,
             "account": account,
             "password": password,
+            "tenantCode": tenant_code,
+            "role": getattr(self, "role_label", "平台管理员"),
             "checkOnly": check_only,
         }
         self.show_progress(check_only)
@@ -165,6 +184,8 @@ class Panel:
             if result.get("error"):
                 detail.append(f"错误：{result['error']}")
             self._label("\n".join(detail), 9, "#cbd5e1")
+            if self.auto_close_on_done:
+                self.root.after(2500, self._on_close)
         elif kind == "fail":
             self.step_label.config(text="录制失败", fg="#f87171")
             self._label(payload.get("text", ""), 9, "#fca5a5")

@@ -1,0 +1,54 @@
+{
+  "shot": "E04_S10",
+  "title": "第4集 4-10 个人信息与账号设置",
+  "level": "B",
+  "entry": "teacher.home",
+  "session": "teacher",
+  "readySelector": "#dynamic-content-center",
+  "targetSeconds": 14.5,
+  "frameTimes": [1.0, 8.0, 13.5],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "click",
+      "selector": "div.menu-item[key=\"profile\"]",
+      "until": 1.2,
+      "label": "进入个人信息"
+    },
+    {
+      "at": 1.2,
+      "action": "waitVisible",
+      "selector": "#tp-stats",
+      "until": 3.0,
+      "label": "等待统计卡渲染"
+    },
+    {
+      "at": 3.0,
+      "action": "hover",
+      "selector": "#tp-editinfo",
+      "until": 5.4,
+      "label": "悬停修改个人信息"
+    },
+    {
+      "at": 5.4,
+      "action": "hover",
+      "selector": "#tp-chgpwd",
+      "until": 7.8,
+      "label": "悬停修改密码"
+    },
+    {
+      "at": 7.8,
+      "action": "hover",
+      "selector": "#tp-wx",
+      "until": 10.2,
+      "label": "悬停微信绑定"
+    },
+    {
+      "at": 10.2,
+      "action": "hover",
+      "selector": "#tp-stats",
+      "until": 14.5,
+      "label": "停留数据概览"
+    }
+  ]
+}

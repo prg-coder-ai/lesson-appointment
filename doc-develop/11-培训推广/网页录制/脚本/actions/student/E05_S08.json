@@ -1,0 +1,87 @@
+{
+  "shot": "E05_S08",
+  "title": "第5集 5-8 学生端我的预订",
+  "level": "B",
+  "entry": "student.home",
+  "session": "student",
+  "readySelector": "#dynamic-content-center",
+  "targetSeconds": 24.5,
+  "frameTimes": [1.6, 13.5, 22.9],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "click",
+      "selector": "div.menu-item[key=\"my_booking\"]",
+      "until": 1.4,
+      "label": "进入我的预订"
+    },
+    {
+      "at": 1.4,
+      "action": "waitVisible",
+      "selector": "#btn-search-booking",
+      "until": 2.6,
+      "label": "等待预订筛选行"
+    },
+    {
+      "at": 2.6,
+      "action": "selectOverlay",
+      "selector": "#booking-status-select",
+      "value": "",
+      "items": ["全部", "预定待确认", "候补", "取消待确认", "预定已确认", "已取消", "已删除"],
+      "index": 0,
+      "hold": 1.2,
+      "settle": 0.3,
+      "until": 5.4,
+      "label": "预订状态筛选"
+    },
+    {
+      "at": 5.4,
+      "action": "click",
+      "selector": "#btn-search-booking",
+      "until": 6.6,
+      "label": "点击搜索"
+    },
+    {
+      "at": 6.6,
+      "action": "click",
+      "selector": "#btn-reset-booking",
+      "until": 7.8,
+      "label": "点击重置"
+    },
+    {
+      "at": 7.8,
+      "action": "scrollTo",
+      "selector": "#my-bookings",
+      "until": 10.0,
+      "label": "滚动到预订卡片"
+    },
+    {
+      "at": 10.0,
+      "action": "hover",
+      "selector": "#my-bookings",
+      "until": 14.4,
+      "label": "停留预订卡片"
+    },
+    {
+      "at": 14.4,
+      "action": "scrollTo",
+      "selector": "#resultBody",
+      "until": 16.6,
+      "label": "滚动到课次列表"
+    },
+    {
+      "at": 16.6,
+      "action": "hover",
+      "selector": "#resultBody",
+      "until": 20.0,
+      "label": "停留课次列表"
+    },
+    {
+      "at": 20.0,
+      "action": "hover",
+      "selector": "#my-bookings",
+      "until": 24.5,
+      "label": "回到预订列表"
+    }
+  ]
+}
