@@ -135,6 +135,24 @@ class PrecheckTest(unittest.TestCase):
         self.assertEqual(code, "MANUAL")
         self.assertIn("人工", msg)
 
+    def test_business_shot_without_session_is_not_blocked(self):
+        """按“操作者已登录”约定：缺会话文件不再挡录制，只提示手动登录。"""
+        entry = self._entry("E02_S02")
+        self.assertIsNone(self.worker._precheck(
+            entry,
+            CredentialState("platform_admin", "https://demo.test/index.html",
+                            account="a", password="p"),
+            self.roles["platform_admin"]))
+
+    def test_login_shot_precheck_ignores_missing_narration(self):
+        """登录镜按设计无旁白 wav，不能因此被“素材缺失”挡住。"""
+        entry = self._entry("LOGIN_teacher")
+        self.assertIsNone(self.worker._precheck(
+            entry,
+            CredentialState("teacher", "https://demo.test/index.html",
+                            account="t1", password="p", tenant_code="demo"),
+            self.roles["teacher"]))
+
     def test_shared_manual_record_one_fails_without_keyerror(self):
         entry = next(e for e in self.result.entries if e.shot == "E01_S01")
         q: queue.Queue = queue.Queue()

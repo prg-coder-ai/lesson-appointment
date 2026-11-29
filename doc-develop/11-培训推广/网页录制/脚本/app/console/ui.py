@@ -18,6 +18,7 @@ from .. import config_loader
 from .. import settings as cfg
 from . import catalog, inject, lock
 from .models import CredentialState, SHARED_LABEL, SHARED_ROLE, ShotStatus, TEXT
+from ..legacy_runner import session_file
 from .worker import Worker, build_manual_cues
 
 
@@ -426,6 +427,12 @@ class ConsoleApp:
              f" ｜ 镜头秒 {self._fmt(detail.delay_seconds)}"
              f" ｜ 字数 {detail.char_count if detail.char_count is not None else '—'}"),
         ]
+        if entry.is_login:
+            lines.append("登录类型：不录制（登录片段不进成片；每组 S01 的登录界面镜头照常可录，如 E03_S01）")
+        elif entry.role not in ("shared", "guest"):
+            session_name = (entry.raw.get("session") or entry.role)
+            note = ("已检测到 %s.json" % session_name) if session_file(session_name).exists() else "未检测到会话文件"
+            lines.append(f"登录态：不判断（默认操作者已登录；{note}，页面若回登录页会静默续登一次）")
         if detail.srt_to is not None:
             lines.append(
                 f"字幕区间（全集）：{catalog.range_text(detail.srt_from, detail.srt_to)}"
@@ -511,9 +518,9 @@ class ConsoleApp:
     def _refresh_buttons(self) -> None:                           # [FR-C05.3]
         if self.recording:
             return
-        # 有镜头（无论自动/人工）就放开“录制”；顺序录制仍只跑自动镜
+        # 有镜头（无论自动/人工）就放开“录制”；顺序录制只跑自动镜且跳过登录类型
         has_any = bool(self.entries)
-        has_auto = any(not entry.is_manual for entry in self.entries)
+        has_auto = any(not entry.is_manual and not entry.is_login for entry in self.entries)
         self.btn_rec.configure(state="normal" if has_any else "disabled")
         self.btn_group.configure(
             state="normal" if (has_auto and not catalog.has_config_error(self.entries)) else "disabled")
@@ -552,6 +559,10 @@ class ConsoleApp:
         if entry is None:
             self.stage.config(text=TEXT["ERR_SHOT_EMPTY"])
             return
+        if entry.is_login:                      # 登录类型不录制；每组 S01 的登录界面照常可录
+            self.stage.config(text=TEXT["ERR_LOGIN_NOT_RECORDED"])
+            messagebox.showinfo("登录类型不录制", TEXT["ERR_LOGIN_NOT_RECORDED"])
+            return
         if entry.is_manual:                     # 人工/合成镜：开窗 + 播旁白 + 计时录屏，画面人工操作
             credentials = self._read_cred(manual=True)
             if credentials is None or self._overwrite_guard(entry):
@@ -589,25 +600,33 @@ class ConsoleApp:
         if not self.entries:
             self.stage.config(text=TEXT["ERR_SHOT_EMPTY"])
             return
-        auto = [entry for entry in self.entries if not entry.is_manual]
+        # 从“当前选中的镜头”开始向下排：选中之前的镜头不参与本轮顺序录制
+        current = self._selected()
+        start = self.entries.index(current) if current is not None else 0
+        ordered = self.entries[start:]
+        auto = [entry for entry in ordered
+                if not entry.is_manual and not entry.is_login]
         if not auto:
             messagebox.showinfo("无可自动录制镜头", TEXT["GROUP_ONLY_MANUAL"])
             self.stage.config(text=TEXT["GROUP_ONLY_MANUAL"])
             return
-        if catalog.has_config_error(self.entries):
-            first = next(e for e in self.entries if e.error)
+        if catalog.has_config_error(auto):
+            first = next(e for e in auto if e.error)
             messagebox.showerror("配置错误", f"存在配置错误，不能顺序录制：\n{first.error}")
             return
         if self.var_inject_before.get():
             messagebox.showinfo("顺序录制说明", TEXT["TIP_GROUP_NO_INJECT"])
         self.recording, self.group_mode = True, True
         self._set_locked(True)
-        self.progress.configure(maximum=len(self.entries), value=0)
+        self.progress.configure(maximum=len(auto), value=0)
         from .. import settings as _cfg
         live = bool(getattr(_cfg, "LIVE_WINDOW", True)) and len(auto) >= 2
         tail = "；全程一个 Edge 窗口，组末统一出片" if live else "；逐镜开窗录制"
-        self.stage.config(text=f"顺序录制：{len(self.entries)} 镜（自动 {len(auto)} 镜，人工镜跳过{tail}）")
-        self.worker.post({"kind": "record_group", "entries": list(self.entries),
+        head = f"从 {auto[0].shot} 开始向下"
+        skipped = len(ordered) - len(auto)
+        self.stage.config(
+            text=f"顺序录制{head}：{len(auto)} 镜自动镜（跳过人工/登录镜 {skipped} 个{tail}）")
+        self.worker.post({"kind": "record_group", "entries": ordered,
                           "cred": credentials, "policy": self.var_policy.get(),
                           "skip_passed": self.var_skip.get(), "inject_map": {}})
 
@@ -686,8 +705,6 @@ class ConsoleApp:
             self.last_inject[event.get("shot", "")] = event
             self._show_inject_result(event)
             self._refresh_detail()
-        elif kind == "precheck_login":
-            self._offer_login_first(event)
 
     def _update_row(self, shot: str, status: str, reason: str = "") -> None:
         iid = self.shot_iid.get(shot or "")
@@ -745,24 +762,6 @@ class ConsoleApp:
             detail += "\n失败：" + "；".join(f"{s}（{r}）" for s, r in event["fail_list"])
         self.stage.config(text=head)
         messagebox.showinfo("顺序录制汇总", head + detail)
-
-    def _offer_login_first(self, event: dict) -> None:              # [P5b]
-        role = event.get("role", "")
-        login = catalog.login_entry(self.entries, role)
-        if login is None:
-            self.stage.config(text=f"缺少 {role} 登录态，且当前角色清单内找不到 LOGIN_{role}")
-            return
-        if self.group_mode:
-            # 顺序录制中不弹模态框：会阻塞 UI 泵而工作线程仍在跑，改由汇总里逐条列出
-            self.stage.config(text=TEXT["ERR_NO_SESSION"].format(role=role))
-            return
-        if not messagebox.askyesno("缺少登录态", TEXT["CONFIRM_LOGIN_FIRST"].format(role=role)):
-            return
-        credentials = self._read_cred()
-        if credentials is None:
-            return
-        self.stage.config(text=f"先录制登录镜 {login.shot}…")
-        self.worker.post({"kind": "login_first", "entry": login, "cred": credentials})
 
     def _refresh_detail(self) -> None:
         entry = self._selected()

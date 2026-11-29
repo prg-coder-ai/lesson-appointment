@@ -1,0 +1,105 @@
+{
+  "shot": "E03_S08",
+  "role": null,
+  "title": "第3集 3-8 保存后切顶部页签排期结果看课时列表·回排期设置改员额",
+  "startedAt": "2026-11-29T20:08:03+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***n",
+  "targetSeconds": 19.0,
+  "actualTargetSeconds": 19.0,
+  "overrun": false,
+  "durationSeconds": 19.0,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E03_S08.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E03_S08.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S08_frame_01_3.8s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S08_frame_02_8.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S08_frame_03_12.8s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 1.781,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位课程排期",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 1.187
+    },
+    {
+      "label": "打开课程排期",
+      "action": "click",
+      "at": 1.8,
+      "spent": 0.797
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E03_S08.wav",
+      "played": true,
+      "error": ""
+    },
+    "sessionReused": true,
+    "sessionRelogin": false,
+    "sessionSaved": true,
+    "duration": 19.0,
+    "offsetSeconds": 1.781,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": false,
+  "error": "TimeoutError: Locator.wait_for: Timeout 20000ms exceeded.\nCall log:\n  - waiting for locator(\"#tab-result\").first to be visible\n    43 × locator resolved to hidden <div id=\"tab-result\" class=\"tab-panel\">…</div>\n",
+  "failStage": "录制",
+  "failReason": "TimeoutError: Locator.wait_for: Timeout 20000ms exceeded.\nCall log:\n  - waiting for locator(\"#tab-result\").first to be visible\n    43 × locator resolved to hidden <div id=\"tab-result\" class=\"tab-panel\">…</div>\n",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

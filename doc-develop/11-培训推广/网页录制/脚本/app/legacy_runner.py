@@ -325,9 +325,23 @@ def _expand_value(value, params: dict) -> str:
                 .replace("{{date}}", params.get("_date", "")))
 
 
+def _expand_obj(value, params: dict):
+    """递归展开 fetch body/headers 里的占位符。"""
+    if isinstance(value, dict):
+        return {k: _expand_obj(v, params) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_expand_obj(v, params) for v in value]
+    if isinstance(value, str):
+        return _expand_value(value, params)
+    return value
+
+
 def _pick(page, item: dict, params: dict | None = None):
     """selector + 可选 text/index：动态表格行、无 id 的内联按钮靠这个定位。"""
-    loc = page.locator(item["selector"])
+    # selector 也允许 {{stamp}}/{{date}}：新增用户后要按本次账号/姓名回到对应行，
+    # 不能只展开 text，否则 :has-text("演示教师{{stamp}}") 会带着字面占位符去匹配。
+    selector = _expand_value(item["selector"], params or {})
+    loc = page.locator(selector)
     if item.get("text"):
         loc = loc.filter(has_text=_expand_value(item["text"], params or {}))
     if item.get("index") is not None:
@@ -393,7 +407,14 @@ async def execute_step(page, item: dict, params: dict, checks: dict, notify=None
         return
     if action == "waitVisible":
         await _pick(page, item, params).first.wait_for(
-            state="visible", timeout=int(item.get("timeout", 15000))
+            state=item.get("state", "visible"), timeout=int(item.get("timeout", 15000))
+        )
+        return
+    if action == "waitHidden":
+        # 等弹窗/遮罩消失。用于“保存后列表刷新”这类时序：只等列表可见会抢在
+        # 旧弹窗关闭前通过，导致下一步点到遮罩后面的元素。
+        await _pick(page, item, params).first.wait_for(
+            state="hidden", timeout=int(item.get("timeout", 15000))
         )
         return
     if action == "scrollTo":
@@ -406,6 +427,38 @@ async def execute_step(page, item: dict, params: dict, checks: dict, notify=None
             await loc.select_option(index=int(item["selectIndex"]))
         else:
             await loc.select_option(_expand_value(item.get("value", ""), params))
+        return
+    if action == "fetch":
+        # 录制前的数据准备：在页面同源上下文发一次请求（如 /user/register 造一个待审核账号）。
+        # 只用于“让业务镜头有可点的数据”，不改页面、不出现在画面里；结果写入 checks.fetch 便于追溯。
+        payload = _expand_obj(item.get("body") or {}, params)
+        result = await page.evaluate(
+            """async (a) => {
+                const opt = {method: a.method || 'POST', credentials: 'include',
+                             headers: Object.assign({'Content-Type': 'application/json'}, a.headers || {})};
+                if (a.body !== undefined && a.body !== null) opt.body = JSON.stringify(a.body);
+                const r = await fetch(a.url, opt);
+                const text = await r.text();
+                return {status: r.status, text: text.slice(0, 800)};
+            }""",
+            {"url": item["url"], "method": item.get("method", "POST"),
+             "headers": item.get("headers") or {}, "body": payload},
+        )
+        checks.setdefault("fetch", []).append(
+            {"label": item.get("label", ""), "url": item["url"], "status": result["status"],
+             "body": result["text"]}
+        )
+        expect_status = int(item.get("expectStatus", 200))
+        if result["status"] != expect_status:
+            raise RuntimeError(f"{item.get('label', 'fetch')} HTTP {result['status']}：{result['text'][:200]}")
+        expect_code = item.get("expectCode")
+        if expect_code is not None:
+            try:
+                code = json.loads(result["text"]).get("code")
+            except Exception:
+                code = None
+            if str(code) != str(expect_code):
+                raise RuntimeError(f"{item.get('label', 'fetch')} 业务码 {code}：{result['text'][:200]}")
         return
     if action == "waitUrl":
         pattern = re.compile(item["pattern"])
@@ -689,17 +742,10 @@ async def record(cfg: dict, params: dict, panel: Panel | None) -> dict:
         session_relogin = False
         if cfg.get("manualMode"):
             # 人工镜：不跑动作表，只负责“开窗 + 播旁白 + 计时 + 录屏”，
-            # 具体操作由人按旁白节奏在 Edge 窗口里完成
+            # 具体操作由人按旁白节奏在 Edge 窗口里完成；登录态不做判断
             entry_url = params.get("entryUrl") or params["url"]
             notify("step", text=f"人工镜：打开 {entry_url}，可自行操作")
             await page.goto(entry_url, wait_until="domcontentloaded", timeout=60000)
-            if await login_form_visible(page):
-                notify("step", text="未检测到登录态：请在 Edge 窗口手动登录，登录后自动开始计时（最长 180s）")
-                try:
-                    await page.wait_for_selector("#login-form", state="hidden", timeout=180000)
-                    await page.goto(entry_url, wait_until="domcontentloaded", timeout=60000)
-                except Exception:
-                    notify("step", text="仍未登录：按当前页面直接开始计时，旁白照播")
         elif use_session:
             entry_url = params.get("entryUrl") or params["url"]
             notify("step", text="复用已有登录态，直接打开工作台…")
@@ -717,7 +763,8 @@ async def record(cfg: dict, params: dict, panel: Panel | None) -> dict:
                     )
                     session_relogin = True
                 else:
-                    notify("step", text="登录态已过期且界面未提供凭证：请先补录该角色登录镜")
+                    # 无凭证：不判断登录态、不等人登录，按“页面已登录”的约定继续
+                    notify("step", text="页面在登录页且无凭证，按“已登录”约定继续")
             else:
                 session_reused = True
             ready = cfg.get("readySelector")
@@ -729,9 +776,25 @@ async def record(cfg: dict, params: dict, panel: Panel | None) -> dict:
                 except Exception:
                     notify("step", text=f"入口容器 {ready} 暂无可见高度，按已挂载继续")
         else:
-            notify("step", text="打开远端登录页…")
-            await page.goto(params["url"], wait_until="domcontentloaded", timeout=60000)
-            await page.wait_for_selector("#login-form", state="visible", timeout=30000)
+            # 无会话文件：不做登录判断，按“操作者已登录”的约定直接进工作台；
+            # 只有真被踢回登录页且有账号口令时，静默续登一次再重进入口
+            entry_url = params.get("entryUrl") or params["url"]
+            notify("step", text="打开工作台（默认已登录，不做登录判断）…")
+            await page.goto(entry_url, wait_until="domcontentloaded", timeout=60000)
+            if await login_form_visible(page) and not cfg.get("noRelogin"):
+                if params.get("account") and params.get("password"):
+                    notify("step", text="页面在登录页，用已填凭证静默续登一次…")
+                    await fill_login(
+                        page,
+                        params.get("role") or (role_session or ""),
+                        params.get("account", ""),
+                        params.get("password", ""),
+                        params.get("tenantCode", ""),
+                    )
+                    session_relogin = True
+                    await page.goto(entry_url, wait_until="domcontentloaded", timeout=60000)
+                else:
+                    notify("step", text="页面在登录页且无凭证，按“已登录”约定继续")
         try:
             await page.evaluate("() => (document.fonts ? document.fonts.ready : true)")
         except Exception:

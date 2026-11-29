@@ -1,0 +1,163 @@
+{
+  "shot": "E02_S06",
+  "role": "platform_admin",
+  "title": "第2集 2-6 左侧套餐管理· 顶部左侧页签套餐模板· 右上新增模板",
+  "startedAt": "2026-11-29T18:12:13+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***m",
+  "targetSeconds": 21.0,
+  "actualTargetSeconds": 21.0,
+  "durationSeconds": 21.0,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\live_platform_admin\\page@720e6fd39bc1661432a80a451358d644.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E02_S06.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S06_frame_01_4.6s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S06_frame_02_9.8s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S06_frame_03_14.6s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 149.063,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位套餐管理",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 1.203
+    },
+    {
+      "label": "打开套餐管理",
+      "action": "click",
+      "at": 1.8,
+      "spent": 0.813
+    },
+    {
+      "label": "等待套餐模板页签",
+      "action": "waitVisible",
+      "at": 2.7,
+      "spent": 0.0
+    },
+    {
+      "label": "切套餐模板",
+      "action": "click",
+      "at": 2.8,
+      "spent": 0.594
+    },
+    {
+      "label": "模板列表",
+      "action": "hover",
+      "at": 3.4,
+      "spent": 1.422
+    },
+    {
+      "label": "新增模板",
+      "action": "click",
+      "at": 4.6,
+      "spent": 0.781
+    },
+    {
+      "label": "等待模板弹窗",
+      "action": "waitVisible",
+      "at": 5.6,
+      "spent": 0.0
+    },
+    {
+      "label": "模板名称字段",
+      "action": "hover",
+      "at": 6.2,
+      "spent": 1.203
+    },
+    {
+      "label": "状态字段",
+      "action": "hover",
+      "at": 7.4,
+      "spent": 1.219
+    },
+    {
+      "label": "取消不收尾",
+      "action": "click",
+      "at": 8.6,
+      "spent": 0.984
+    },
+    {
+      "label": "切租户套餐看余量",
+      "action": "click",
+      "at": 9.6,
+      "spent": 1.203
+    },
+    {
+      "label": "租户套餐表",
+      "action": "hover",
+      "at": 10.8,
+      "spent": 3.188
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "continuousWindow": true,
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E02_S06.wav",
+      "played": true,
+      "error": ""
+    },
+    "sessionSaved": true,
+    "duration": 21.0,
+    "offsetSeconds": 149.063,
+    "redirectOk": false,
+    "linkage": false
+  },
+  "ok": true,
+  "error": null,
+  "mode": "continuous-window",
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

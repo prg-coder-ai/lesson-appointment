@@ -45,17 +45,18 @@ def build_manual_cues(narration: str, srt_lines, base: float,
                       narration_seconds: float, target: float) -> list[tuple[float, str]]:
     """人工镜旁白提词：把旁白拆成带时间点的短句，供录制时逐条播报。
 
-    有字幕行时按字幕入点换算到本镜内相对时间；没有字幕时按句长把旁白均分到旁白时长。
+    有旁白全文时按整句拆分（句子可读、节奏按句长分配）；旁白原文缺失时退回字幕行，
+    用字幕入点换算到本镜内相对时间。
     """
     cues: list[tuple[float, str]] = []
-    for start, _end, text in srt_lines or []:
-        rel = float(start) - float(base or 0.0)
-        if -0.2 <= rel < float(target) - 0.3:
-            cues.append((max(0.0, round(rel, 1)), str(text).strip()))
-    if cues:
+    text = (narration or "").strip()
+    if not text and srt_lines:
+        for start, _end, line in srt_lines:
+            rel = float(start) - float(base or 0.0)
+            if -0.2 <= rel < float(target) - 0.3:
+                cues.append((max(0.0, round(rel, 1)), str(line).strip()))
         return cues[:12]
 
-    text = (narration or "").strip()
     if not text:
         return []
     parts = [p.strip() for p in _CUE_SPLIT.split(text) if p and p.strip()]
@@ -134,8 +135,6 @@ class Worker:
         elif kind == "inject_only":
             self._inject(task["entry"], task["cred"], task["template"], task["values"],
                          task.get("confirmed", True))
-        elif kind == "login_first":
-            self._record_one(task["entry"], task["cred"], None)
         elif kind == "manual_run":
             self._manual_one(task["entry"], task["cred"])
 
@@ -163,13 +162,11 @@ class Worker:
         if not raw.get("timeline"):
             return "ACTION", TEXT["ERR_TIMELINE"]
 
-        if not entry.is_login:
-            session_role = raw.get("session")
-            if session_role and not session_file(session_role).exists():
-                return "NEED_LOGIN", session_role
-
+        # 登录态按“操作者已登录”的约定处理：不再因缺会话文件挡录制，
+        # 由录制流程检测登录页并提示人工登录（见 record() / _live_run）
         d = detail(entry, cred.url, self._roles)
-        missing = [m.path.name for m in d.media if not m.exists]
+        # 登录镜的产物是会话文件，按设计没有旁白 wav；缺 wav 不能当成素材缺失挡住登录
+        missing = [] if entry.is_login else [m.path.name for m in d.media if not m.exists]
         if missing:
             return "MEDIA", TEXT["ERR_NO_MEDIA"].format(files="、".join(missing))
 
@@ -191,16 +188,13 @@ class Worker:
         if entry.is_manual:                      # 公共镜的 role 不在 roles.json，先挡下再取档案
             return self._emit_fail(runtime, FailStage.PRECHECK,
                                    TEXT["ERR_MANUAL"].format(kind=entry.mode_text))
+        if entry.is_login:                       # 登录类型不录制，避免产出无旁白的空镜
+            return self._emit_fail(runtime, FailStage.PRECHECK, TEXT["ERR_LOGIN_NOT_RECORDED"])
         profile = self._roles[entry.role]
 
         fail = self._precheck(entry, cred, profile)
         if fail:
-            code, detail_text = fail
-            reason = (TEXT["ERR_NO_SESSION"].format(role=detail_text)
-                      if code == "NEED_LOGIN" else detail_text)
-            if code == "NEED_LOGIN":
-                self.q.put({"kind": "precheck_login", "shot": entry.shot, "role": detail_text})
-            return self._emit_fail(runtime, FailStage.PRECHECK, reason)
+            return self._emit_fail(runtime, FailStage.PRECHECK, fail[1])
 
         inject_ref: str | None = None
         inject_summary: dict | None = None
@@ -248,6 +242,8 @@ class Worker:
                 "narrationWav": str(narration) if (not entry.is_login and narration.exists()) else "",
             }
             sink = ConsoleSink(self.q, entry.shot)
+            # 登录态按“操作者已登录”约定：不做前置判断、不提示、不等人登录，
+            # 直接进各自入口页；页面若被踢回登录页，由 record() 静默续登一次
             # 登录镜的产物是会话文件而非视频，必须走 save_session，否则 session 永远不落地
             if entry.is_login:
                 outcome = asyncio.run(save_session(raw, params, sink))
@@ -319,8 +315,10 @@ class Worker:
                         "practice": True, "narration": played})
             return runtime
 
+        profile = self._roles.get(entry.role)
+        entry_name = (raw.get("entry") or getattr(profile, "entry", "") or "").strip()
         try:
-            entry_url = resolve_entry_url(raw.get("entry") or "", base_url=cred.url)
+            entry_url = resolve_entry_url(entry_name, base_url=cred.url)
         except Exception:
             entry_url = cred.url
         run_cfg = dict(raw)
@@ -423,7 +421,7 @@ class Worker:
         """连续窗口模式：一次启动一个 Edge 窗口，录完整组再按区间切段。"""
         if not getattr(cfg, "LIVE_WINDOW", True):
             return False
-        return sum(1 for e in entries if not e.is_manual) >= 2
+        return sum(1 for e in entries if not e.is_manual and not e.is_login) >= 2
 
     def _live_group(self, entries: list[ShotEntry], cred: CredentialState, policy: str,
                     skip_passed: bool, inject_map: dict) -> bool:
@@ -504,6 +502,12 @@ class Worker:
                                 "status": TEXT["STATUS_SKIP_MANUAL"]})
                     skipped += 1
                     continue
+                if entry.is_login:                 # 登录类型不录制：只录每组 S01 的登录界面
+                    entry.status = ShotStatus.SKIPPED
+                    self.q.put({"kind": "shot_status", "shot": entry.shot,
+                                "status": TEXT["STATUS_SKIP_LOGIN"]})
+                    skipped += 1
+                    continue
                 if self.stop_event.is_set():
                     entry.status = ShotStatus.CANCELLED
                     self.q.put({"kind": "shot_status", "shot": entry.shot,
@@ -524,12 +528,7 @@ class Worker:
 
                 fail = self._precheck(entry, cred, self._roles[entry.role])
                 if fail:
-                    code, detail_text = fail
-                    reason = (TEXT["ERR_NO_SESSION"].format(role=detail_text)
-                              if code == "NEED_LOGIN" else detail_text)
-                    if code == "NEED_LOGIN":
-                        self.q.put({"kind": "precheck_login", "shot": entry.shot, "role": detail_text})
-                    self._emit_fail(runtime, FailStage.PRECHECK, reason)
+                    self._emit_fail(runtime, FailStage.PRECHECK, fail[1])
                     entry.status = runtime.status
                     failed += 1
                     fails.append((entry.shot, reason))
@@ -582,42 +581,6 @@ class Worker:
                 sink = ConsoleSink(self.q, entry.shot)
                 checks: dict = {"viewport": f"{view_w}x{view_h}", "continuousWindow": True}
                 try:
-                    if entry.is_login:
-                        await page.goto(cred.url, wait_until="domcontentloaded", timeout=60000)
-                        await page.wait_for_selector("#login-form", state="visible", timeout=30000)
-                        await asyncio.sleep(0.6)
-                        login_params = {
-                            "url": cred.url, "account": cred.account,
-                            "password": cred.password, "tenantCode": cred.tenant_code,
-                            "role": entry.role,
-                        }
-                        t0, final_target, steps, error = await run_timeline(
-                            page, raw, login_params, checks, sink.post, shot=entry.shot)
-                        saved = await persist_state(context, state_path)
-                        ok = error is None and bool(checks.get("redirectOk")) and saved
-                        outcome = {
-                            "ok": ok, "session": str(state_path or ""), "log": "-",
-                            "checks": checks,
-                            "error": error or ("" if ok else "登录后未跳到落地页，会话未保存"),
-                        }
-                        runtime = self._apply_outcome(runtime, entry, outcome, raw,
-                                                      inject_ref, inject_summary)
-                        entry.status = runtime.status
-                        if runtime.status is ShotStatus.PASSED:
-                            passed += 1
-                            continue
-                        failed += 1
-                        fails.append((entry.shot, runtime.reason or "登录镜未通过"))
-                        if policy == "失败即停":
-                            rest = entries[index:]
-                            for item in rest:
-                                item.status = ShotStatus.CANCELLED
-                                self.q.put({"kind": "shot_status", "shot": item.shot,
-                                            "status": ShotStatus.CANCELLED.value})
-                            notrun += len(rest)
-                            break
-                        continue
-
                     try:
                         entry_url = resolve_entry_url(raw.get("entry") or "", base_url=cred.url)
                     except Exception:
@@ -627,17 +590,20 @@ class Worker:
                         await page.wait_for_load_state("load", timeout=20000)
                     except Exception:
                         pass
+                    # 不做登录态前置判断：默认页面已在登录完成状态。
+                    # 只有真被踢回登录页、且填了账号口令时，静默续登一次后重进入口。
                     if await self._login_present(page) and not raw.get("noRelogin"):
                         if cred.account and cred.password:
                             self.q.put({"kind": "stage", "shot": entry.shot, "elapsed": 0.0,
-                                        "text": "登录态已过期，静默续登一次…"})
+                                        "text": "页面在登录页，静默续登一次…"})
                             await fill_login(page, entry.role, cred.account,
                                              cred.password, cred.tenant_code)
                             checks["sessionRelogin"] = True
                             await page.goto(entry_url, wait_until="domcontentloaded",
                                             timeout=60000)
                         else:
-                            raise RuntimeError("登录态已失效且没有可用凭证，请先录该角色的登录镜")
+                            self.q.put({"kind": "stage", "shot": entry.shot, "elapsed": 0.0,
+                                        "text": "页面在登录页且无凭证，按“已登录”约定继续"})
                     ready = raw.get("readySelector")
                     if ready:
                         await page.wait_for_selector(ready, state="attached", timeout=20000)
@@ -809,6 +775,12 @@ class Worker:
                 entry.status = ShotStatus.SKIPPED
                 self.q.put({"kind": "shot_status", "shot": entry.shot,
                             "status": TEXT["STATUS_SKIP_MANUAL"]})
+                skipped += 1
+                continue
+            if entry.is_login:                  # 登录类型不录制
+                entry.status = ShotStatus.SKIPPED
+                self.q.put({"kind": "shot_status", "shot": entry.shot,
+                            "status": TEXT["STATUS_SKIP_LOGIN"]})
                 skipped += 1
                 continue
             if self.stop_event.is_set():

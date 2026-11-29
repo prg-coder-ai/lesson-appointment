@@ -24,6 +24,11 @@ class ManualCuesTest(unittest.TestCase):
     def test_empty_narration_has_no_cues(self):
         self.assertEqual(build_manual_cues("", [], 0.0, 0.0, 12.0), [])
 
+    def test_narration_wins_over_srt_fragments(self):
+        srt = [(0.0, 1.0, "半句、"), (4.0, 5.0, "另半句，")]
+        cues = build_manual_cues("先打开菜单。再点课程。", srt, 0.0, 6.0, 10.0)
+        self.assertEqual([x for _, x in cues], ["先打开菜单。", "再点课程。"])
+
     def test_cue_beyond_target_is_dropped(self):
         srt = [(0.0, 1.0, "A"), (20.0, 21.0, "B")]
         cues = build_manual_cues("", srt, base=0.0, narration_seconds=10.0, target=12.0)

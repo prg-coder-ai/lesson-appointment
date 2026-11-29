@@ -1,0 +1,154 @@
+{
+  "shot": "E02_S07",
+  "role": "platform_admin",
+  "title": "第2集 2-7 左侧用户管理· 筛选栏账号、姓名、全部角色（平台管理",
+  "startedAt": "2026-11-29T18:12:22+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***m",
+  "targetSeconds": 17.5,
+  "actualTargetSeconds": 17.5,
+  "durationSeconds": 17.52,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\live_platform_admin\\page@720e6fd39bc1661432a80a451358d644.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E02_S07.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S07_frame_01_4.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S07_frame_02_8.8s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S07_frame_03_13.6s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 171.063,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位用户管理",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 1.203
+    },
+    {
+      "label": "打开用户管理",
+      "action": "click",
+      "at": 1.8,
+      "spent": 0.797
+    },
+    {
+      "label": "等待筛选栏",
+      "action": "waitVisible",
+      "at": 2.7,
+      "spent": 0.0
+    },
+    {
+      "label": "填账号关键字",
+      "action": "type",
+      "at": 2.8,
+      "spent": 0.797
+    },
+    {
+      "label": "角色筛选",
+      "action": "selectReal",
+      "at": 3.6,
+      "spent": 1.0
+    },
+    {
+      "label": "搜索",
+      "action": "click",
+      "at": 4.6,
+      "spent": 1.0
+    },
+    {
+      "label": "用户表",
+      "action": "hover",
+      "at": 5.6,
+      "spent": 1.391
+    },
+    {
+      "label": "首行公司名称列",
+      "action": "assertText",
+      "at": 7.0,
+      "spent": 0.016
+    },
+    {
+      "label": "重置筛选",
+      "action": "click",
+      "at": 8.0,
+      "spent": 1.0
+    },
+    {
+      "label": "用户表收尾",
+      "action": "hover",
+      "at": 9.0,
+      "spent": 4.0
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "continuousWindow": true,
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E02_S07.wav",
+      "played": true,
+      "error": ""
+    },
+    "texts": {
+      "userRow": "1\t平台自身\t平台管理员\tadmin1@qq.com\tAdmin1\t\tad**n1@qq.com\t已冻结\t编辑 重置密码 发消息 启用"
+    },
+    "sessionSaved": true,
+    "duration": 17.52,
+    "offsetSeconds": 171.063,
+    "redirectOk": false,
+    "linkage": false
+  },
+  "ok": true,
+  "error": null,
+  "mode": "continuous-window",
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

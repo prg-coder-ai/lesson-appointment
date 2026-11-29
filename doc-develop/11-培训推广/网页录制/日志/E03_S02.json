@@ -1,0 +1,159 @@
+{
+  "shot": "E03_S02",
+  "role": null,
+  "title": "第3集 3-2 左侧第 1 项数据总览· 统计卡教师总数、学生总数、",
+  "startedAt": "2026-11-29T19:54:54+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***n",
+  "targetSeconds": 22.5,
+  "actualTargetSeconds": 22.5,
+  "overrun": false,
+  "durationSeconds": 22.52,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E03_S02.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E03_S02.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S02_frame_01_4.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S02_frame_02_10.6s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S02_frame_03_15.8s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 2.078,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位数据总览",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 1.485
+    },
+    {
+      "label": "打开数据总览",
+      "action": "click",
+      "at": 1.8,
+      "spent": 0.515
+    },
+    {
+      "label": "等待统计卡渲染",
+      "action": "waitVisible",
+      "at": 2.7,
+      "spent": 0.0
+    },
+    {
+      "label": "统计卡区",
+      "action": "hover",
+      "at": 3.0,
+      "spent": 1.219
+    },
+    {
+      "label": "教师总数",
+      "action": "hover",
+      "at": 4.2,
+      "spent": 1.39
+    },
+    {
+      "label": "学生总数",
+      "action": "hover",
+      "at": 5.6,
+      "spent": 1.235
+    },
+    {
+      "label": "课程总数",
+      "action": "hover",
+      "at": 6.8,
+      "spent": 1.172
+    },
+    {
+      "label": "本月预订数",
+      "action": "hover",
+      "at": 8.0,
+      "spent": 1.187
+    },
+    {
+      "label": "本月课程预约人次",
+      "action": "hover",
+      "at": 9.2,
+      "spent": 1.422
+    },
+    {
+      "label": "滚到统计卡底部（待审核/改期指标）",
+      "action": "scrollTo",
+      "at": 10.6,
+      "spent": 1.391
+    },
+    {
+      "label": "统计卡收尾",
+      "action": "hover",
+      "at": 12.0,
+      "spent": 9.0
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E03_S02.wav",
+      "played": true,
+      "error": ""
+    },
+    "sessionReused": true,
+    "sessionRelogin": false,
+    "sessionSaved": true,
+    "duration": 22.52,
+    "offsetSeconds": 2.078,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": true,
+  "error": null,
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

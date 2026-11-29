@@ -1,0 +1,127 @@
+{
+  "shot": "E03_S09",
+  "role": null,
+  "title": "第3集 3-9 左侧预订审核· 状态下拉预定待确认· 行操作确认占座",
+  "startedAt": "2026-11-29T20:07:03+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***n",
+  "targetSeconds": 28.0,
+  "actualTargetSeconds": 28.0,
+  "overrun": false,
+  "durationSeconds": 28.0,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E03_S09.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E03_S09.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S09_frame_01_5.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S09_frame_02_13.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S09_frame_03_20.6s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 2.078,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位预订审核",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 2.5
+    },
+    {
+      "label": "打开预订审核",
+      "action": "click",
+      "at": 1.8,
+      "spent": 0.219
+    },
+    {
+      "label": "等待预订审核页",
+      "action": "waitVisible",
+      "at": 2.7,
+      "spent": 0.015
+    },
+    {
+      "label": "状态选预定待确认",
+      "action": "selectReal",
+      "at": 2.8,
+      "spent": 0.25
+    },
+    {
+      "label": "待确认行",
+      "action": "hover",
+      "at": 3.6,
+      "spent": 1.985
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E03_S09.wav",
+      "played": true,
+      "error": ""
+    },
+    "dialogs": [
+      ""
+    ],
+    "dialogText": "",
+    "sessionReused": true,
+    "sessionRelogin": false,
+    "sessionSaved": true,
+    "duration": 28.0,
+    "offsetSeconds": 2.078,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": false,
+  "error": "RuntimeError: 未等到浏览器确认框：#pending-reservations tr button",
+  "failStage": "录制",
+  "failReason": "RuntimeError: 未等到浏览器确认框：#pending-reservations tr button",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

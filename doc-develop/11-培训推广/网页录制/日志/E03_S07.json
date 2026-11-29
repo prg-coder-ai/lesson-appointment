@@ -1,0 +1,147 @@
+{
+  "shot": "E03_S07",
+  "role": null,
+  "title": "第3集 3-7 左侧排期与预订·课程排期· 工具栏新建、复制此排期、",
+  "startedAt": "2026-11-29T20:05:25+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***n",
+  "targetSeconds": 25.0,
+  "actualTargetSeconds": 25.0,
+  "overrun": false,
+  "durationSeconds": 25.0,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E03_S07.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E03_S07.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S07_frame_01_4.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S07_frame_02_10.2s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S07_frame_03_16.4s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 2.0,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位课程排期",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 1.203
+    },
+    {
+      "label": "打开课程排期",
+      "action": "click",
+      "at": 1.8,
+      "spent": 0.812
+    },
+    {
+      "label": "等待排期工具栏",
+      "action": "waitVisible",
+      "at": 2.7,
+      "spent": 0.015
+    },
+    {
+      "label": "工具栏",
+      "action": "hover",
+      "at": 2.8,
+      "spent": 1.063
+    },
+    {
+      "label": "填排期名称",
+      "action": "type",
+      "at": 3.4,
+      "spent": 1.875
+    },
+    {
+      "label": "时区设置",
+      "action": "hover",
+      "at": 5.0,
+      "spent": 0.89
+    },
+    {
+      "label": "开始时间",
+      "action": "hover",
+      "at": 6.2,
+      "spent": 1.172
+    },
+    {
+      "label": "重复规则",
+      "action": "hover",
+      "at": 7.4,
+      "spent": 1.172
+    },
+    {
+      "label": "点预览排期",
+      "action": "clickFirst",
+      "at": 8.6,
+      "spent": 0.922
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E03_S07.wav",
+      "played": true,
+      "error": ""
+    },
+    "sessionReused": true,
+    "sessionRelogin": false,
+    "sessionSaved": true,
+    "duration": 25.0,
+    "offsetSeconds": 2.0,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": false,
+  "error": "TimeoutError: Locator.wait_for: Timeout 20000ms exceeded.\nCall log:\n  - waiting for locator(\"#resultBody\").first to be visible\n    43 × locator resolved to hidden <tbody id=\"resultBody\"></tbody>\n",
+  "failStage": "录制",
+  "failReason": "TimeoutError: Locator.wait_for: Timeout 20000ms exceeded.\nCall log:\n  - waiting for locator(\"#resultBody\").first to be visible\n    43 × locator resolved to hidden <tbody id=\"resultBody\"></tbody>\n",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

@@ -84,11 +84,9 @@
     },
     {
       "at": 9.6,
-      "action": "clickFirst",
-      "label": "恢复系统默认",
-      "selector": "#refund-rule-table-body tr button",
-      "text": "恢复系统默认",
-      "optional": true,
+      "action": "hover",
+      "label": "规则表收尾（不回滚默认，避免改数据）",
+      "selector": "#refund-rule-table-body",
       "until": 11.0
     },
     {

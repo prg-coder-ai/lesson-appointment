@@ -212,7 +212,9 @@ def detail(entry: ShotEntry, base_url: str, roles: dict | None = None) -> ShotDe
         d.entry_path = "按画面要点人工操作或后期合成"
 
     wav = _MEDIA_ROOT / "音频" / f"{entry.shot}.wav"
-    d.media.append(MediaRef("wav", wav, wav.exists(), _size(wav) or "缺失"))
+    if not entry.is_login:
+        # 登录镜只用会话文件，按设计不配旁白；列成“缺失”会误导，也会让前置检查误挡
+        d.media.append(MediaRef("wav", wav, wav.exists(), _size(wav) or "缺失"))
 
     fname = (seg.get("文件名") or "").strip()
     if fname:

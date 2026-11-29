@@ -3,12 +3,12 @@
   "title": "第4集 4-11 租户端教师管理点教师姓名进入 ：查看模式点编辑· 表",
   "shotNo": "4-11",
   "recordMode": "auto",
-  "scene": "租户端「教师管理」点教师姓名进入 `teacherInfo.html`：查看模式点「编辑」→ 表单「个人照片（选择图片上传/或填写照片URL）」「资格证书 → 添加证书」「可预约时间段 → 读取排期/手动添加时间段」→ 底部「保存」→ 查看模式「发布/转发」→「预览」「发布」→ 预览区右上「保存为图片」→ 学生端「浏览师资」看到名片",
+  "scene": "租户端「教师管理」点教师姓名进入 `teacherInfo.html`（资料未补全时默认进编辑模式）→ 先退出编辑回到查看模式 → 点「编辑」→ 表单「个人照片」「资格证书」「可预约时间段」→ 取消编辑 →「发布/转发」→「预览」→ 预览区右上「保存为图片」",
   "narrationSeconds": 16.5,
   "targetSeconds": 28.0,
   "session": "tenant_admin",
-  "entry": "teacher.info",
-  "readySelector": "#action-btns",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
   "frameTimes": [
     4.4,
     12.2,
@@ -16,107 +16,180 @@
   ],
   "timeline": [
     {
-      "at": 0.8,
-      "action": "waitVisible",
-      "label": "等待教师名片",
-      "selector": "#btns-edit",
-      "timeout": 20000
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位教师管理菜单",
+      "selector": "div.menu-item[key=\"teacher\"]",
+      "until": 1.6
     },
     {
-      "at": 1.4,
-      "action": "hover",
-      "label": "查看模式操作区",
-      "selector": "#btns-view",
+      "at": 1.6,
+      "action": "click",
+      "label": "打开教师管理",
+      "selector": "div.menu-item[key=\"teacher\"]",
       "until": 2.4
     },
     {
       "at": 2.4,
-      "action": "click",
-      "label": "点编辑",
-      "selector": "#btns-edit",
-      "until": 3.4
-    },
-    {
-      "at": 3.4,
       "action": "waitVisible",
-      "label": "等待编辑表单",
-      "selector": "#section-edit",
-      "timeout": 15000
+      "label": "等待教师列表",
+      "selector": "td.js-teacher-name",
+      "timeout": 20000
     },
     {
-      "at": 4.0,
+      "at": 3.2,
       "action": "hover",
-      "label": "个人照片区",
-      "selector": "#f-personalPhotoFile",
-      "until": 5.6
+      "label": "教师姓名行",
+      "selector": "td.js-teacher-name",
+      "until": 4.2
     },
     {
-      "at": 5.6,
-      "action": "hover",
-      "label": "照片预览",
-      "selector": "#photo-preview-img",
-      "until": 6.8
+      "at": 4.2,
+      "action": "clickFirst",
+      "label": "点教师姓名进入名片",
+      "selector": "td.js-teacher-name",
+      "until": 5.0
     },
     {
-      "at": 6.8,
+      "at": 5.0,
+      "action": "waitUrl",
+      "label": "等待进入教师名片",
+      "pattern": "teacherInfo\\.html",
+      "waitSeconds": 20,
+      "until": 6.0
+    },
+    {
+      "at": 6.0,
       "action": "hover",
-      "label": "资格证书区",
-      "selector": "#cert-rows",
-      "until": 8.2
+      "label": "名片操作区",
+      "selector": "#action-btns",
+      "until": 6.6
+    },
+    {
+      "at": 6.6,
+      "action": "clickFirst",
+      "label": "退出默认编辑模式（资料不全时页面会直接进编辑）",
+      "selector": "#btns-edit button",
+      "text": "取消",
+      "optional": true,
+      "until": 7.6
+    },
+    {
+      "at": 7.6,
+      "action": "waitVisible",
+      "label": "等待查看模式",
+      "selector": "#btns-view",
+      "timeout": 8000
     },
     {
       "at": 8.2,
       "action": "hover",
-      "label": "可预约时间段",
-      "selector": "#time-rows",
+      "label": "查看模式操作区",
+      "selector": "#btns-view",
+      "until": 8.8
+    },
+    {
+      "at": 8.8,
+      "action": "clickFirst",
+      "label": "点编辑",
+      "selector": "#btns-view button",
+      "text": "编辑",
       "until": 9.6
     },
     {
       "at": 9.6,
-      "action": "clickFirst",
-      "label": "保存",
-      "selector": "#section-edit button",
-      "text": "保存",
-      "optional": true,
-      "until": 10.8
-    },
-    {
-      "at": 10.8,
-      "action": "hover",
-      "label": "发布区",
-      "selector": "#btns-publish",
-      "until": 12.0
-    },
-    {
-      "at": 12.0,
-      "action": "clickFirst",
-      "label": "预览",
-      "selector": "#section-publish button",
-      "text": "预览",
-      "optional": true,
-      "until": 13.2
-    },
-    {
-      "at": 13.2,
       "action": "waitVisible",
-      "label": "预览区",
-      "selector": "#pub-preview",
-      "timeout": 15000
+      "label": "等待编辑表单",
+      "selector": "#section-edit",
+      "timeout": 10000
+    },
+    {
+      "at": 10.0,
+      "action": "hover",
+      "label": "个人照片区",
+      "selector": "#f-personalPhotoFile",
+      "until": 11.4
+    },
+    {
+      "at": 11.4,
+      "action": "hover",
+      "label": "照片预览",
+      "selector": "#photo-preview-img",
+      "until": 12.6
+    },
+    {
+      "at": 12.6,
+      "action": "hover",
+      "label": "资格证书区",
+      "selector": "#cert-rows",
+      "until": 13.8
     },
     {
       "at": 13.8,
-      "action": "click",
-      "label": "保存为图片",
-      "selector": "#saveImageBtn",
-      "optional": true,
+      "action": "hover",
+      "label": "可预约时间段",
+      "selector": "#time-rows",
       "until": 15.0
     },
     {
       "at": 15.0,
+      "action": "clickFirst",
+      "label": "取消编辑（不写库，回到查看模式）",
+      "selector": "#btns-edit button",
+      "text": "取消",
+      "until": 16.0
+    },
+    {
+      "at": 16.2,
+      "action": "waitVisible",
+      "label": "回到查看模式",
+      "selector": "#btns-view",
+      "timeout": 8000
+    },
+    {
+      "at": 16.6,
+      "action": "clickFirst",
+      "label": "点发布/转发",
+      "selector": "#btns-view button",
+      "text": "发布/转发",
+      "until": 17.6
+    },
+    {
+      "at": 17.8,
+      "action": "waitVisible",
+      "label": "等待发布模式按钮组",
+      "selector": "#btns-publish",
+      "timeout": 10000
+    },
+    {
+      "at": 18.4,
+      "action": "clickFirst",
+      "label": "点预览",
+      "selector": "#btns-publish button",
+      "text": "预览",
+      "until": 19.4
+    },
+    {
+      "at": 19.4,
+      "action": "waitVisible",
+      "label": "等待名片预览",
+      "selector": "#pub-preview",
+      "timeout": 15000
+    },
+    {
+      "at": 19.8,
+      "action": "click",
+      "label": "保存为图片",
+      "selector": "#saveImageBtn",
+      "optional": true,
+      "until": 20.6
+    },
+    {
+      "at": 20.6,
       "action": "hover",
       "label": "名片预览收尾",
       "selector": "#pub-preview",
-      "until": 18.6
+      "until": 27.0
     }
   ]
 }

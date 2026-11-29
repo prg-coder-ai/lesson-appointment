@@ -78,11 +78,11 @@ def compute_fingerprint(payload: Any) -> str:
 def load_raw_shot(shot: str) -> dict:
     path = settings.DIR_ACTION / f"{shot}.json"
     if not path.exists():
-        for sub in ("roles", "teacher", "student"):
-            candidate = settings.DIR_ACTION / sub / f"{shot}.json"
-            if candidate.exists():
-                path = candidate
-                break
+        # 动作表按角色分子目录存放（tenant / teacher / student / roles…），
+        # 逐个列子目录会漏掉新增分组，这里直接递归找同名文件
+        candidates = sorted(settings.DIR_ACTION.rglob(f"{shot}.json"))
+        if candidates:
+            path = candidates[0]
     return _read_json(path)
 
 

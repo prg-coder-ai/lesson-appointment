@@ -47,7 +47,7 @@ def fail_text(stage: FailStage | None) -> str:
 
 
 TEXT: dict[str, str] = {
-    "ERR_NO_SESSION": "缺少 {role} 登录态：请先录制 LOGIN_{role}，或点“补录登录镜”",
+    "ERR_NO_SESSION": "未检测到 {role} 登录态（已按“操作者已登录”策略不再阻断）",
     "ERR_NO_MEDIA": "该镜素材缺失：{files}，补齐后再录",
     "ERR_TENANT_REQUIRED": "该角色需要租户编码，请填写",
     "ERR_TENANT_FORMAT": "租户编码只能含小写字母、数字、下划线、连字符",
@@ -57,6 +57,7 @@ TEXT: dict[str, str] = {
     "ERR_SHOT_EMPTY": "请先在镜头清单里选择一个镜头",
     "ERR_TIMELINE": "动作表时间轴为空，无法录制",
     "ERR_MANUAL": "该镜属于“{kind}镜”，没有自动动作表：请按详情里的“画面要点”人工录屏或后期合成",
+    "ERR_LOGIN_NOT_RECORDED": "登录类型不录制（登录片段不进成片）：请录每组 S01 的登录界面镜头，如 E03_S01",
     "ERR_DIR": "输出目录不可写：{path}",
     "STATUS_RUNNING": "录制中",
     "STATUS_RUNNING_ACTIVE": "正在录制中：请等当前镜收尾（可点“停止后续”）",
@@ -67,9 +68,8 @@ TEXT: dict[str, str] = {
     "CONFIRM_CONSUMABLE": "该注入会改变演示数据，且不可自动恢复。确认执行？",
     "CONFIRM_CLOSE_RECORDING": "正在录制，关闭将停止后续镜头。确认退出？",
     "CONFIRM_OVERWRITE": "将覆盖同名成品与日志，确认重录？",
-    "CONFIRM_LOGIN_FIRST": "缺少 {role} 登录态。是否先录 LOGIN_{role}？（录完请再录当前镜）",
     "SINGLE_INSTANCE": "{msg}；本次未启动。",
-    "NO_BUSINESS_SHOT": "该角色暂无业务镜头，仅可录登录片段",
+    "NO_BUSINESS_SHOT": "该角色暂无业务镜头（登录类型不录制）",
     "TIP_NORMAL": "凭证只存在于本次进程内存，不写入 config.local.json；内核日志按既有规则记录网址与账号，口令不落盘。",
     "TIP_DEFAULT_ENTRY": "无参数启动已进入交互式控制台；批处理请用 --roles / --shot（行为与原来一致）。",
     "TIP_GROUP_NO_INJECT": "顺序录制不执行注入（避免同一模板重复写数据）；需要注入请逐镜录制。",
@@ -78,6 +78,7 @@ TEXT: dict[str, str] = {
     "KIND_MANUAL": "人工",
     "KIND_COMPOSITE": "合成",
     "STATUS_SKIP_MANUAL": "跳过（人工镜）",
+    "STATUS_SKIP_LOGIN": "跳过（登录类型）",
     "TIP_SHARED": "公共镜是片头、架构动画、分屏合成类镜头，只提供清单、字幕与配音，不参与自动录制。",
     "GROUP_ONLY_MANUAL": "当前角色只剩人工/合成镜，无自动镜头可顺序录制",
     "STATUS_MANUAL_PRACTICED": "已演练（仅旁白）",

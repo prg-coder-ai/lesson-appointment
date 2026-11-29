@@ -2,8 +2,8 @@
   "shot": "E02_S01",
   "role": null,
   "title": "第2集 2-1 登录身份与租户编码联动",
-  "startedAt": "2026-11-29T10:43:41+08:00",
-  "url": "https://152.136.254.127/login.html",
+  "startedAt": "2026-11-29T18:14:47+08:00",
+  "url": "https://152.136.254.127",
   "account": "a***m",
   "targetSeconds": 14.5,
   "actualTargetSeconds": 14.5,
@@ -18,7 +18,7 @@
   ],
   "viewport": "1920x1080",
   "fps": 25,
-  "offsetSeconds": 1.719,
+  "offsetSeconds": 47.625,
   "screens": {
     "monitors": [
       {
@@ -65,65 +65,28 @@
       1080
     ]
   },
-  "steps": [
-    {
-      "label": "输入账号",
-      "action": "type",
-      "at": 1.2,
-      "spent": 2.0
-    },
-    {
-      "label": "输入密码",
-      "action": "type",
-      "at": 3.2,
-      "spent": 1.391
-    },
-    {
-      "label": "选择登录身份：平台管理员",
-      "action": "selectOverlay",
-      "at": 4.6,
-      "spent": 2.0
-    },
-    {
-      "label": "租户编码自动锁定为 platform",
-      "action": "assertReadonly",
-      "at": 6.6,
-      "spent": 3.016
-    },
-    {
-      "label": "移动到登录按钮",
-      "action": "hover",
-      "at": 9.6,
-      "spent": 1.0
-    },
-    {
-      "label": "点击登录系统",
-      "action": "click",
-      "at": 10.6,
-      "spent": 1.015
-    },
-    {
-      "label": "等待跳转平台管理端",
-      "action": "waitUrl",
-      "at": 11.6,
-      "spent": 2.86
-    }
-  ],
+  "steps": [],
   "checks": {
     "viewport": "1920x1080",
-    "linkageValue": "platform",
-    "linkageReadonly": true,
-    "linkage": true,
-    "redirectOk": true,
-    "redirectUrl": "https://152.136.254.127/platform_admin.html",
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E02_S01.wav",
+      "played": true,
+      "error": ""
+    },
+    "sessionReused": false,
+    "sessionRelogin": false,
+    "sessionManualLogin": true,
+    "sessionSaved": false,
     "duration": 14.52,
-    "offsetSeconds": 1.719,
+    "offsetSeconds": 47.625,
+    "redirectOk": false,
+    "linkage": false,
     "overrun": false
   },
-  "ok": true,
-  "error": null,
-  "failStage": null,
-  "failReason": "",
+  "ok": false,
+  "error": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#username\")\n",
+  "failStage": "录制",
+  "failReason": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#username\")\n",
   "injectRef": null,
   "injected": false,
   "injectNote": "本次未注入"

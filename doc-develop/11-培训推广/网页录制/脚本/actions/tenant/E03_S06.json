@@ -3,105 +3,156 @@
   "title": "第3集 3-6 左侧课程管理·课程列表· 筛选状态选待审核· 行操作",
   "shotNo": "3-6",
   "recordMode": "auto",
-  "scene": "左侧「课程管理 → 课程列表」→ 筛选状态选「待审核」→ 行操作依次演示「启用」（学生端随即可见）、「冻结」「删除」；删除时先弹\"该课程存在排期，是否继续删除？\"再弹\"确定要删除该课程吗？\"",
+  "scene": "左侧「课程管理 → 课程列表」→ 先冻结第一门有效课程（直接生效）→ 状态筛选「冻结」并点「搜索」→ 行内「启用」→ 恢复「有效」筛选；「删除」需两次原生 confirm，演示中只悬停不点击，避免真删课程与排期",
   "narrationSeconds": 14.5,
   "targetSeconds": 24.0,
   "session": "tenant_admin",
   "entry": "admin.home",
   "readySelector": "#dynamic-content-center",
   "frameTimes": [
-    4.8,
-    11.0,
-    17.6
+    2.8,
+    5.4,
+    8.0
   ],
   "timeline": [
     {
       "at": 0.6,
       "action": "hover",
       "label": "定位课程列表",
-      "selector": "div.menu-item[key=\"course_list\"]",
-      "until": 1.7999999999999998
+      "selector": "div.menu-item[key=\"course_list\"]"
     },
     {
-      "at": 1.7999999999999998,
+      "at": 1.6,
       "action": "click",
       "label": "打开课程列表",
-      "selector": "div.menu-item[key=\"course_list\"]",
-      "until": 2.5999999999999996
+      "selector": "div.menu-item[key=\"course_list\"]"
     },
     {
-      "at": 2.6999999999999997,
+      "at": 2.2,
       "action": "waitVisible",
       "label": "等待课程表",
       "selector": "#course-table-body",
       "timeout": 20000
     },
     {
-      "at": 2.8,
-      "action": "selectReal",
-      "label": "状态选待审核",
-      "selector": "#course-status-select",
-      "value": "pending",
-      "until": 3.6
+      "at": 2.5,
+      "action": "hover",
+      "label": "第一门有效课程",
+      "selector": "#course-table-body tr",
+      "index": 0
     },
     {
-      "at": 3.6,
+      "at": 2.8,
+      "action": "click",
+      "label": "先冻结第一门课（直接生效）",
+      "selector": "#course-table-body tr button",
+      "text": "冻结",
+      "index": 0
+    },
+    {
+      "at": 3.4,
       "action": "hover",
-      "label": "待审核课程行",
+      "label": "冻结后课程表",
+      "selector": "#course-table-body"
+    },
+    {
+      "at": 3.8,
+      "action": "selectReal",
+      "label": "状态筛冻结（pending）",
+      "selector": "#course-status-select",
+      "value": "pending"
+    },
+    {
+      "at": 4.2,
+      "action": "clickFirst",
+      "label": "点搜索应用筛选",
+      "selector": "#dynamic-content-center button",
+      "text": "搜索"
+    },
+    {
+      "at": 4.6,
+      "action": "waitVisible",
+      "label": "等冻结课程行",
       "selector": "#course-table-body tr",
-      "index": 0,
-      "until": 5.0
+      "timeout": 15000
     },
     {
       "at": 5.0,
-      "action": "clickDialog",
+      "action": "hover",
+      "label": "冻结课程行",
+      "selector": "#course-table-body tr",
+      "index": 0
+    },
+    {
+      "at": 5.4,
+      "action": "click",
       "label": "启用课程",
       "selector": "#course-table-body tr button",
       "text": "启用",
-      "accept": true,
-      "waitSeconds": 8,
-      "require": true,
-      "until": 6.6
+      "index": 0
     },
     {
-      "at": 6.6,
-      "action": "clickDialog",
-      "label": "冻结课程",
+      "at": 6.0,
+      "action": "hover",
+      "label": "课程表已刷新",
+      "selector": "#course-table-body"
+    },
+    {
+      "at": 6.4,
+      "action": "selectReal",
+      "label": "状态筛有效",
+      "selector": "#course-status-select",
+      "value": "active"
+    },
+    {
+      "at": 6.8,
+      "action": "clickFirst",
+      "label": "点搜索",
+      "selector": "#dynamic-content-center button",
+      "text": "搜索"
+    },
+    {
+      "at": 7.2,
+      "action": "waitVisible",
+      "label": "等有效课程行",
+      "selector": "#course-table-body tr",
+      "timeout": 15000
+    },
+    {
+      "at": 7.6,
+      "action": "hover",
+      "label": "有效课程行",
+      "selector": "#course-table-body tr",
+      "index": 0
+    },
+    {
+      "at": 8.0,
+      "action": "hover",
+      "label": "修改按钮（只看不点）",
       "selector": "#course-table-body tr button",
-      "text": "冻结",
-      "accept": true,
-      "waitSeconds": 8,
-      "require": true,
-      "until": 8.2
+      "text": "修改",
+      "index": 0
     },
     {
-      "at": 8.2,
-      "action": "clickDialog",
-      "label": "删除第一确认",
-      "selector": "#course-table-body tr button",
-      "text": "删除",
-      "accept": true,
-      "waitSeconds": 8,
-      "require": true,
-      "until": 9.8
+      "at": 8.8,
+      "action": "selectReal",
+      "label": "恢复全部筛选",
+      "selector": "#course-status-select",
+      "value": ""
     },
     {
-      "at": 9.8,
-      "action": "clickDialog",
-      "label": "删除第二确认",
-      "selector": "#course-table-body tr button",
-      "text": "删除",
-      "accept": true,
-      "waitSeconds": 8,
-      "require": false,
-      "until": 11.4
+      "at": 9.2,
+      "action": "clickFirst",
+      "label": "点搜索收尾",
+      "selector": "#dynamic-content-center button",
+      "text": "搜索"
     },
     {
-      "at": 11.4,
+      "at": 9.6,
       "action": "hover",
       "label": "课程表收尾",
       "selector": "#course-table-body",
-      "until": 16.0
+      "until": 13.0
     }
   ]
 }
