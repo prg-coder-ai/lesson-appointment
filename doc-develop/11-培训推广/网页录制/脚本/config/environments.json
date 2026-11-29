@@ -7,6 +7,7 @@
       "baseUrl": "https://<远端主机>",
       "entrypoints": {
         "login": "/login.html",
+        "login.register": "/login.html?registered=1",
         "platform.home": "/platform_admin.html",
         "admin.home": "/admin.html",
         "admin.templates": "/admin.html#course-templates",
@@ -15,7 +16,9 @@
         "teacher.list": "/teacher-list.html",
         "teacher.info": "/teacherInfo.html",
         "course.detail": "/course-detail.html",
-        "auditLog": "/auditLog.html"
+        "auditLog": "/auditLog.html",
+        "student.booking": "/booking.html",
+        "logBrowser": "/logBrowser.html"
       },
       "readiness": [
         { "name": "登录页可渲染", "entry": "login", "expectTitle": "语言教学预约系统", "expectSelector": "login.form" },

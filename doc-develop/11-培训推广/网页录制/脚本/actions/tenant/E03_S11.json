@@ -1,0 +1,102 @@
+{
+  "shot": "E03_S11",
+  "title": "第3集 3-11 左侧系统配置·退改规则· 表格列作用范围、课程、免责",
+  "shotNo": "3-11",
+  "recordMode": "auto",
+  "scene": "左侧「系统配置 → 退改规则」→ 表格列「作用范围、课程、免责时间点、部分退费时间点、部分退费比例、状态、三档说明」→ 行「编辑」→ 弹窗内「规则试算」；租户默认行「恢复系统默认」→ 确认框",
+  "narrationSeconds": 16.0,
+  "targetSeconds": 26.5,
+  "session": "tenant_admin",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    4.6,
+    10.6,
+    16.2
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位退改规则",
+      "selector": "div.menu-item[key=\"refund_rule\"]",
+      "until": 1.7999999999999998
+    },
+    {
+      "at": 1.7999999999999998,
+      "action": "click",
+      "label": "打开退改规则",
+      "selector": "div.menu-item[key=\"refund_rule\"]",
+      "until": 2.5999999999999996
+    },
+    {
+      "at": 2.6999999999999997,
+      "action": "waitVisible",
+      "label": "等待规则表",
+      "selector": "#refund-rule-table-body",
+      "timeout": 20000
+    },
+    {
+      "at": 2.8,
+      "action": "hover",
+      "label": "表头与三档说明",
+      "selector": "#refund-rule-table-body tr",
+      "index": 0,
+      "until": 4.2
+    },
+    {
+      "at": 4.2,
+      "action": "clickFirst",
+      "label": "行编辑",
+      "selector": "#refund-rule-table-body tr button",
+      "text": "编辑",
+      "until": 5.4
+    },
+    {
+      "at": 5.4,
+      "action": "waitVisible",
+      "label": "等待规则弹窗",
+      "selector": "#refundRuleModal",
+      "timeout": 15000
+    },
+    {
+      "at": 6.0,
+      "action": "hover",
+      "label": "部分退费比例",
+      "selector": "#rr-percent",
+      "until": 7.4
+    },
+    {
+      "at": 7.4,
+      "action": "clickFirst",
+      "label": "规则试算",
+      "selector": "#refundRuleModal button",
+      "text": "试算",
+      "optional": true,
+      "until": 8.6
+    },
+    {
+      "at": 8.6,
+      "action": "assertText",
+      "label": "试算结果",
+      "selector": "#rr-preview-result",
+      "name": "previewResult"
+    },
+    {
+      "at": 9.6,
+      "action": "clickFirst",
+      "label": "恢复系统默认",
+      "selector": "#refund-rule-table-body tr button",
+      "text": "恢复系统默认",
+      "optional": true,
+      "until": 11.0
+    },
+    {
+      "at": 11.0,
+      "action": "hover",
+      "label": "规则表收尾",
+      "selector": "#refund-rule-table-body",
+      "until": 15.0
+    }
+  ]
+}

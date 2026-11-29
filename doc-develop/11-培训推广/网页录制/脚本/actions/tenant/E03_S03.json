@@ -1,0 +1,104 @@
+{
+  "shot": "E03_S03",
+  "title": "第3集 3-3 左侧用户管理·教师管理· 状态筛选选待审核（暂不可登",
+  "shotNo": "3-3",
+  "recordMode": "auto",
+  "scene": "左侧「用户管理 → 教师管理」→ 状态筛选选「待审核（暂不可登录）」→ 行操作第 2 个「启用」（即审核通过）→ 确认框 → 状态变正常；再演示「禁用」与「重置密码」（确认框\"确定要重置此用户的密码为默认值吗？\"）",
+  "narrationSeconds": 14.0,
+  "targetSeconds": 23.0,
+  "session": "tenant_admin",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    4.6,
+    10.4,
+    16.8
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位教师管理",
+      "selector": "div.menu-item[key=\"teacher\"]",
+      "until": 1.7999999999999998
+    },
+    {
+      "at": 1.7999999999999998,
+      "action": "click",
+      "label": "打开教师管理",
+      "selector": "div.menu-item[key=\"teacher\"]",
+      "until": 2.5999999999999996
+    },
+    {
+      "at": 2.6999999999999997,
+      "action": "waitVisible",
+      "label": "等待教师列表",
+      "selector": "#user-table-body",
+      "timeout": 20000
+    },
+    {
+      "at": 2.8,
+      "action": "selectReal",
+      "label": "状态筛待审核",
+      "selector": "#user-status-select",
+      "value": "pending",
+      "until": 3.6
+    },
+    {
+      "at": 3.6,
+      "action": "hover",
+      "label": "待审核行操作列",
+      "selector": "#user-table-body tr",
+      "index": 0,
+      "until": 5.0
+    },
+    {
+      "at": 5.0,
+      "action": "clickDialog",
+      "label": "启用（审核通过）",
+      "selector": "#user-table-body tr button",
+      "text": "启用",
+      "accept": true,
+      "waitSeconds": 8,
+      "require": true,
+      "until": 6.6
+    },
+    {
+      "at": 6.6,
+      "action": "hover",
+      "label": "状态已转正常",
+      "selector": "#user-table-body tr",
+      "index": 0,
+      "until": 8.2
+    },
+    {
+      "at": 8.2,
+      "action": "clickDialog",
+      "label": "禁用确认",
+      "selector": "#user-table-body tr button",
+      "text": "禁用",
+      "accept": true,
+      "waitSeconds": 8,
+      "require": true,
+      "until": 9.8
+    },
+    {
+      "at": 9.8,
+      "action": "clickDialog",
+      "label": "重置密码确认",
+      "selector": "#user-table-body tr button",
+      "text": "重置密码",
+      "accept": true,
+      "waitSeconds": 8,
+      "require": true,
+      "until": 11.6
+    },
+    {
+      "at": 11.6,
+      "action": "hover",
+      "label": "教师列表收尾",
+      "selector": "#user-table-body",
+      "until": 15.0
+    }
+  ]
+}

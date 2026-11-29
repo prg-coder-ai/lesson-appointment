@@ -1,0 +1,96 @@
+{
+  "shot": "E03_S08",
+  "title": "第3集 3-8 保存后切顶部页签排期结果看课时列表·回排期设置改员额",
+  "shotNo": "3-8",
+  "recordMode": "auto",
+  "scene": "保存后切顶部页签「排期结果」看课时列表；回「排期设置」改「员额」输入框（旁边「剩余员额」只读联动）；状态下拉选「已收回」并「保存并发布」",
+  "narrationSeconds": 11.5,
+  "targetSeconds": 19.0,
+  "session": "tenant_admin",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    3.8,
+    8.4,
+    12.8
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位课程排期",
+      "selector": "div.menu-item[key=\"schedule\"]",
+      "until": 1.7999999999999998
+    },
+    {
+      "at": 1.7999999999999998,
+      "action": "click",
+      "label": "打开课程排期",
+      "selector": "div.menu-item[key=\"schedule\"]",
+      "until": 2.5999999999999996
+    },
+    {
+      "at": 2.6999999999999997,
+      "action": "waitVisible",
+      "label": "等待排期页签",
+      "selector": "#tab-result",
+      "timeout": 20000
+    },
+    {
+      "at": 2.8,
+      "action": "click",
+      "label": "切排期结果",
+      "selector": "#tab-result",
+      "until": 3.4
+    },
+    {
+      "at": 3.4,
+      "action": "hover",
+      "label": "课时列表",
+      "selector": "#resultBody",
+      "until": 4.6
+    },
+    {
+      "at": 4.6,
+      "action": "click",
+      "label": "回排期设置",
+      "selector": "#tab-set",
+      "until": 5.6
+    },
+    {
+      "at": 5.6,
+      "action": "hover",
+      "label": "员额输入框",
+      "selector": "#availableSites",
+      "until": 7.0
+    },
+    {
+      "at": 7.0,
+      "action": "hover",
+      "label": "剩余员额只读联动",
+      "selector": "#now_availableSites",
+      "until": 8.4
+    },
+    {
+      "at": 8.4,
+      "action": "hover",
+      "label": "状态下拉",
+      "selector": "#status",
+      "until": 9.6
+    },
+    {
+      "at": 9.6,
+      "action": "click",
+      "label": "切高级设置",
+      "selector": "#tab-advanced",
+      "until": 10.8
+    },
+    {
+      "at": 10.8,
+      "action": "hover",
+      "label": "高级设置区",
+      "selector": "#tab-advanced",
+      "until": 12.4
+    }
+  ]
+}

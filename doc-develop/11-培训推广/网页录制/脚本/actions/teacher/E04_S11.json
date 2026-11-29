@@ -1,0 +1,122 @@
+{
+  "shot": "E04_S11",
+  "title": "第4集 4-11 租户端教师管理点教师姓名进入 ：查看模式点编辑· 表",
+  "shotNo": "4-11",
+  "recordMode": "auto",
+  "scene": "租户端「教师管理」点教师姓名进入 `teacherInfo.html`：查看模式点「编辑」→ 表单「个人照片（选择图片上传/或填写照片URL）」「资格证书 → 添加证书」「可预约时间段 → 读取排期/手动添加时间段」→ 底部「保存」→ 查看模式「发布/转发」→「预览」「发布」→ 预览区右上「保存为图片」→ 学生端「浏览师资」看到名片",
+  "narrationSeconds": 16.5,
+  "targetSeconds": 28.0,
+  "session": "tenant_admin",
+  "entry": "teacher.info",
+  "readySelector": "#action-btns",
+  "frameTimes": [
+    4.4,
+    12.2,
+    20.6
+  ],
+  "timeline": [
+    {
+      "at": 0.8,
+      "action": "waitVisible",
+      "label": "等待教师名片",
+      "selector": "#btns-edit",
+      "timeout": 20000
+    },
+    {
+      "at": 1.4,
+      "action": "hover",
+      "label": "查看模式操作区",
+      "selector": "#btns-view",
+      "until": 2.4
+    },
+    {
+      "at": 2.4,
+      "action": "click",
+      "label": "点编辑",
+      "selector": "#btns-edit",
+      "until": 3.4
+    },
+    {
+      "at": 3.4,
+      "action": "waitVisible",
+      "label": "等待编辑表单",
+      "selector": "#section-edit",
+      "timeout": 15000
+    },
+    {
+      "at": 4.0,
+      "action": "hover",
+      "label": "个人照片区",
+      "selector": "#f-personalPhotoFile",
+      "until": 5.6
+    },
+    {
+      "at": 5.6,
+      "action": "hover",
+      "label": "照片预览",
+      "selector": "#photo-preview-img",
+      "until": 6.8
+    },
+    {
+      "at": 6.8,
+      "action": "hover",
+      "label": "资格证书区",
+      "selector": "#cert-rows",
+      "until": 8.2
+    },
+    {
+      "at": 8.2,
+      "action": "hover",
+      "label": "可预约时间段",
+      "selector": "#time-rows",
+      "until": 9.6
+    },
+    {
+      "at": 9.6,
+      "action": "clickFirst",
+      "label": "保存",
+      "selector": "#section-edit button",
+      "text": "保存",
+      "optional": true,
+      "until": 10.8
+    },
+    {
+      "at": 10.8,
+      "action": "hover",
+      "label": "发布区",
+      "selector": "#btns-publish",
+      "until": 12.0
+    },
+    {
+      "at": 12.0,
+      "action": "clickFirst",
+      "label": "预览",
+      "selector": "#section-publish button",
+      "text": "预览",
+      "optional": true,
+      "until": 13.2
+    },
+    {
+      "at": 13.2,
+      "action": "waitVisible",
+      "label": "预览区",
+      "selector": "#pub-preview",
+      "timeout": 15000
+    },
+    {
+      "at": 13.8,
+      "action": "click",
+      "label": "保存为图片",
+      "selector": "#saveImageBtn",
+      "optional": true,
+      "until": 15.0
+    },
+    {
+      "at": 15.0,
+      "action": "hover",
+      "label": "名片预览收尾",
+      "selector": "#pub-preview",
+      "until": 18.6
+    }
+  ]
+}

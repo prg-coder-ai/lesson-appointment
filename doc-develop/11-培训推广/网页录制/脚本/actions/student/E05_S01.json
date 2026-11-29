@@ -1,0 +1,28 @@
+{
+  "shot": "E05_S01",
+  "title": "第5集 5-1 登录卡片下方还没有账号？点击注册· 弹窗用户注册：第",
+  "shotNo": "5-1",
+  "recordMode": "auto",
+  "session": "student",
+  "entry": "login.register",
+  "noRelogin": true,
+  "readySelector": "#show-register",
+  "scene": "`login.html` 登录卡片下方「还没有账号？点击注册」→ 弹窗「用户注册」：注册身份选「学生」，依次填账号、姓名、密码、确认密码、租户编码，勾选协议 → 「提交注册」→ 成功提示“注册申请提交成功！请等待管理员审核”。",
+  "narrationSeconds": 12.5,
+  "targetSeconds": 26.5,
+  "frameTimes": [2.4, 9.6, 15.6],
+  "timeline": [
+    { "at": 0.8, "action": "click", "selector": "#show-register", "until": 1.8, "label": "点还没有账号？点击注册" },
+    { "at": 2.0, "action": "waitVisible", "selector": "#register-modal", "timeout": 15000, "label": "等待用户注册弹窗" },
+    { "at": 2.6, "action": "selectReal", "selector": "#register-role", "value": "student", "until": 3.8, "label": "注册身份选学生" },
+    { "at": 3.8, "action": "type", "selector": "#register-username", "value": "stu{{stamp}}", "until": 5.6, "label": "填写账号" },
+    { "at": 5.6, "action": "type", "selector": "#register-name", "value": "演示学生", "until": 7.0, "label": "填写姓名" },
+    { "at": 7.0, "action": "type", "selector": "#register-password", "value": "Demo123456", "until": 8.8, "label": "填写密码" },
+    { "at": 8.8, "action": "type", "selector": "#register-confirm-pwd", "value": "Demo123456", "until": 10.6, "label": "填写确认密码" },
+    { "at": 10.6, "action": "type", "selector": "#tenant-code", "value": "demo", "until": 11.8, "label": "填写租户编码" },
+    { "at": 11.8, "action": "click", "selector": "#register-agree-legal", "force": true, "until": 12.6, "label": "勾选同意协议" },
+    { "at": 12.6, "action": "click", "selector": "#register-btn", "until": 13.6, "label": "点提交注册" },
+    { "at": 13.8, "action": "assertText", "selector": "#register-success", "expect": "注册申请提交成功", "timeout": 20000, "name": "registerTip", "label": "成功提示出现" },
+    { "at": 15.6, "action": "hold", "duration": 10.9, "label": "停住收尾" }
+  ]
+}

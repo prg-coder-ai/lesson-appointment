@@ -1,0 +1,74 @@
+{
+  "shot": "E03_S01",
+  "title": "第3集 3-1 登录身份下拉选租户端· 第 4 行租户编码手动输入机",
+  "shotNo": "3-1",
+  "recordMode": "auto",
+  "scene": "`login.html`「登录身份」下拉选「租户端」→ 第 4 行「租户编码」手动输入机构编码 → 底部「登录系统」；进入后顶部 logo「语言教学预约系统（管理端）」",
+  "narrationSeconds": 8.5,
+  "targetSeconds": 14.0,
+  "session": "tenant_admin",
+  "noRelogin": true,
+  "entry": "login.register",
+  "readySelector": "#login-form",
+  "frameTimes": [
+    0.9,
+    5.2,
+    9.4
+  ],
+  "timeline": [
+    {
+      "at": 0.8,
+      "action": "selectReal",
+      "label": "身份选租户端",
+      "selector": "#login-role",
+      "value": "tenant",
+      "until": 1.8
+    },
+    {
+      "at": 1.8,
+      "action": "type",
+      "label": "填租户编码",
+      "selector": "#login-tenant-code",
+      "value": "demo",
+      "until": 3.0
+    },
+    {
+      "at": 3.0,
+      "action": "type",
+      "label": "填账号",
+      "selector": "#username",
+      "until": 4.4,
+      "from": "account"
+    },
+    {
+      "at": 4.4,
+      "action": "type",
+      "label": "填密码",
+      "selector": "#password",
+      "until": 5.6,
+      "from": "password"
+    },
+    {
+      "at": 5.6,
+      "action": "click",
+      "label": "点登录系统",
+      "selector": "#login-btn",
+      "until": 6.6
+    },
+    {
+      "at": 6.6,
+      "action": "waitUrl",
+      "label": "等待进入租户管理端",
+      "pattern": "admin\\.html",
+      "waitSeconds": 20,
+      "until": 8.4
+    },
+    {
+      "at": 8.4,
+      "action": "hover",
+      "label": "顶部品牌标题",
+      "selector": "#brand-title",
+      "until": 12.0
+    }
+  ]
+}

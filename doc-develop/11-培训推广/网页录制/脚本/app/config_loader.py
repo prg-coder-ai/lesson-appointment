@@ -190,6 +190,33 @@ def _normalize_step(item: dict, warnings: list[str], assertions: list[dict]) -> 
             "params": {"seconds": item.get("duration", (until or at) - at)},
             "label": label,
         }
+    if action == "goto":
+        return {
+            "at": at,
+            "until": until,
+            "action": "navigate.goto",
+            "target": item.get("url") or item.get("entry"),
+            "params": {"entry": item.get("entry")},
+            "label": label,
+        }
+    if action == "clickDialog":
+        return {
+            "at": at,
+            "until": until,
+            "action": "dialog.click",
+            "target": item.get("selector"),
+            "params": {"accept": bool(item.get("accept", True))},
+            "label": label,
+        }
+    if action == "assertText":
+        return {
+            "at": at,
+            "until": until,
+            "action": "assert.text",
+            "target": item.get("selector"),
+            "params": {"expect": item.get("expect"), "pattern": item.get("pattern")},
+            "label": label,
+        }
     raise ConfigError(f"未知的 legacy 动作：{action}")
 
 

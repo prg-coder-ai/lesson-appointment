@@ -1,0 +1,77 @@
+{
+  "name": "排期创建",
+  "role": "tenant_admin",
+  "method": "POST",
+  "path": "/api/v1/schedule/create",
+  "consumable": true,
+  "success": {
+    "httpStatus": 200,
+    "code": 200
+  },
+  "body": {
+    "courseId": { "$param": "courseId" },
+    "startDate": { "$param": "startDate" },
+    "startTime": { "$param": "startTime" },
+    "endDate": { "$param": "startDate" },
+    "endTime": { "$param": "endTime" },
+    "classDuration": { "$param": "classDuration" },
+    "repeatType": { "$param": "repeatType" },
+    "name": { "$param": "name" },
+    "status": "active"
+  },
+  "params": [
+    {
+      "name": "courseId",
+      "label": "课程 ID",
+      "type": "text",
+      "required": true,
+      "example": "C0001"
+    },
+    {
+      "name": "startDate",
+      "label": "上课日期",
+      "type": "date",
+      "required": true,
+      "example": "2026-12-01"
+    },
+    {
+      "name": "startTime",
+      "label": "开始时间",
+      "type": "text",
+      "required": true,
+      "example": "10:00"
+    },
+    {
+      "name": "endTime",
+      "label": "结束时间",
+      "type": "text",
+      "required": true,
+      "example": "11:00"
+    },
+    {
+      "name": "classDuration",
+      "label": "课时分钟",
+      "type": "number",
+      "required": true,
+      "default": 60
+    },
+    {
+      "name": "repeatType",
+      "label": "重复方式",
+      "type": "number",
+      "required": false,
+      "default": 0,
+      "example": "0=不重复 1=每天 2=每周 3=每月"
+    },
+    {
+      "name": "name",
+      "label": "排期名称",
+      "type": "text",
+      "required": true,
+      "example": "演示排期"
+    }
+  ],
+  "precondition": "需已登录租户管理员，且该课程存在、教师与教室可用",
+  "notes": "写入一条排期，录制“今日课程/排期列表”类镜头前使用。执行后数据保留，需在后台手工删除或改状态；请勿在生产租户上使用。",
+  "tokenFrom": "auto"
+}

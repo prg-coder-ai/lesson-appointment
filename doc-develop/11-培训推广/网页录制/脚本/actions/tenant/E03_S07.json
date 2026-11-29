@@ -1,0 +1,106 @@
+{
+  "shot": "E03_S07",
+  "title": "第3集 3-7 左侧排期与预订·课程排期· 工具栏新建、复制此排期、",
+  "shotNo": "3-7",
+  "recordMode": "auto",
+  "scene": "左侧「排期与预订 → 课程排期」→ 工具栏「新建、复制此排期、从上周复制、批量时段、删除、刷新」→「排期设置」表单填时区、时间段、重复规则、员额 → 底部「预览排期」看课时列表 → 点「保存并发布」；制造冲突时 toast「存在排期冲突，已阻止保存，请先处理。」",
+  "narrationSeconds": 15.0,
+  "targetSeconds": 25.0,
+  "session": "tenant_admin",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    4.4,
+    10.2,
+    16.4
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位课程排期",
+      "selector": "div.menu-item[key=\"schedule\"]",
+      "until": 1.7999999999999998
+    },
+    {
+      "at": 1.7999999999999998,
+      "action": "click",
+      "label": "打开课程排期",
+      "selector": "div.menu-item[key=\"schedule\"]",
+      "until": 2.5999999999999996
+    },
+    {
+      "at": 2.6999999999999997,
+      "action": "waitVisible",
+      "label": "等待排期工具栏",
+      "selector": "#scheduleSelect",
+      "timeout": 20000
+    },
+    {
+      "at": 2.8,
+      "action": "hover",
+      "label": "工具栏",
+      "selector": "#tab-set",
+      "until": 3.4
+    },
+    {
+      "at": 3.4,
+      "action": "type",
+      "label": "填排期名称",
+      "selector": "#scheduleName",
+      "value": "演示排期{{stamp}}",
+      "until": 5.0
+    },
+    {
+      "at": 5.0,
+      "action": "hover",
+      "label": "时区设置",
+      "selector": "#timeZone",
+      "until": 6.2
+    },
+    {
+      "at": 6.2,
+      "action": "hover",
+      "label": "开始时间",
+      "selector": "#startTime",
+      "until": 7.4
+    },
+    {
+      "at": 7.4,
+      "action": "hover",
+      "label": "重复规则",
+      "selector": "#repeatType",
+      "until": 8.6
+    },
+    {
+      "at": 8.6,
+      "action": "clickFirst",
+      "label": "点预览排期",
+      "selector": "#dynamic-content-center button",
+      "text": "预览排期",
+      "until": 9.8
+    },
+    {
+      "at": 9.8,
+      "action": "waitVisible",
+      "label": "等待课时预览",
+      "selector": "#resultBody",
+      "timeout": 20000
+    },
+    {
+      "at": 10.4,
+      "action": "hover",
+      "label": "课时列表",
+      "selector": "#resultBody",
+      "until": 13.0
+    },
+    {
+      "at": 13.0,
+      "action": "hover",
+      "label": "保存并发布（不点）",
+      "selector": "#dynamic-content-center button",
+      "text": "保存并发布",
+      "until": 15.0
+    }
+  ]
+}

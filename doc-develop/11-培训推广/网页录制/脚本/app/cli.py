@@ -68,10 +68,24 @@ def run_check_config(argv: list[str]) -> int:
     return int(ExitCode.SUCCESS)
 
 
+INTERACTIVE_FLAGS = ("console", "--console", "--interactive", "-i")
+
+
 def main(argv: list[str] | None = None) -> int:
+    """分流规则（附录 A 命令行兼容矩阵）：
+
+    --check-config              → 阶段 A 静态校验（不变）
+    --interactive/console/-i    → 交互式控制台（FR-C10.1）
+    无任何参数                   → 交互式控制台（Q-C01：原批处理入口改为交互式）
+    其余带参调用                 → legacy 录制链路（参数、退出码、行为一律不变）
+    """
     argv = list(sys.argv[1:] if argv is None else argv)
     if "--check-config" in argv:
         return run_check_config(argv)
+    if not argv or argv[0] in INTERACTIVE_FLAGS:
+        from .console import run_console
+
+        return run_console([a for a in argv[1:] if a not in INTERACTIVE_FLAGS])
     from .legacy_runner import main as legacy_main
 
     return legacy_main(argv)

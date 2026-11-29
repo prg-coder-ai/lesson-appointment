@@ -21,6 +21,8 @@ DIR_SELECTORS = BASE_DIR / "selectors"
 DIR_EPISODES = BASE_DIR / "episodes"
 DIR_STATE = BASE_DIR / "state"
 DIR_TESTS = BASE_DIR / "tests"
+DIR_INJECT = BASE_DIR / "注入模板"
+DIR_INJECT_LOG = DIR_LOG / "注入"
 LOCAL_CONF = BASE_DIR / "config.local.json"
 
 VIEWPORT_W = 1920
@@ -28,6 +30,12 @@ VIEWPORT_H = 1080
 FPS = 25
 CRF = 20
 FONT = "Microsoft YaHei"
+# 顺序录制默认只开一个 Edge 窗口：整组连续录、组末按镜区间切段（False 则逐镜开关窗口）
+LIVE_WINDOW = True
+# 连续窗口默认开可见窗口（录制时能看过程）；自动化冒烟可置 True 走无头
+LIVE_HEADLESS = False
+# 开录即播该镜 wav 旁白（仅 Windows 用 winsound 外放；关掉则全程静默录制）
+NARRATION = True
 
 EDGE_CANDIDATES = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",

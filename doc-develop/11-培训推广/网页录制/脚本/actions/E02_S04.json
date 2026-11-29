@@ -1,0 +1,114 @@
+{
+  "shot": "E02_S04",
+  "title": "第2集 2-4 租户管理列表行操作列：第 1 个编辑· 弹窗回填·底",
+  "shotNo": "2-4",
+  "recordMode": "auto",
+  "scene": "「租户管理」列表行操作列：第 1 个「编辑」→ 弹窗回填 → 底部「保存」；第 2 个「停用/启用」→ 浏览器确认框「确认停用该租户？」；最右红色「删除」→ 确认框「确认删除该租户？」（先悬停\"取消\"再点\"确定\"）",
+  "narrationSeconds": 11.0,
+  "targetSeconds": 16.5,
+  "session": "platform_admin",
+  "entry": "platform.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    4.4,
+    8.4,
+    13.0
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位租户管理",
+      "selector": "div.menu-item[key=\"tenant\"]",
+      "until": 1.7999999999999998
+    },
+    {
+      "at": 1.7999999999999998,
+      "action": "click",
+      "label": "打开租户管理",
+      "selector": "div.menu-item[key=\"tenant\"]",
+      "until": 2.5999999999999996
+    },
+    {
+      "at": 2.6999999999999997,
+      "action": "waitVisible",
+      "label": "等待租户列表",
+      "selector": "#tenant-body",
+      "timeout": 20000
+    },
+    {
+      "at": 2.8,
+      "action": "hover",
+      "label": "首行操作列",
+      "selector": "#tenant-body tr",
+      "index": 0,
+      "until": 4.4
+    },
+    {
+      "at": 4.4,
+      "action": "clickFirst",
+      "label": "点编辑",
+      "selector": "#tenant-body tr button",
+      "text": "编辑",
+      "until": 5.2
+    },
+    {
+      "at": 5.2,
+      "action": "waitVisible",
+      "label": "等待回填弹窗",
+      "selector": "#tenantModal",
+      "timeout": 15000
+    },
+    {
+      "at": 6.0,
+      "action": "hover",
+      "label": "联系人字段",
+      "selector": "[name=contact]",
+      "until": 7.0
+    },
+    {
+      "at": 7.0,
+      "action": "click",
+      "label": "保存回填",
+      "selector": "#tenantForm .btn-primary",
+      "until": 7.8
+    },
+    {
+      "at": 7.8,
+      "action": "waitVisible",
+      "label": "列表已刷新",
+      "selector": "#tenant-body",
+      "timeout": 15000
+    },
+    {
+      "at": 8.4,
+      "action": "clickDialog",
+      "label": "停用确认框",
+      "selector": "#tenant-body tr button",
+      "text": "停用",
+      "accept": true,
+      "waitSeconds": 6,
+      "require": true,
+      "until": 9.8
+    },
+    {
+      "at": 9.8,
+      "action": "clickDialog",
+      "label": "删除确认框（演示取消）",
+      "selector": "#tenant-body tr button",
+      "text": "删除",
+      "accept": false,
+      "waitSeconds": 6,
+      "require": true,
+      "until": 11.6
+    },
+    {
+      "at": 11.6,
+      "action": "hover",
+      "label": "首行停住",
+      "selector": "#tenant-body tr",
+      "index": 0,
+      "until": 14.0
+    }
+  ]
+}

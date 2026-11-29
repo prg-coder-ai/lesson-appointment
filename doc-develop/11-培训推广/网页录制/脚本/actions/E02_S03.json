@@ -1,0 +1,27 @@
+{
+  "shot": "E02_S03",
+  "title": "第2集 2-3 左侧租户管理· 列表卡片右上新增租户· 弹窗新增租户",
+  "shotNo": "2-3",
+  "recordMode": "auto",
+  "session": "platform_admin",
+  "entry": "platform.home",
+  "readySelector": "#tenant-add-btn",
+  "scene": "左侧「租户管理」→ 列表卡片右上「新增租户」→ 弹窗「新增租户」依次填「机构名称、租户编码、联系人、联系电话、备注」→ 底部「保存」；保存成功后弹窗关闭、列表刷新出现新机构（该页无 toast，成功证据是列表行）。",
+  "narrationSeconds": 11.5,
+  "targetSeconds": 17.5,
+  "frameTimes": [4.0, 9.0, 15.5],
+  "timeline": [
+    { "at": 0.6, "action": "hover", "selector": "div.menu-item[key=\"tenant\"]", "until": 1.8, "label": "定位左侧租户管理" },
+    { "at": 1.8, "action": "click", "selector": "div.menu-item[key=\"tenant\"]", "until": 2.6, "label": "打开租户管理" },
+    { "at": 2.8, "action": "waitVisible", "selector": "#tenant-add-btn", "timeout": 15000, "label": "等待新增租户按钮" },
+    { "at": 3.6, "action": "click", "selector": "#tenant-add-btn", "until": 4.6, "label": "点新增租户" },
+    { "at": 4.8, "action": "waitVisible", "selector": "#tenantModal", "timeout": 15000, "label": "等待新增租户弹窗" },
+    { "at": 5.4, "action": "type", "selector": "[name=orgName]", "value": "演示机构A", "until": 7.0, "label": "填写机构名称" },
+    { "at": 7.0, "action": "type", "selector": "[name=tenantCode]", "value": "org{{stamp}}", "until": 9.0, "label": "填写租户编码" },
+    { "at": 9.0, "action": "type", "selector": "[name=contact]", "value": "张老师", "until": 10.6, "label": "填写联系人" },
+    { "at": 10.6, "action": "type", "selector": "[name=phone]", "value": "13800001111", "until": 12.2, "label": "填写联系电话" },
+    { "at": 12.2, "action": "type", "selector": "[name=remark]", "value": "自动录制演示", "until": 14.0, "label": "填写备注" },
+    { "at": 14.0, "action": "click", "selector": "#tenantForm .btn-primary", "until": 14.8, "label": "点保存" },
+    { "at": 15.0, "action": "assertText", "selector": "#tenant-body tr", "text": "org{{stamp}}", "timeout": 20000, "name": "tenantRow", "label": "列表出现新租户" }
+  ]
+}

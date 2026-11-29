@@ -1,0 +1,107 @@
+{
+  "shot": "E03_S06",
+  "title": "第3集 3-6 左侧课程管理·课程列表· 筛选状态选待审核· 行操作",
+  "shotNo": "3-6",
+  "recordMode": "auto",
+  "scene": "左侧「课程管理 → 课程列表」→ 筛选状态选「待审核」→ 行操作依次演示「启用」（学生端随即可见）、「冻结」「删除」；删除时先弹\"该课程存在排期，是否继续删除？\"再弹\"确定要删除该课程吗？\"",
+  "narrationSeconds": 14.5,
+  "targetSeconds": 24.0,
+  "session": "tenant_admin",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    4.8,
+    11.0,
+    17.6
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位课程列表",
+      "selector": "div.menu-item[key=\"course_list\"]",
+      "until": 1.7999999999999998
+    },
+    {
+      "at": 1.7999999999999998,
+      "action": "click",
+      "label": "打开课程列表",
+      "selector": "div.menu-item[key=\"course_list\"]",
+      "until": 2.5999999999999996
+    },
+    {
+      "at": 2.6999999999999997,
+      "action": "waitVisible",
+      "label": "等待课程表",
+      "selector": "#course-table-body",
+      "timeout": 20000
+    },
+    {
+      "at": 2.8,
+      "action": "selectReal",
+      "label": "状态选待审核",
+      "selector": "#course-status-select",
+      "value": "pending",
+      "until": 3.6
+    },
+    {
+      "at": 3.6,
+      "action": "hover",
+      "label": "待审核课程行",
+      "selector": "#course-table-body tr",
+      "index": 0,
+      "until": 5.0
+    },
+    {
+      "at": 5.0,
+      "action": "clickDialog",
+      "label": "启用课程",
+      "selector": "#course-table-body tr button",
+      "text": "启用",
+      "accept": true,
+      "waitSeconds": 8,
+      "require": true,
+      "until": 6.6
+    },
+    {
+      "at": 6.6,
+      "action": "clickDialog",
+      "label": "冻结课程",
+      "selector": "#course-table-body tr button",
+      "text": "冻结",
+      "accept": true,
+      "waitSeconds": 8,
+      "require": true,
+      "until": 8.2
+    },
+    {
+      "at": 8.2,
+      "action": "clickDialog",
+      "label": "删除第一确认",
+      "selector": "#course-table-body tr button",
+      "text": "删除",
+      "accept": true,
+      "waitSeconds": 8,
+      "require": true,
+      "until": 9.8
+    },
+    {
+      "at": 9.8,
+      "action": "clickDialog",
+      "label": "删除第二确认",
+      "selector": "#course-table-body tr button",
+      "text": "删除",
+      "accept": true,
+      "waitSeconds": 8,
+      "require": false,
+      "until": 11.4
+    },
+    {
+      "at": 11.4,
+      "action": "hover",
+      "label": "课程表收尾",
+      "selector": "#course-table-body",
+      "until": 16.0
+    }
+  ]
+}

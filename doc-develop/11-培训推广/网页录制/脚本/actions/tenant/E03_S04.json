@@ -1,0 +1,118 @@
+{
+  "shot": "E03_S04",
+  "title": "第3集 3-4 左侧学生管理重复启用审核·切管理员管理· 卡片右上添",
+  "shotNo": "3-4",
+  "recordMode": "auto",
+  "scene": "左侧「学生管理」重复「启用」审核；切「管理员管理」→ 卡片右上「添加管理员」→ 弹窗字段「角色（只读）、账号、姓名、手机号、电子邮箱、初始密码（默认 123456）」→ 底部「保存」",
+  "narrationSeconds": 9.5,
+  "targetSeconds": 15.5,
+  "session": "tenant_admin",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    3.4,
+    8.2,
+    12.4
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位学生管理",
+      "selector": "div.menu-item[key=\"student\"]",
+      "until": 1.7999999999999998
+    },
+    {
+      "at": 1.7999999999999998,
+      "action": "click",
+      "label": "打开学生管理",
+      "selector": "div.menu-item[key=\"student\"]",
+      "until": 2.5999999999999996
+    },
+    {
+      "at": 2.6999999999999997,
+      "action": "waitVisible",
+      "label": "等待学生列表",
+      "selector": "#user-table-body",
+      "timeout": 20000
+    },
+    {
+      "at": 2.8,
+      "action": "clickDialog",
+      "label": "启用学生审核",
+      "selector": "#user-table-body tr button",
+      "text": "启用",
+      "accept": true,
+      "waitSeconds": 8,
+      "require": true,
+      "until": 4.0
+    },
+    {
+      "at": 4.0,
+      "action": "hover",
+      "label": "学生列表",
+      "selector": "#user-table-body",
+      "until": 5.2
+    },
+    {
+      "at": 5.2,
+      "action": "click",
+      "label": "切管理员管理",
+      "selector": "div.menu-item[key=\"admin\"]",
+      "until": 6.4
+    },
+    {
+      "at": 6.4,
+      "action": "waitVisible",
+      "label": "等待管理员列表",
+      "selector": "#user-table-body",
+      "timeout": 20000
+    },
+    {
+      "at": 7.0,
+      "action": "clickFirst",
+      "label": "点添加管理员",
+      "selector": "#dynamic-content-center button",
+      "text": "添加管理员",
+      "until": 8.0
+    },
+    {
+      "at": 8.0,
+      "action": "waitVisible",
+      "label": "等待添加弹窗",
+      "selector": "#addUserModal",
+      "timeout": 15000
+    },
+    {
+      "at": 8.6,
+      "action": "hover",
+      "label": "角色只读行",
+      "selector": "#addUserForm select",
+      "index": 0,
+      "until": 9.8
+    },
+    {
+      "at": 9.8,
+      "action": "hover",
+      "label": "初始密码行",
+      "selector": "#addUserForm input",
+      "index": 0,
+      "until": 11.0
+    },
+    {
+      "at": 11.0,
+      "action": "click",
+      "label": "取消不收尾",
+      "selector": "#addUserModal .btn-cancel",
+      "optional": true,
+      "until": 12.0
+    },
+    {
+      "at": 12.0,
+      "action": "hover",
+      "label": "管理员列表收尾",
+      "selector": "#user-table-body",
+      "until": 14.0
+    }
+  ]
+}

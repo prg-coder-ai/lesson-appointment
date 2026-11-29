@@ -1,0 +1,96 @@
+{
+  "shot": "E03_S13",
+  "title": "第3集 3-13 左侧系统维护·审计日志跳 ·筛选操作、资源、结果、日",
+  "shotNo": "3-13",
+  "recordMode": "auto",
+  "scene": "左侧「系统维护 → 审计日志」跳 `auditLog.html` → 筛选「操作、资源、结果、日期范围、用户ID」+「查询」「重置」→ 详情列「查看」→ 右侧详情面板「关闭」；再回到左侧「测试-批量创建数据」菜单并打\"仅测试环境\"水印",
+  "narrationSeconds": 7.5,
+  "targetSeconds": 13.0,
+  "session": "tenant_admin",
+  "entry": "auditLog",
+  "readySelector": "#audit-tbody",
+  "frameTimes": [
+    3.0,
+    7.4,
+    10.6
+  ],
+  "timeline": [
+    {
+      "at": 0.8,
+      "action": "waitVisible",
+      "label": "等待审计日志表",
+      "selector": "#audit-tbody",
+      "timeout": 20000
+    },
+    {
+      "at": 1.4,
+      "action": "selectReal",
+      "label": "结果筛选",
+      "selector": "#f-result",
+      "selectIndex": 1,
+      "until": 2.4
+    },
+    {
+      "at": 2.4,
+      "action": "type",
+      "label": "用户ID筛选",
+      "selector": "#f-userId",
+      "value": "1",
+      "until": 3.4
+    },
+    {
+      "at": 3.4,
+      "action": "clickFirst",
+      "label": "查询",
+      "selector": "button",
+      "text": "查询",
+      "until": 4.4
+    },
+    {
+      "at": 4.4,
+      "action": "hover",
+      "label": "日志行详情列",
+      "selector": "#audit-tbody tr",
+      "index": 0,
+      "until": 5.6
+    },
+    {
+      "at": 5.6,
+      "action": "clickFirst",
+      "label": "查看详情",
+      "selector": "#audit-tbody tr button",
+      "text": "查看",
+      "until": 6.8
+    },
+    {
+      "at": 6.8,
+      "action": "waitVisible",
+      "label": "等待详情面板",
+      "selector": "#audit-detail-modal",
+      "timeout": 15000
+    },
+    {
+      "at": 7.4,
+      "action": "assertText",
+      "label": "详情内容",
+      "selector": "#audit-detail-content",
+      "name": "detail"
+    },
+    {
+      "at": 8.4,
+      "action": "clickFirst",
+      "label": "关闭详情",
+      "selector": "#audit-detail-modal button",
+      "text": "关闭",
+      "optional": true,
+      "until": 9.6
+    },
+    {
+      "at": 9.6,
+      "action": "hover",
+      "label": "日志表收尾",
+      "selector": "#audit-tbody",
+      "until": 12.0
+    }
+  ]
+}

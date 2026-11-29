@@ -1,35 +1,16 @@
 {
-  "cookies": [
-    {
-      "name": "currentUser",
-      "value": "%7B%22userId%22%3A%228360d100e5aa48ac87d163a26ff3afe2%22%2C%22account%22%3A%22teacher2%22%2C%22name%22%3A%22teacher2%22%2C%22role%22%3A%22teacher%22%2C%22token%22%3A%22eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiI4MzYwZDEwMGU1YWE0OGFjODdkMTYzYTI2ZmYzYWZlMiIsInJvbGUiOiJ0ZWFjaGVyIiwidGVuYW50SWQiOjE4LCJ0eXBlIjoiYWNjZXNzIiwiaWF0IjoxNzk1ODczNzc2LCJleHAiOjE3OTU4NzczNzZ9.HUBjSoyw3uUzYu01da6i99xcVDc_vw4h9wDjqt6yzae_a0xH2t8tM0LnwI90FT7gqFo9b7tdf1yAbpouBKGgQg%22%7D",
-      "domain": "152.136.254.127",
-      "path": "/",
-      "expires": 1795945778,
-      "httpOnly": false,
-      "secure": false,
-      "sameSite": "Lax"
-    }
-  ],
+  "cookies": [],
   "origins": [
     {
       "origin": "https://152.136.254.127",
       "localStorage": [
         {
-          "name": "currentUser",
-          "value": "{\"userId\":\"8360d100e5aa48ac87d163a26ff3afe2\",\"account\":\"teacher2\",\"role\":\"teacher\",\"token\":\"eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiI4MzYwZDEwMGU1YWE0OGFjODdkMTYzYTI2ZmYzYWZlMiIsInJvbGUiOiJ0ZWFjaGVyIiwidGVuYW50SWQiOjE4LCJ0eXBlIjoiYWNjZXNzIiwiaWF0IjoxNzk1ODczNzc2LCJleHAiOjE3OTU4NzczNzZ9.HUBjSoyw3uUzYu01da6i99xcVDc_vw4h9wDjqt6yzae_a0xH2t8tM0LnwI90FT7gqFo9b7tdf1yAbpouBKGgQg\",\"name\":\"teacher2\",\"tenantCode\":\"demo\"}"
+          "name": "auth_redirect_info",
+          "value": "{\"url\":\"./teacher.html\",\"title\":\"语言教学预约系统 - 教师端\",\"ts\":1795921155454,\"reason\":\"401\"}"
         },
         {
           "name": "eclassroomConfig",
           "value": "{\"apiBaseUrl\":null,\"wsBaseUrl\":null,\"config\":null,\"enabled\":false}"
-        },
-        {
-          "name": "refreshToken",
-          "value": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI4MzYwZDEwMGU1YWE0OGFjODdkMTYzYTI2ZmYzYWZlMiIsInRlbmFudElkIjoxOCwidHlwZSI6InJlZnJlc2giLCJleHAiOjE3OTY0Nzg1NzZ9.fbZ9GYL3H81BUVYrWZjFEr8ksBVPEcp-gBUKLpihbFI"
-        },
-        {
-          "name": "token",
-          "value": "eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiI4MzYwZDEwMGU1YWE0OGFjODdkMTYzYTI2ZmYzYWZlMiIsInJvbGUiOiJ0ZWFjaGVyIiwidGVuYW50SWQiOjE4LCJ0eXBlIjoiYWNjZXNzIiwiaWF0IjoxNzk1ODczNzc2LCJleHAiOjE3OTU4NzczNzZ9.HUBjSoyw3uUzYu01da6i99xcVDc_vw4h9wDjqt6yzae_a0xH2t8tM0LnwI90FT7gqFo9b7tdf1yAbpouBKGgQg"
         }
       ]
     }

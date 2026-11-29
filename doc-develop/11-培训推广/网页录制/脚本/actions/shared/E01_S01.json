@@ -1,0 +1,11 @@
+{
+  "shot": "E01_S01",
+  "title": "第1集 1-1 片头：四端界面各 1.5s 快切·平台端 顶部 lo",
+  "shotNo": "1-1",
+  "recordMode": "composite",
+  "manual": true,
+  "role": "shared",
+  "scene": "片头：四端界面各 1.5s 快切——平台端 `platform_admin.html` 顶部 logo「时约预约系统（平台管理端）」、租户端 `admin.html`、教师端 `teacher.html`、学生端 `student.html`；最后收为四分屏，中下方浮出标题「系统结构与角色分工」",
+  "narrationSeconds": 7.5,
+  "targetSeconds": 10.0
+}

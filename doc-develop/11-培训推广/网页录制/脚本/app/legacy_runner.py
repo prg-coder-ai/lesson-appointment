@@ -20,6 +20,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from . import settings as config
+from . import voice
 from .config_loader import load_raw_shot
 from .panel import Panel
 
@@ -89,6 +90,16 @@ def needs_tenant_code(cfg: dict) -> bool:
 _CREDENTIAL_KEYS = ("tcode", "token", "accesstoken", "refreshtoken", "password")
 
 
+def mask_account_value(value: str) -> str:
+    """[FR-C14.1] 日志里的账号只保留首尾字符。"""
+    text = (value or "").strip()
+    if not text:
+        return ""
+    if len(text) <= 2:
+        return "**"
+    return text[0] + "***" + text[-1]
+
+
 def strip_credentials(url: str) -> str:
     try:
         parts = urlsplit(url)
@@ -108,6 +119,74 @@ def session_file(role: str) -> Path:
     return config.DIR_STATE / "sessions" / f"{role}.json"
 
 
+# [FR-C02 登录态复用] 会话文件是唯一登录凭据载体：
+# 登录一次后所有镜头复用，录完不退出登录，每次录完把最新 cookie/localStorage 回写。
+async def login_form_visible(page) -> bool:
+    """页面是否仍停在登录页（存在可见的 #login-form）。"""
+    try:
+        form = page.locator("#login-form")
+        if await form.count() == 0:
+            return False
+        return await form.first.is_visible()
+    except Exception:
+        return False
+
+
+def identity_value(role: str) -> str:
+    """roles.json 中该角色的登录身份取值，缺省按角色回退。"""
+    try:
+        from .config_loader import load_roles
+
+        profile = load_roles().get(role or "")
+        value = ((getattr(profile, "identity", None) or {}).get("value") if profile else "") or ""
+        if value:
+            return value
+    except Exception:
+        pass
+    return "tenant" if role in ("tenant_admin", "teacher", "student") else "platform_admin"
+
+
+async def fill_login(page, role: str, account: str, password: str, tenant_code: str = "") -> None:
+    """用已保存凭证静默登录：只在会话缺失/失效时调用，不作为每镜前置步骤。"""
+    await page.wait_for_selector("#login-form", state="visible", timeout=30000)
+    await page.select_option("#login-role", identity_value(role))
+    await page.locator("#username").fill(account or "")
+    await page.locator("#password").fill(password or "")
+    if tenant_code:
+        await page.locator("#login-tenant-code").fill(tenant_code)
+    await page.locator("#login-btn").click()
+    await page.wait_for_timeout(900)
+
+
+def _state_has_credential(state: dict) -> bool:
+    """会话里至少要有一个 token/refreshToken（localStorage 或 cookie），否则视为未登录。"""
+    for origin in state.get("origins") or []:
+        for item in origin.get("localStorage") or []:
+            if item.get("name") in ("token", "refreshToken") and str(item.get("value") or "").strip():
+                return True
+    for cookie in state.get("cookies") or []:
+        name = str(cookie.get("name") or "").lower()
+        if cookie.get("value") and ("token" in name or "session" in name):
+            return True
+    return False
+
+
+async def persist_state(context, path: Path | None) -> bool:
+    """把当前上下文的 cookie/localStorage 回写会话文件（录制完成后不退出登录）。"""
+    if path is None:
+        return False
+    try:
+        state = await context.storage_state()
+        if not _state_has_credential(state):
+            # 当前其实没登录（如被踢回登录页），不要把空会话覆盖掉原文件
+            return False
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+        return True
+    except Exception:
+        return False
+
+
 def resolve_origin() -> str:
     local = config.load_local()
     parts = urlsplit((local.get("url") or "").strip())
@@ -116,13 +195,28 @@ def resolve_origin() -> str:
     return f"{parts.scheme}://{parts.netloc}"
 
 
-def resolve_entry_url(entry: str) -> str:
+def _origin_of(url: str) -> str:
+    parts = urlsplit((url or "").strip())
+    if not parts.scheme or not parts.netloc:
+        return ""
+    return f"{parts.scheme}://{parts.netloc}"
+
+
+def resolve_entry_url(entry: str, base_url: str | None = None) -> str:
+    """入口相对路径 → 绝对地址。
+
+    base_url 由控制台传入（用户在界面里填的网址优先），不传时沿用 config.local.json，
+    保证原命令行链路行为不变。
+    """
     from .config_loader import load_environment
 
     path = (load_environment().entrypoints or {}).get(entry)
     if not path:
         raise RuntimeError(f"环境档案缺少入口：{entry}")
-    return resolve_origin() + path
+    origin = _origin_of(base_url) if base_url else ""
+    if not origin:
+        origin = resolve_origin()
+    return origin + path
 
 
 def now_iso() -> str:
@@ -157,18 +251,19 @@ def probe_duration(path: Path) -> float | None:
 
 
 def transcode(raw: Path, offset: float, target: float, out: Path) -> None:
+    """转码到临时文件再原子替换：中途失败不会留下半个成品（NFR-C04）。"""
     out.parent.mkdir(parents=True, exist_ok=True)
-    if out.exists():
-        out.unlink()
+    tmp = out.with_name(out.stem + ".tmp.mp4")
     cmd = [ffmpeg_exe(), "-y", "-hide_banner", "-loglevel", "error"]
     if offset > 0.05:
         cmd += ["-ss", f"{offset:.3f}"]
     cmd += [
         "-i", str(raw), "-t", f"{target:.3f}", "-r", str(config.FPS),
         "-c:v", "libx264", "-preset", "medium", "-crf", str(config.CRF),
-        "-pix_fmt", "yuv420p", "-an", "-movflags", "+faststart", str(out),
+        "-pix_fmt", "yuv420p", "-an", "-movflags", "+faststart", str(tmp),
     ]
     run_ffmpeg(cmd)
+    tmp.replace(out)
 
 
 def ensure_duration(path: Path, target: float) -> float | None:
@@ -223,16 +318,33 @@ async def wait_at(t0: float, target: float) -> None:
         await asyncio.sleep(delay)
 
 
+def _expand_value(value, params: dict) -> str:
+    """把动作表里的 {{stamp}}/{{date}} 换成本次运行的值，同一镜内前后一致。"""
+    text = "" if value is None else str(value)
+    return (text.replace("{{stamp}}", params.get("_stamp", ""))
+                .replace("{{date}}", params.get("_date", "")))
+
+
+def _pick(page, item: dict, params: dict | None = None):
+    """selector + 可选 text/index：动态表格行、无 id 的内联按钮靠这个定位。"""
+    loc = page.locator(item["selector"])
+    if item.get("text"):
+        loc = loc.filter(has_text=_expand_value(item["text"], params or {}))
+    if item.get("index") is not None:
+        loc = loc.nth(int(item["index"]))
+    return loc
+
+
 async def execute_step(page, item: dict, params: dict, checks: dict, notify=None) -> None:
     action = item["action"]
     if action in ("hold", "end"):
         return
     if action == "type":
         if item.get("value") is not None:
-            value = str(item["value"])
+            value = _expand_value(item["value"], params)
         else:
             value = params.get(item.get("from", ""), "")
-        locator = page.locator(item["selector"])
+        locator = _pick(page, item, params)
         await locator.click()
         await locator.fill("")
         await locator.press_sequentially(value, delay=int(item.get("delay", 90)))
@@ -262,28 +374,38 @@ async def execute_step(page, item: dict, params: dict, checks: dict, notify=None
         checks["linkage"] = value == str(item.get("expect", "platform")) and readonly
         return
     if action == "hover":
-        locator = page.locator(item["selector"]).first
+        locator = _pick(page, item, params).first
         box = await locator.bounding_box()
         if box:
             await page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2, steps=25)
         return
     if action == "click":
-        await page.locator(item["selector"]).click()
+        loc = _pick(page, item, params)
+        if item.get("optional") and not await loc.count():
+            return
+        await loc.click(force=bool(item.get("force")))
         return
     if action == "clickFirst":
-        await page.locator(item["selector"]).first.click()
+        loc = _pick(page, item, params).first
+        if item.get("optional") and not await loc.count():
+            return
+        await loc.click(force=bool(item.get("force")))
         return
     if action == "waitVisible":
-        await page.locator(item["selector"]).first.wait_for(
+        await _pick(page, item, params).first.wait_for(
             state="visible", timeout=int(item.get("timeout", 15000))
         )
         return
     if action == "scrollTo":
-        await page.locator(item["selector"]).first.scroll_into_view_if_needed()
+        await _pick(page, item, params).first.scroll_into_view_if_needed()
         await asyncio.sleep(float(item.get("settle", 0.3)))
         return
     if action == "selectReal":
-        await page.select_option(item["selector"], item.get("value", ""))
+        loc = page.locator(item["selector"])
+        if item.get("selectIndex") is not None:
+            await loc.select_option(index=int(item["selectIndex"]))
+        else:
+            await loc.select_option(_expand_value(item.get("value", ""), params))
         return
     if action == "waitUrl":
         pattern = re.compile(item["pattern"])
@@ -317,17 +439,148 @@ async def execute_step(page, item: dict, params: dict, checks: dict, notify=None
                     notify("step", text=f"登录失败：{message}")
         checks["redirectUrl"] = strip_credentials(page.url)
         return
+    if action == "goto":
+        target_url = item.get("url") or ""
+        if not target_url and item.get("entry"):
+            target_url = resolve_entry_url(item["entry"], params.get("url"))
+        await page.goto(target_url, wait_until="domcontentloaded",
+                        timeout=int(item.get("timeout", 60000)))
+        return
+    if action == "clickDialog":
+        # 点击后等浏览器原生对话框（alert/confirm），默认接受并记录文案
+        box: dict = {}
+        accept = bool(item.get("accept", True))
+
+        def _on_dialog(dialog):
+            box["message"] = dialog.message
+            box["task"] = asyncio.ensure_future(dialog.accept() if accept else dialog.dismiss())
+
+        page.once("dialog", _on_dialog)
+        loc = _pick(page, item, params)
+        if item.get("optional") and not await loc.count():
+            return
+        await loc.click(force=bool(item.get("force")))
+        deadline = time.monotonic() + float(item.get("waitSeconds", 8))
+        while time.monotonic() < deadline and "message" not in box:
+            await asyncio.sleep(0.05)
+        if "task" in box:
+            try:
+                await asyncio.wait_for(box["task"], timeout=3)
+            except Exception:
+                pass
+        message = box.get("message", "")
+        checks.setdefault("dialogs", []).append(message)
+        checks["dialogText"] = message
+        if item.get("require", True) and not message:
+            raise RuntimeError(f"未等到浏览器确认框：{item.get('selector')}")
+        return
+    if action == "assertText":
+        loc = _pick(page, item, params).first
+        await loc.wait_for(state=item.get("state", "visible"), timeout=int(item.get("timeout", 15000)))
+        text = (await loc.inner_text()).strip()
+        expect = _expand_value(item.get("expect", ""), params)
+        pattern = item.get("pattern")
+        passed = (expect in text) if expect else True
+        if pattern:
+            passed = passed and bool(re.search(pattern, text))
+        checks.setdefault("texts", {})[item.get("name") or item["selector"]] = text
+        if not passed:
+            raise RuntimeError(f"文案未匹配：期望「{expect or pattern}」，实际「{text[:60]}」")
+        return
     raise ValueError(f"未知动作：{action}")
 
 
-async def _launch_browser(playwright, launch_args: list[str]):
+async def run_timeline(page, cfg: dict, params: dict, checks: dict, notify=None,
+                       shot: str = "") -> tuple[float, float, list[dict], str | None]:
+    """跑一条镜头时间轴（单镜与连续窗口共用）。
+
+    返回 (t0, final_target, steps, error)。t0 是时间轴起点，
+    连续窗口模式用它换算出该镜在整段视频里的切段偏移。
+    """
+    target = float(cfg["targetSeconds"])
+    timeline = cfg["timeline"]
+    params.setdefault("_stamp", time.strftime("%m%d%H%M%S"))
+    params.setdefault("_date", time.strftime("%Y%m%d"))
+    field = params.get("stageField") or "shot"
+    field_value = params.get(field) or cfg.get(field) or shot
+
+    narration = params.get("narrationWav")
+    t0 = time.monotonic()
+    played = ""
+    if getattr(config, "NARRATION", True):
+        played = voice.play(narration)
+    checks["narration"] = {
+        "path": narration or "",
+        "played": bool(played),
+        "error": voice.last_error(),
+    }
+    if notify is not None:
+        notify("begin")
+        if played:
+            notify("step", text=f"▶ 开录即播旁白：{Path(narration).name}")
+        elif narration:
+            notify("step", text=f"⚠ 旁白未播放：{voice.last_error()}")
+
+    steps: list[dict] = []
+    error: str | None = None
+    final_target = target
     try:
-        return await playwright.chromium.launch(channel="msedge", headless=False, args=launch_args)
+        # 人工镜提词：按旁白分句的时间点逐条播报，让操作者踩着旁白节奏走
+        cues = params.get("manualCues") or []
+        if cfg.get("manualMode") and cues:
+            for cue_at, cue_text in cues:
+                if float(cue_at) >= final_target - 0.3:
+                    break
+                await wait_at(t0, float(cue_at))
+                if notify is not None:
+                    notify("step", text=f"⏱ {float(cue_at):.1f}s 「{cue_text}」")
+                steps.append({"label": f"cue {float(cue_at):.1f}s", "action": "cue",
+                              "at": round(float(cue_at), 2), "spent": 0.0})
+        if cfg.get("manualMode") and final_target >= 4.0:
+            await wait_at(t0, final_target - 2.0)
+            if notify is not None:
+                notify("step", text="⏳ 还剩 2 秒，请收尾（不要提前停手，画面会继续录）")
+        for item in timeline:
+            await wait_at(t0, float(item["at"]))
+            label = item.get("label") or item["action"]
+            if notify is not None:
+                notify("step", text=label)
+            started = time.monotonic()
+            await execute_step(page, item, params, checks, notify)
+            if item.get("until") is not None:
+                await wait_at(t0, float(item["until"]))
+            steps.append({
+                "label": label,
+                "action": item["action"],
+                "at": round(float(item["at"]), 2),
+                "spent": round(time.monotonic() - started, 3),
+            })
+        if checks.get("manualChallenge"):
+            final_target = max(target, (time.monotonic() - t0) + 1.2)
+            if notify is not None:
+                notify("step", text="安全验证已完成，录制延长至落地页稳定后收尾")
+        await wait_at(t0, final_target)
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"
+        if notify is not None:
+            notify("step", text=f"录制出错：{error}")
+        try:
+            await page.screenshot(path=str(config.DIR_SHOT / f"{shot or field_value}_error.png"))
+        except Exception:
+            pass
+    finally:
+        voice.stop()
+    return t0, final_target, steps, error
+
+
+async def _launch_browser(playwright, launch_args: list[str], headless: bool = False):
+    try:
+        return await playwright.chromium.launch(channel="msedge", headless=headless, args=launch_args)
     except Exception:
         edge = next((p for p in config.EDGE_CANDIDATES if Path(p).exists()), None)
         if edge is None:
             raise
-        return await playwright.chromium.launch(executable_path=edge, headless=False, args=launch_args)
+        return await playwright.chromium.launch(executable_path=edge, headless=headless, args=launch_args)
 
 
 def _launch_args(screens: dict) -> list[str]:
@@ -382,6 +635,7 @@ async def save_session(cfg: dict, params: dict, panel: Panel | None) -> dict:
         target = session_file(role)
         target.parent.mkdir(parents=True, exist_ok=True)
         await context.storage_state(path=str(target))
+        notify("step", text="登录态已保存，后续镜头直接复用，不做退出登录")
         await context.close()
         await browser.close()
     ok = bool(checks.get("redirectOk")) and target.exists()
@@ -431,13 +685,49 @@ async def record(cfg: dict, params: dict, panel: Panel | None) -> dict:
         await page.add_init_script(f"window.__SHOT_ID__={json.dumps(shot)};")
 
         context_start = time.monotonic()
-        if use_session:
+        session_reused = False
+        session_relogin = False
+        if cfg.get("manualMode"):
+            # 人工镜：不跑动作表，只负责“开窗 + 播旁白 + 计时 + 录屏”，
+            # 具体操作由人按旁白节奏在 Edge 窗口里完成
             entry_url = params.get("entryUrl") or params["url"]
-            notify("step", text="打开工作台页面…")
+            notify("step", text=f"人工镜：打开 {entry_url}，可自行操作")
             await page.goto(entry_url, wait_until="domcontentloaded", timeout=60000)
+            if await login_form_visible(page):
+                notify("step", text="未检测到登录态：请在 Edge 窗口手动登录，登录后自动开始计时（最长 180s）")
+                try:
+                    await page.wait_for_selector("#login-form", state="hidden", timeout=180000)
+                    await page.goto(entry_url, wait_until="domcontentloaded", timeout=60000)
+                except Exception:
+                    notify("step", text="仍未登录：按当前页面直接开始计时，旁白照播")
+        elif use_session:
+            entry_url = params.get("entryUrl") or params["url"]
+            notify("step", text="复用已有登录态，直接打开工作台…")
+            await page.goto(entry_url, wait_until="domcontentloaded", timeout=60000)
+            # 只有会话真的过期时才补一次静默登录，绝不把登录当成每个镜头的前置步骤
+            if await login_form_visible(page) and not cfg.get("noRelogin"):
+                if params.get("account") and params.get("password"):
+                    notify("step", text="登录态已过期，用已填凭证静默续登一次…")
+                    await fill_login(
+                        page,
+                        params.get("role") or (role_session or ""),
+                        params.get("account", ""),
+                        params.get("password", ""),
+                        params.get("tenantCode", ""),
+                    )
+                    session_relogin = True
+                else:
+                    notify("step", text="登录态已过期且界面未提供凭证：请先补录该角色登录镜")
+            else:
+                session_reused = True
             ready = cfg.get("readySelector")
             if ready:
-                await page.wait_for_selector(ready, state="visible", timeout=30000)
+                # ready 语义 = 入口页结构已就绪：先等 attached（容器可能暂时零高），再尽力等可见
+                await page.wait_for_selector(ready, state="attached", timeout=30000)
+                try:
+                    await page.wait_for_selector(ready, state="visible", timeout=4000)
+                except Exception:
+                    notify("step", text=f"入口容器 {ready} 暂无可见高度，按已挂载继续")
         else:
             notify("step", text="打开远端登录页…")
             await page.goto(params["url"], wait_until="domcontentloaded", timeout=60000)
@@ -468,39 +758,16 @@ async def record(cfg: dict, params: dict, panel: Panel | None) -> dict:
             await browser.close()
             return {"ok": info["ok"], "check": info, "shot": shot}
 
-        t0 = time.monotonic()
-        offset = max(0.0, t0 - context_start)
-        notify("begin")
-        steps: list[dict] = []
         checks: dict = {"viewport": f"{view_w}x{view_h}"}
-        error: str | None = None
-        final_target = target
-        try:
-            for item in timeline:
-                await wait_at(t0, float(item["at"]))
-                label = item.get("label") or item["action"]
-                notify("step", text=label)
-                started = time.monotonic()
-                await execute_step(page, item, params, checks, notify)
-                if item.get("until") is not None:
-                    await wait_at(t0, float(item["until"]))
-                steps.append({
-                    "label": label,
-                    "action": item["action"],
-                    "at": round(float(item["at"]), 2),
-                    "spent": round(time.monotonic() - started, 3),
-                })
-            if checks.get("manualChallenge"):
-                final_target = max(target, (time.monotonic() - t0) + 1.2)
-                notify("step", text="安全验证已完成，录制延长至落地页稳定后收尾")
-            await wait_at(t0, final_target)
-        except Exception as exc:
-            error = f"{type(exc).__name__}: {exc}"
-            notify("step", text=f"录制出错：{error}")
-            try:
-                await page.screenshot(path=str(config.DIR_SHOT / f"{shot}_error.png"))
-            except Exception:
-                pass
+        t0, final_target, steps, error = await run_timeline(page, cfg, params, checks, notify, shot=shot)
+        offset = max(0.0, t0 - context_start)
+
+        # 录制完成后不退出登录：把本次上下文的最新 cookie/localStorage 回写会话文件，
+        # 下一镜据此直接进工作台，也不会因为 token 轮换而退回登录页
+        state_saved = await persist_state(context, stored)
+        checks["sessionReused"] = session_reused
+        checks["sessionRelogin"] = session_relogin
+        checks["sessionSaved"] = state_saved
 
         video = page.video
         try:
@@ -521,7 +788,8 @@ async def record(cfg: dict, params: dict, panel: Panel | None) -> dict:
 
         if raw_path is None or not raw_path.exists():
             payload = {
-                "shot": shot, "startedAt": now_iso(), "url": params["url"], "account": params["account"],
+                "shot": shot, "startedAt": now_iso(), "url": strip_credentials(params["url"]),
+                "account": mask_account_value(params["account"]),
                 "ok": False, "error": error or "未生成录制文件",
             }
             log_path = write_log(payload, shot)
@@ -558,7 +826,7 @@ async def record(cfg: dict, params: dict, panel: Panel | None) -> dict:
 
         payload = {
             "shot": shot, "role": cfg.get("role"), "title": cfg.get("title", ""), "startedAt": now_iso(),
-            "url": params["url"], "account": params["account"], "targetSeconds": target,
+            "url": strip_credentials(params["url"]), "account": mask_account_value(params["account"]), "targetSeconds": target,
             "actualTargetSeconds": round(final_target, 3), "overrun": checks["overrun"],
             "durationSeconds": duration, "videoRaw": str(raw_named), "videoOut": str(output),
             "frames": frames, "viewport": f"{view_w}x{view_h}", "fps": config.FPS,

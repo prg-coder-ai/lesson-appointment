@@ -1,0 +1,11 @@
+{
+  "shot": "E04_S03",
+  "title": "第4集 4-3 左右分屏：左屏教师端今日课程看课次状态·右屏租户端上",
+  "shotNo": "4-3",
+  "recordMode": "composite",
+  "manual": true,
+  "role": "teacher",
+  "scene": "左右分屏：左屏教师端「今日课程」看课次状态；右屏租户端「上课通知」→ 行操作「发送提醒」→ 弹窗内「立即发送」；发送后左屏刷新，状态变已通知一、再变已通知二",
+  "narrationSeconds": 11.0,
+  "targetSeconds": 18.5
+}

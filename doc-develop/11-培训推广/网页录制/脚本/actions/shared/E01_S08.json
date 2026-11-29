@@ -1,0 +1,11 @@
+{
+  "shot": "E01_S08",
+  "title": "第1集 1-8 权限漏斗动画：全平台·本机构·本人课程·本人预订·漏",
+  "shotNo": "1-8",
+  "recordMode": "composite",
+  "manual": true,
+  "role": "shared",
+  "scene": "权限漏斗动画：全平台 → 本机构 → 本人课程 → 本人预订；漏斗每层右侧配一个真实界面截图——平台端「用户管理」全角色筛选、租户端「教师管理」、教师端「我的课程」、学生端「我的预订」",
+  "narrationSeconds": 13.0,
+  "targetSeconds": 17.5
+}
