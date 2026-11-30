@@ -176,6 +176,12 @@ cloudBased/
 deploy/docker/env/
 deploy/docker/dist/
 deploy/docker/target/
+# classroom-app build output, collected by classroom-app/scripts/collect-deploy.js
+#   (www <- scripts/build.js / apk <- scripts/build-native.cjs android / MANIFEST 清单)
+deploy/docker/classroom/www/
+deploy/docker/classroom/apk/
+deploy/docker/classroom/MANIFEST.json
 deploy/docker/booking-api-*.jar
 deploy/docker/message-service-*.jar
 deploy/docker/classroom-service-*.jar
+deploy/deliver/

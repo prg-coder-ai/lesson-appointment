@@ -117,14 +117,14 @@ if not "!RC!"=="0" (
 )
 
 rem 两个服务的落点故意不同，别"统一"：
-rem   api/Dockerfile             -> COPY booking-api-2.2.1.jar            （上下文根目录）
-rem   message-service/Dockerfile -> COPY target/message-service-1.1.0.jar
+rem   Dockerfile.cloudbase-api / -classroom -> COPY target\xxx.jar （2026-11-30 统一落点）
+rem   message-service/Dockerfile         -> COPY target/message-service-1.1.0.jar
 rem 曾经 api 也往 target\ 拷，而 Dockerfile 读的是根目录那份，镜像里装的是仓库遗留的
 rem 旧 jar，改代码不生效，排查时极易误判。
 if not exist "%DOCKER_DIR%" mkdir "%DOCKER_DIR%"
 if not exist "%DOCKER_DIR%\target" mkdir "%DOCKER_DIR%\target"
 
-copy /y "%API_DIR%\target\booking-api-2.2.1.jar"     "%DOCKER_DIR%\booking-api-2.2.1.jar" >nul
+copy /y "%API_DIR%\target\booking-api-2.2.1.jar"     "%DOCKER_DIR%\target\booking-api-2.2.1.jar" >nul
 if errorlevel 1 (
     set "ERRMSG=复制 api jar 失败：%API_DIR%\target\booking-api-2.2.1.jar"
     goto :die

@@ -99,7 +99,10 @@ RUN mkdir -p /app/logs && chown -R appuser:appuser /app/logs
 WORKDIR /app
 
 # ---------- 复制 jar 并赋权给 appuser ----------
-COPY --chown=appuser:appuser booking-api-2.2.1.jar app.jar
+# 2026-11-30：三个后端的 jar 统一落在构建上下文的 target/ 下（此前 api/classroom 放在
+# 上下文根、只有 message 放 target，同一套产物两种位置，本地运行脚本与镜像极易各取一份、
+# 跑到不同版本）。build-all.* 与本行必须同步改。
+COPY --chown=appuser:appuser target/booking-api-2.2.1.jar app.jar
 
 # ---------- 信任库（阶段 1 的产物）----------
 # 放 /app 下而不是 $JAVA_HOME，避免污染 JDK 目录，也让 appuser 只读访问即可

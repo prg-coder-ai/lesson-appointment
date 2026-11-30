@@ -62,16 +62,15 @@ if [ $SKIP_BE -eq 0 ]; then
     echo "  📦 classroom-service (classroom-service-1.0.0.jar) ..."
     (cd "$CLS_DIR" && mvn clean package -DskipTests -q) || fail "classroom-service Maven 构建失败"
 
-    # ★ 三个服务的落点**故意不同**，别"统一"成同一个路径：
-    #   api/Dockerfile               → COPY booking-api-2.2.1.jar            （构建上下文根目录）
-    #   message-service/Dockerfile   → COPY target/message-service-1.1.0.jar
-    #   classroom-service/Dockerfile → COPY target/classroom-service-1.0.0.jar
-    # 之前 api 也往 target/ 拷，而 Dockerfile 读的是根目录那份，导致镜像里装的是
-    # 仓库里遗留的旧 jar（改了代码却不生效，排查时极易误判成"代码没编译进去"）。
+    # ★ 2026-11-30 统一产物落点：三个 jar 一律进 deploy/docker/target/
+    #   历史：api 与 classroom 放上下文根、只有 message 放 target/，同一套产物两种位置，
+    #   本地运行脚本（run-api/msg/clas.bat）与镜像各取一份，极易跑到不同版本。
+    #   Dockerfile.cloudbase-api / -classroom 的 COPY 已同步改成 target/xxx.jar，两边必须一起改。
+    #   deploy/jars 仍由 build-backends.sh / collect-artifacts 收口（上传服务器、自建镜像用）。
     mkdir -p "$DOCKER_DIR" "$DOCKER_DIR/target"
-    cp "$API_DIR/target/booking-api-2.2.1.jar"     "$DOCKER_DIR/"
-    cp "$MSG_DIR/target/message-service-1.1.0.jar" "$DOCKER_DIR/target/"
-    cp "$CLS_DIR/target/classroom-service-1.0.0.jar" "$DOCKER_DIR/"
+    cp "$API_DIR/target/booking-api-2.2.1.jar"       "$DOCKER_DIR/target/"
+    cp "$MSG_DIR/target/message-service-1.1.0.jar"   "$DOCKER_DIR/target/"
+    cp "$CLS_DIR/target/classroom-service-1.0.0.jar" "$DOCKER_DIR/target/"
 
     ok "后端打包完成"
 else

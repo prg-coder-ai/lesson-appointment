@@ -15,8 +15,10 @@
 #      -EnvId           云托管环境 ID（用于 docker tag 命名）
 #
 # 产物：
-#   deploy/docker/booking-api-2.2.1.jar
+#   deploy/docker/target/booking-api-2.2.1.jar
 #   deploy/docker/target/message-service-1.1.0.jar
+#   deploy/docker/target/classroom-service-1.0.0.jar
+#   deploy/docker/dist/
 #   deploy/docker/dist/...
 #
 # 镜像（若执行 docker build）：
@@ -84,9 +86,9 @@ if (-not $SkipBackend) {
 
     # 1d. 拷贝到 deploy/docker 对应目录
     New-Item -ItemType Directory -Force -Path "$DOCKER_DIR", "$DOCKER_DIR\target" | Out-Null
-    Copy-Item "$API_DIR\target\booking-api-2.2.1.jar"          "$DOCKER_DIR\"          -Force
+    Copy-Item "$API_DIR\target\booking-api-2.2.1.jar"          "$DOCKER_DIR\target\" -Force
     Copy-Item "$MSG_DIR\target\message-service-1.1.0.jar"      "$DOCKER_DIR\target\"          -Force
-    Copy-Item "$CLS_DIR\target\classroom-service-1.0.0.jar"    "$DOCKER_DIR\"          -Force
+    Copy-Item "$CLS_DIR\target\classroom-service-1.0.0.jar"    "$DOCKER_DIR\target\" -Force
 
     Ok "后端打包完成，jar 已就位"
 } else {

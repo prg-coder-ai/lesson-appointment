@@ -20,7 +20,8 @@ REM  停掉：关闭对应窗口，或 taskkill /F /IM java.exe
 REM  前端代理另开窗口：node doc-develop\90-tools\dev-frontend-local-src.js
 REM  一条命令起全套：deploy\local\run-all.cmd
 REM
-REM  产物来源（2026-11-05）：优先 deploy\jars（构建脚本统一收口），回退各模块 target；
+REM  产物来源（2026-11-30 更新）：优先 deploy\docker\target（与 docker 镜像 COPY 同源），
+REM           其次 deploy\jars（收口目录），最后各模块 target。
 REM  版本用通配 /o-d 取最新一个，不写死 2.0.0/1.0.0（那两个文件实际不存在）。
 REM
 REM  变更记录：
@@ -30,6 +31,7 @@ REM   2026-10-31 ③ 起之前查端口，已占用就跳过（重复执行不�
 REM              ④ 新增 nopause 参数，供 run-all.cmd 复用启动逻辑。
 REM   2026-11-05 ⑤ 优先 deploy\jars，回退 target。
 REM   2026-11-10 ⑥ 合并 eClassroom 分支：三服务 + deploy\jars 双来源并存。
+REM   2026-11-30 ⑦ 产物统一落 deploy\docker\target：优先级 docker\target > jars > 模块 target。
 REM ============================================================
 set ROOT=%~dp0..\..
 set NP=0
@@ -40,10 +42,13 @@ set "BK_JAR="
 set "MS_JAR="
 set "CLS_JAR="
 
+for /f "delims=" %%F in ('dir /b /o-d "%ROOT%\deploy\docker\target\booking-api-*.jar" 2^>nul') do if not defined BK_JAR set "BK_JAR=%ROOT%\deploy\docker\target\%%F"
 for /f "delims=" %%F in ('dir /b /o-d "%ROOT%\deploy\jars\booking-api-*.jar" 2^>nul') do if not defined BK_JAR set "BK_JAR=%ROOT%\deploy\jars\%%F"
 for /f "delims=" %%F in ('dir /b /o-d "%ROOT%\api\target\booking-api-*.jar" 2^>nul') do if not defined BK_JAR set "BK_JAR=%ROOT%\api\target\%%F"
+for /f "delims=" %%F in ('dir /b /o-d "%ROOT%\deploy\docker\target\message-service-*.jar" 2^>nul') do if not defined MS_JAR set "MS_JAR=%ROOT%\deploy\docker\target\%%F"
 for /f "delims=" %%F in ('dir /b /o-d "%ROOT%\deploy\jars\message-service-*.jar" 2^>nul') do if not defined MS_JAR set "MS_JAR=%ROOT%\deploy\jars\%%F"
 for /f "delims=" %%F in ('dir /b /o-d "%ROOT%\api\message-service\target\message-service-*.jar" 2^>nul') do if not defined MS_JAR set "MS_JAR=%ROOT%\api\message-service\target\%%F"
+for /f "delims=" %%F in ('dir /b /o-d "%ROOT%\deploy\docker\target\classroom-service-*.jar" 2^>nul') do if not defined CLS_JAR set "CLS_JAR=%ROOT%\deploy\docker\target\%%F"
 for /f "delims=" %%F in ('dir /b /o-d "%ROOT%\deploy\jars\classroom-service-*.jar" 2^>nul') do if not defined CLS_JAR set "CLS_JAR=%ROOT%\deploy\jars\%%F"
 for /f "delims=" %%F in ('dir /b /o-d "%ROOT%\api\classroom-service\target\classroom-service-*.jar" 2^>nul') do if not defined CLS_JAR set "CLS_JAR=%ROOT%\api\classroom-service\target\%%F"
 

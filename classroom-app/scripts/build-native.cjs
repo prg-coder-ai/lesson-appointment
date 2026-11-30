@@ -8,6 +8,10 @@
  *   node scripts/build-native.cjs ios              # 仅同步；真机构建必须 macOS
  *   node scripts/build-native.cjs desktop          # 提示桌面端入口
  *
+ * android 构建成功后会自动把 APK 收口到 deploy/docker/classroom/apk
+ * （Web 产物 www 由 scripts/build.js 收口到 deploy/docker/classroom/www）。
+ * 只要产物、不要收口：SKIP_DEPLOY_COLLECT=1
+ *
  * 为什么要这个脚本而不是直接敲 gradlew：
  *   2026-11-26 首次打包踩了三个坑，全部固化进自检，避免复发：
  *     ① Capacitor 6 要 compileSdk 34 / build-tools 34.0.0，本机 SDK 只到 30 → 构建立刻失败
@@ -246,6 +250,10 @@ function buildAndroid() {
       log('\n安装到已连接设备：adb install -r <上面的 apk>');
     }
   }
+
+  // 收口到 deploy/docker/classroom/apk —— 与 www 同一落点，
+  // 发布脚本 / Dockerfile 只认这里，避免再出现「产物散在多处、取到旧包」。
+  require('./collect-deploy').collectApk({ variant: isRelease ? 'release' : 'debug' });
 }
 
 function buildIos() {

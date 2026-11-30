@@ -6,5 +6,7 @@ REM 如需自定义，先 set 环境变量再执行，例如：
 REM   set API_HOST=1.2.3.4
 REM   set DEV_PORT=8080
 cd /d %~dp0
-node dev-frontend.js
+REM --app-www=<dir> 可显式指定课堂 App 产物目录（正斜杠也能用），例如：
+REM    start-frontend-local.cmd --app-www=G:/WorkBuddy/classroom-app/www
+node dev-frontend.js %*
 pause

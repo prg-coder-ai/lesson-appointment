@@ -91,19 +91,27 @@ function elVal(id, dflt) {
     appointmentList = [ ];
 
     if (userRole === 'teacher') {
-        // teacher 端「今日课程」按排期聚合：需对「全部课次」做客户端分组 + 分页，
-        // 否则服务端逐条分页会把同一排期拆到不同页，聚合行数与分页总数对不上。
-        // 近7天数据量有限，循环翻页取回全部即可。
-        let p = 1; const BATCH = 200;
-        while (true) {
-            const pr = await fetchAppointmentListPage(Object.assign({}, params, { pageNum: p, pageSize: BATCH }));
-            if (!pr || !Array.isArray(pr.rows) || pr.rows.length === 0) break;
-            appointmentList = appointmentList.concat(pr.rows);
-            if (pr.rows.length < BATCH) break; // 已是最后一页
-            p++;
-        }
-        // Pagination.total / totalPages 由 showAppointmentList 按聚合后的行数回填
-    } else {
+        // 2026-11-30：教师端「今日课程」改为以**课次为主轴**取数与渲染。
+        //
+        // 旧实现只查 appointment（近 N 日课次），而 appointment 行只在"有学员预约"时才生成
+        // ——于是"按重复规则排好的课、还没人约"在教师端彻底消失。实测租户 3 的 teacher2
+        // 有一条「周一/三/五 至 12-13」的排期，12-02 有课，但本页近 7 日一片空白。
+        //
+        // 现在改用 GET /schedule/teacher-class-instances：排期展开的课次全部列出，
+        // 预约只是挂在课次上的属性，由 showTeacherInstanceList 区分「已预约 / 待预约」两种行。
+        const daysNum = Number(elVal('appoint-days-select', 7));
+        const daysMode = Number.isFinite(daysNum) ? daysNum : 7;
+        const instances = await fetchTeacherClassInstances(userId, daysMode);
+        await showTeacherInstanceList(instances, renderTo, {
+            keyword: elVal('course-name-input', ''),
+            status: elVal('appoint-status-select', '')
+        });
+        // 分页总数由 showTeacherInstanceList 按过滤后的课次行数回填
+        renderPagination(Pagination);
+        return;
+    }
+
+    {
         const pageResult = await fetchAppointmentListPage(params);//调用后台接口获取预约列表
         if(pageResult){
          appointmentList = pageResult.rows;

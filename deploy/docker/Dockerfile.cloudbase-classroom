@@ -26,7 +26,8 @@ WORKDIR /app
 # 构建命令（-Pprod 必带：顶掉 swagger profile，否则 springdoc/swagger-ui 会一起打进镜像）：
 #   cd <项目根>/api/classroom-service
 #   mvn clean package -DskipTests -Pprod
-COPY classroom-service-1.0.0.jar app.jar
+# 2026-11-30：与 api / message 对齐，jar 一律从上下文的 target/ 取（原先放上下文根）
+COPY target/classroom-service-1.0.0.jar app.jar
 
 RUN mkdir -p /app/logs /app/data && chown -R app:app /app
 

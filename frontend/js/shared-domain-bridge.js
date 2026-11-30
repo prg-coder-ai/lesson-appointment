@@ -354,6 +354,14 @@ const ENDPOINTS = {
   SCHEDULE_CLASS_INSTANCES: (sid) => `/api/v1/schedule/class-instances/${encodeURIComponent(sid || '')}`,
   // 补推课堂事件：排期在课堂服务里还没有课堂时（如排期建于开通课堂之前）由教师/管理员触发同步
   SCHEDULE_CLASS_SYNC: (sid) => `/api/v1/schedule/class-instances/${encodeURIComponent(sid || '')}/sync`,
+  // 教师「近 N 日课次」（2026-11-30）：教师端「今日课程」以**课次为主轴**取数。
+  // 与 SCHEDULE_CLASS_INSTANCES 的区别：那个是「一条排期 → 它的全部课次」（含已过去的），
+  // 这个是「一个教师 → 时间窗内所有排期的课次」，并把已存在的预约挂在每个课次上
+  // （booked/bookedCount/appointments），前端据此渲染「已预约 / 待预约」两种行。
+  // days<=0 表示不限；非管理员传别人 teacherId 会被服务端忽略并替换为 Token 用户。
+  SCHEDULE_TEACHER_INSTANCES: (tid, days) =>
+    `/api/v1/schedule/teacher-class-instances?teacherId=${encodeURIComponent(tid || '')}`
+    + `&days=${encodeURIComponent(days == null ? 7 : days)}`,
   // —— 课次 / 上课通知（业务端，学生/教师）——
   // 近 N 天课次列表（Web refreshAppointmentNotes 同源）；userId+role 限定当前用户
   APPOINTMENT_LIST_BY_DAYS: (days, userId, role) => {

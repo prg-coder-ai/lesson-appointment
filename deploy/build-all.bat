@@ -183,16 +183,16 @@ if not "!RC!"=="0" (
     goto :die
 )
 
-rem 三个服务的 Dockerfile 对 jar 位置要求不同，不要"统一"：
-rem   api/Dockerfile                      -> COPY booking-api-2.2.1.jar             （上下文根目录那份）
-rem   message-service/Dockerfile          -> COPY target/message-service-1.1.0.jar
-rem   classroom-service/Dockerfile        -> COPY classroom-service-1.0.0.jar      （上下文根目录那份）
-rem 所以 api 也留 target\ 下那份，Dockerfile 引的是根目录那份，装错会跑起旧 jar 而不报错。
+rem 2026-11-30 统一产物落点：三个 jar 一律放 deploy\docker\target\
+rem   历史：api 与 classroom 曾放上下文根、只有 message 放 target\，同一套产物两种位置，
+rem   本地运行脚本与镜像各取一份，极易跑到不同版本（2026-11-30 的 403 就是旧包没更新）。
+rem   Dockerfile.cloudbase-api / Dockerfile.cloudbase-classroom 的 COPY 已同步改成 target\xxx.jar。
+rem   deploy\jars\ 仍由 Step 2.5 的 collect-artifacts 自动收口（上传服务器 / 自建镜像用）。
 if not exist "%DOCKER_DIR%" mkdir "%DOCKER_DIR%"
 if not exist "%DOCKER_DIR%\target" mkdir "%DOCKER_DIR%\target"
 if not exist "%DOCKER_DIR%" mkdir "%DOCKER_DIR%"
 
-copy /y "%API_DIR%\target\booking-api-%VER_API%.jar"        "%DOCKER_DIR%\booking-api-%VER_API%.jar" >nul
+copy /y "%API_DIR%\target\booking-api-%VER_API%.jar"        "%DOCKER_DIR%\target\booking-api-%VER_API%.jar" >nul
 if errorlevel 1 (
     set "ERRMSG=复制 api jar 失败：%API_DIR%\target\booking-api-%VER_API%.jar"
     goto :die
@@ -202,13 +202,13 @@ if errorlevel 1 (
     set "ERRMSG=复制 message-service jar 失败"
     goto :die
 )
-copy /y "%CLS_DIR%\target\classroom-service-%VER_CLS%.jar"  "%DOCKER_DIR%\classroom-service-%VER_CLS%.jar" >nul
+copy /y "%CLS_DIR%\target\classroom-service-%VER_CLS%.jar"  "%DOCKER_DIR%\target\classroom-service-%VER_CLS%.jar" >nul
 if errorlevel 1 (
     set "ERRMSG=复制 classroom-service jar 失败"
     goto :die
 )
 
-call :ok "后端构建完成（3 个 jar 已就位 deploy\docker\）"
+call :ok "后端构建完成（3 个 jar 已就位 deploy\docker\target\）"
 goto :step2
 
 :skip_backend

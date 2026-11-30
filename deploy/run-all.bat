@@ -57,8 +57,51 @@ for %%F in (run-api.bat run-msg.bat run-clas.bat run-lcl.bat) do (
     )
 )
 
-if not exist "%PRJ%\api\target\booking-api-2.2.1.jar" (
-    echo   [WARN] api\target\booking-api-2.2.1.jar not found - build first if booking fails
+rem ---------------------------------------------------------------------------
+rem ALWAYS-LATEST BACKENDS (2026-11-30)
+rem   Publish target: deploy\docker\target\  (exactly what the docker images COPY).
+rem   run-api / run-msg / run-clas look there first, then deploy\jars, then the
+rem   module target\. Before 2026-11-30 they preferred deploy\jars, which only a
+rem   manual build refreshed - so after a code change the stack could still run the
+rem   OLD jars and a brand new endpoint answered 403 instead of 404 (auth rules live
+rem   in the jar too, unmatched paths hit anyRequest().denyAll()).
+rem   This step builds what changed and re-collects the jars before starting.
+rem
+rem   BUILD=auto   (default) rebuild only when sources are newer than the jar
+rem   BUILD=always           always rebuild
+rem   BUILD=never            trust existing jars (fastest; may be stale)
+rem   RESTART=1              release 8080/8081/8090/8092 before starting
+rem ---------------------------------------------------------------------------
+if not defined BUILD set "BUILD=auto"
+if not defined RESTART set "RESTART=0"
+
+if /I "%RESTART%"=="1" (
+    echo   [step] RESTART=1 - releasing ports 8080/8081/8090/8092 first ...
+    call "%PRJ%\deploy\kill-all.bat" /y
+)
+
+if /I not "%BUILD%"=="never" (
+    echo   [step] BUILD=%BUILD% - checking backend jars ...
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%PRJ%\deploy\scripts\build-latest.ps1" -Mode %BUILD%
+    if errorlevel 2 (
+        echo.
+        echo   [ERR] Cannot prepare latest backend jars - the stack will NOT start.
+        echo         Fix the error above, or start anyway with: set BUILD=never
+        pause
+        endlocal
+        exit /b 1
+    )
+    if errorlevel 1 (
+        echo.
+        echo   [WARN] Some backend modules failed to build. Starting with the
+        echo          previous jars - they may run STALE code.
+    )
+)
+
+rem run-api.bat: deploy\docker\target -> deploy\jars -> api\target
+if not exist "%PRJ%\deploy\docker\target\booking-api-*.jar" if not exist "%PRJ%\deploy\jars\booking-api-*.jar" if not exist "%PRJ%\api\target\booking-api-*.jar" (
+    echo   [WARN] no booking-api jar found in deploy\docker\target, deploy\jars or api\target
+    echo          run with BUILD=always, or: bash deploy/build-backends.sh
 )
 
 rem classroom-app preview serves classroom-app\www; without it the window would

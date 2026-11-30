@@ -136,3 +136,53 @@ mysql -h<服务器IP> -uroot -p             # 从另一台机执行，预期失�
 > 数据库与应用**不同机**（例如接了 RDS）时，第 2 层的 `bind-address` 用不上，只能靠安全组
 > + 账号网段限定（`'lesson'@'10.0.%'`）；此时对 root 的远程限制**完全依赖网络层**，
 > 务必把 `root@'%'` 删干净。
+
+## 五、本地一键启动：`run-all.bat` 的 BUILD / RESTART 开关（2026-11-30）
+
+`run-api / run-msg / run-clas` 三个启动器的选包顺序是 **`deploy/docker/target` → `deploy/jars` → 模块 `target`**，
+而这两个收口目录只在手动跑 `build-latest.ps1` / `build-all.bat` / `build-backends.sh` 时才更新。于是
+"改代码 → 只 compile → `run-all.bat`" 会用**旧 jar** 起服务：新端点拿到 404，或者更迷惑的
+**403**（鉴权规则也在 jar 里，未声明的路径落到 `anyRequest().denyAll()`）。
+
+`run-all.bat` 现在启动前会先跑 `deploy/scripts/build-latest.ps1`，把这段缺口补上：
+
+| 开关 | 默认 | 作用 |
+|------|------|------|
+| `BUILD=auto` | ✅ | 比较「源码最新修改时间」与「target 里 jar 的时间」，**只有源码更新过才重新打包**，然后收口到 `deploy/docker/target`（主）与 `deploy/jars`（副） |
+| `BUILD=always` | | 三个后端无条件重建（依赖有变、怀疑增量构建不干净时用） |
+| `BUILD=never` | | 完全信任现有产物，不检查不构建（最快，但可能跑到旧代码） |
+| `RESTART=1` | | 启动前先调 `kill-all.bat /y` 释放 8080/8081/8090/8092，避免"端口占用 → 窗口被跳过 → 看起来重启了其实没换代码" |
+
+```bat
+rem 改了后端代码，想确保跑的是最新包
+set BUILD=auto && set RESTART=1 && deploy\run-all.bat
+
+rem 只想快速起环境，不动构建
+set BUILD=never && deploy\run-all.bat
+```
+
+脚本另外做两件保护：
+
+1. **校验产物是真 fat jar**（`BOOT-INF/lib` 下至少 10 个依赖）。`package` 失败会留下 thin jar
+   （只剩 classes + resources，几十 KB），那种包 `java -jar` 根本起不来。
+2. **收口被占用时明确报错**，而不是静默留下旧包：此时先 `kill-all.bat /y`（或 `RESTART=1`）再重跑。
+
+退出码约定：`0` 全部就绪 / `1` 有模块构建失败但产物目录里仍有旧包可用（警告后继续）/
+`2` 无法继续（没有可用 jar 或收口失败），`run-all.bat` 据此中止启动。
+
+### 5.1 课堂 App 产物（`deploy/docker/classroom/`）
+
+课堂多端壳（`classroom-app`）的产物同样只认一个落点，由 `classroom-app/scripts/collect-deploy.js` 自动收集：
+
+| 来源 | 命令 | 落点 |
+|------|------|------|
+| `classroom-app/www/` | `cd classroom-app && node scripts/build.js` | `deploy/docker/classroom/www/` |
+| `android/.../apk/debug/*.apk` | `cd classroom-app && npm run native:android` | `deploy/docker/classroom/apk/` |
+| 产物清单 | 自动生成 | `deploy/docker/classroom/MANIFEST.json` |
+
+- 只重新收口、不重建：`cd classroom-app && npm run collect`（`node scripts/collect-deploy.js [all|www|apk] [--release]`）
+- 暂不动 deploy 目录：`SKIP_DEPLOY_COLLECT=1 node scripts/build.js`
+- 收口是**增量镜像**（只覆盖有变化的文件、清掉源里已删的残留），文件被占用（例如本地代理正以
+  `--app-www` 指向该目录）时会明确报错并把退出码置 1，不会静默留下旧产物。
+- `deploy/docker/classroom/{www,apk}/` 与 `MANIFEST.json` 已加入 `.gitignore`（构建产物，不入库）。
+- 构建流水线（7 步）与收口/排障细节见 `doc-develop/08-电子课堂/classroom-app构建过程-20261130-1225.md`。

@@ -8,23 +8,31 @@
 #  2026-10-30：后端由 2 个服务扩到 3 个（新增 classroom-service）。
 #  课堂产物是**可选**的 —— 没构建就跳过并告警，不阻断预约/消息的上线流程。
 #
-#  产物来源（2026-11-05）：优先 deploy/jars/ + deploy/dist/（由构建脚本自动收口），
-#  找不到才回退各模块 target/ 与 frontend/dist/。构建后若没自动收口，
-#  先跑 node deploy/collect-artifacts.js，避免上传旧版本。
+#  产物来源（2026-11-30 更新）：产物只有一个主落点，取不到才逐级回退 ——
+#    jar          deploy/docker/target/  →  deploy/jars/  →  各模块 target/
+#    frontend dist deploy/docker/dist/   →  deploy/dist/  →  frontend/dist/
+#    课堂 App www  classroom-app/www/（收口副本在 deploy/docker/classroom/www/）
+#  主落点与 Dockerfile.cloudbase-* 的 COPY 同源；deploy/jars、deploy/dist 是它的副本，
+#  仅为本脚本/自建镜像保留。构建后若没自动收口，先跑 node deploy/collect-artifacts.js
+#  或 deploy\build-all.bat，避免上传旧版本。
 # ============================================================
 set -e
 SERVER=${SERVER:-root@1.2.3.4}
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-# 【2026-11-05】产物统一收口在 deploy/：优先取 deploy/jars、deploy/dist，
-# 找不到时回退原来的各模块 target/ 与 frontend/dist/（老流程仍可用）。
-# 版本号不写死：pom 里 <version> 会变，collect-artifacts.js 只保留最新版本 jar。
-BOOKING_JAR="$(ls -1 "$ROOT"/deploy/jars/booking-api-*.jar 2>/dev/null | head -1)"
+# 【2026-11-30】jar 主落点 = deploy/docker/target（与 docker 镜像 COPY 同源），
+# 依次回退 deploy/jars（副本，上传/自建镜像用）与各模块 target（老流程仍可用）。
+# 版本号不写死：pom 里 <version> 会变，collect-artifacts.js / build-latest.ps1 只保留最新版本。
+# 取错目录的后果：明明改了后端，线上却是旧包 —— 新端点不报 404 而是 403（鉴权规则也在 jar 里）。
+BOOKING_JAR="$(ls -1 "$ROOT"/deploy/docker/target/booking-api-*.jar 2>/dev/null | head -1)"
+[ -z "$BOOKING_JAR" ] && BOOKING_JAR="$(ls -1 "$ROOT"/deploy/jars/booking-api-*.jar 2>/dev/null | head -1)"
 [ -z "$BOOKING_JAR" ] && BOOKING_JAR="$(ls -1 "$ROOT"/api/target/booking-api-*.jar 2>/dev/null | head -1)"
-MSG_JAR="$(ls -1 "$ROOT"/deploy/jars/message-service-*.jar 2>/dev/null | head -1)"
+MSG_JAR="$(ls -1 "$ROOT"/deploy/docker/target/message-service-*.jar 2>/dev/null | head -1)"
+[ -z "$MSG_JAR" ] && MSG_JAR="$(ls -1 "$ROOT"/deploy/jars/message-service-*.jar 2>/dev/null | head -1)"
 [ -z "$MSG_JAR" ] && MSG_JAR="$(ls -1 "$ROOT"/api/message-service/target/message-service-*.jar 2>/dev/null | head -1)"
 # 课堂产物是**可选**的（2026-10-30 起新增）：没构建就跳过并告警，不阻断预约/消息的上线流程
-CLS_JAR="$(ls -1 "$ROOT"/deploy/jars/classroom-service-*.jar 2>/dev/null | head -1)"
+CLS_JAR="$(ls -1 "$ROOT"/deploy/docker/target/classroom-service-*.jar 2>/dev/null | head -1)"
+[ -z "$CLS_JAR" ] && CLS_JAR="$(ls -1 "$ROOT"/deploy/jars/classroom-service-*.jar 2>/dev/null | head -1)"
 [ -z "$CLS_JAR" ] && CLS_JAR="$(ls -1 "$ROOT"/api/classroom-service/target/classroom-service-*.jar 2>/dev/null | head -1)"
 
 [ -n "$BOOKING_JAR" ] || { echo "找不到 booking 产物，请先跑 bash deploy/build-backends.sh"; exit 1; }
@@ -42,14 +50,21 @@ else
   echo "    classroom <- 未找到，跳过（不影响预约/消息）"
 fi
 
-DIST_DIR="$ROOT/frontend/dist"
-if [ -d "$ROOT/deploy/dist" ]; then
-  DIST_DIR="$ROOT/deploy/dist"
-  # deploy/dist 是收口快照；若源码侧又重新构建过而没收口，别静默上传旧页面
-  if [ -f "$ROOT/frontend/dist/build-info.json" ] && [ -f "$DIST_DIR/build-info.json" ] \
-     && [ "$ROOT/frontend/dist/build-info.json" -nt "$DIST_DIR/build-info.json" ]; then
-    echo "⚠ frontend/dist 比 deploy/dist 新，建议先跑：node deploy/collect-artifacts.js --only dist"
-  fi
+# 前端 dist 同样按「主落点 → 副本 → 源码侧」取，避免哪天收口目录换位置后静默传了旧页面
+#   ① deploy/docker/dist（2026-11-30 起 build-all 的落点，也是前端镜像上下文）
+#   ② deploy/dist（collect-artifacts.js 的收口快照，老流程）
+#   ③ frontend/dist（源码侧构建产物，最后兜底）
+DIST_DIR=""
+for d in "$ROOT/deploy/docker/dist" "$ROOT/deploy/dist" "$ROOT/frontend/dist"; do
+  if [ -z "$DIST_DIR" ] && [ -d "$d" ]; then DIST_DIR="$d"; fi
+done
+[ -n "$DIST_DIR" ] || { echo "找不到前端 dist（deploy/docker/dist、deploy/dist、frontend/dist 都不存在），先跑 node frontend/build.js"; exit 1; }
+# 收口目录是快照；源码侧若又重新构建过而没收口，别静默上传旧页面
+if [ "$DIST_DIR" != "$ROOT/frontend/dist" ] \
+   && [ -f "$ROOT/frontend/dist/build-info.json" ] && [ -f "$DIST_DIR/build-info.json" ] \
+   && [ "$ROOT/frontend/dist/build-info.json" -nt "$DIST_DIR/build-info.json" ]; then
+  echo "⚠ frontend/dist 比 $(basename "$(dirname "$DIST_DIR")")/$(basename "$DIST_DIR") 新，建议先收口："
+  echo "     node deploy/collect-artifacts.js --only dist    （或 deploy\\build-all.bat）"
 fi
 echo "==> 2/9 前端 dist（内容，不含 dist 这一层；来源 $DIST_DIR）"
 rsync -av --delete "$DIST_DIR/" "$SERVER:/var/www/frontend/"
@@ -68,16 +83,22 @@ rsync -av --delete "$DIST_DIR/" "$SERVER:/var/www/frontend/"
 # 后者内含 App 专属补丁（见 classroom-app/config/frontend-patches.js），
 # 不能用 frontend/dist 的 classroom.html 顶替。
 #
+# 来源优先级（2026-11-30）：classroom-app/www（源码侧，最新）
+#   → deploy/docker/classroom/www（scripts/collect-deploy.js 收口副本，与镜像同源）。
+#   两者内容一致；源码侧不在时用副本，省得为了传一次包重建整个 www。
+#
 # 缺产物只告警不中断：与课堂服务 jar 一样属可选，不阻断预约/消息上线。
 # ------------------------------------------------------------
 APP_WWW_DIR="$ROOT/classroom-app/www"
+[ -f "$APP_WWW_DIR/launch.html" ] || APP_WWW_DIR="$ROOT/deploy/docker/classroom/www"
 if [ -f "$APP_WWW_DIR/launch.html" ]; then
-  echo "==> 3/9 课堂 App www（内容，不含 www 这一层；来源 classroom-app/www）"
+  echo "==> 3/9 课堂 App www（内容，不含 www 这一层；来源 ${APP_WWW_DIR#$ROOT/}）"
   ssh "$SERVER" 'mkdir -p /var/www/classroom-app' || echo "   ⚠ 远程建目录失败，后续 rsync 可能报错"
   rsync -av --delete "$APP_WWW_DIR/" "$SERVER:/var/www/classroom-app/"
 else
   echo "==> 3/9 课堂 App www —— 未构建，跳过"
   echo "     ⚠ 线上「进入课堂」会 404：先跑 node classroom-app/scripts/build.js 再传"
+  echo "       （该命令会自动收口到 deploy/docker/classroom/www，任一份缺失都会命中这里）"
 fi
 
 echo "==> 4/9 SQL 初始化脚本（三库；源目录是 deploy/sql/{schema,seed,patch}）"

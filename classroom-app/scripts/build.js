@@ -8,8 +8,11 @@
  *   4) 复制适配层（app-bridge / app-entry-guard / role-router / app.css）
  *   5) 给页面 <head> 注入脚本引用（幂等）
  *   6) 生成 capacitor.config.json（appId/appName/server.url）
+ *   7) 收口到 deploy/docker/classroom/www（与 deploy/docker/target 同一思路：
+ *      产物只有一个落点，Dockerfile / 发布脚本 / 本地代理都从这里取）
  *
  * 用法：node classroom-app/scripts/build.js
+ *       SKIP_DEPLOY_COLLECT=1 node classroom-app/scripts/build.js   # 只构建、不碰 deploy
  */
 'use strict';
 
@@ -28,17 +31,17 @@ function run(label, script, args) {
 }
 
 // ---- 1) 同步静态资源 ----
-run('[1/6] 同步前端资源...', 'sync.js');
+run('[1/7] 同步前端资源...', 'sync.js');
 if (!fs.existsSync(WWW)) {
   console.error('www/ 未生成，构建终止');
   process.exit(1);
 }
 
 // ---- 2) 应用前端补丁（只打 www 副本）----
-run('\n[2/6] 应用前端改动记录补丁...', 'patch.js');
+run('\n[2/7] 应用前端改动记录补丁...', 'patch.js');
 
 // ---- 3) 生成 app-config.js ----
-console.log('\n[3/6] 注入运行时配置...');
+console.log('\n[3/7] 注入运行时配置...');
 const tplPath = path.join(SRC, 'core', 'app-config.js');
 let cfgTpl = fs.readFileSync(tplPath, 'utf8');
 // local 模式前置校验：三套绝对地址缺一则终止，避免运行时 API/WS 打到 capacitor://localhost
@@ -72,7 +75,7 @@ if (cfgReplaced === cfgTpl && !cfgTpl.includes('__APP_CONFIG_END__')) {
 fs.writeFileSync(path.join(WWW, 'app-config.js'), cfgReplaced, 'utf8');
 
 // ---- 4) 复制适配层文件 ----
-console.log('\n[4/6] 复制适配层...');
+console.log('\n[4/7] 复制适配层...');
 const copyMap = {
   'core/app-bridge.js': 'app-bridge.js',
   'core/app-entry-guard.js': 'app-entry-guard.js',
@@ -95,7 +98,7 @@ Object.entries(copyMap).forEach(([from, to]) => {
 });
 
 // ---- 5) 注入页面 ----
-console.log('\n[5/6] 注入桥接到 HTML...');
+console.log('\n[5/7] 注入桥接到 HTML...');
 const MARKER = '<!-- classroom-app-injected -->';
 const INJECT = MARKER + '\n'
   + '  <link rel="stylesheet" href="app.css">\n'
@@ -130,7 +133,7 @@ PAGES.forEach((page) => {
 });
 
 // ---- 6) 生成 capacitor.config.json ----
-console.log('\n[6/6] 生成 Capacitor 配置...');
+console.log('\n[6/7] 生成 Capacitor 配置...');
 const capConfig = {
   appId: CONFIG.appId,
   appName: CONFIG.appName,
@@ -172,3 +175,9 @@ console.log('\n后端地址三套（server 模式留空走同源代理）：');
 console.log('  ① apiOrigin         =', CONFIG.apiOrigin || '(同源)');
 console.log('  ② classroomApiOrigin =', CONFIG.classroomApiOrigin || '(同源)');
 console.log('  ③ classroomWsOrigin  =', CONFIG.classroomWsOrigin || '(同源)');
+
+// ---- 7) 收口到 deploy/docker/classroom/www ----
+// 与后端 jar 统一落 deploy/docker/target 同理：一处产物、多处消费，
+// 避免「镜像/发布脚本取到另一份旧 www」这类假故障。
+console.log('\n[7/7] 收口产物到 deploy/docker/classroom ...');
+require('./collect-deploy').collectWww();

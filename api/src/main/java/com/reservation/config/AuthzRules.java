@@ -343,6 +343,8 @@ public final class AuthzRules {
         // 我的课堂（2026-11-13）：排期 → 课次实例；课次时间不是敏感信息，课堂内容仍由课堂服务逐课次校验
         r.add(new Rule(HttpMethod.GET, "/api/v1/schedule/class-instances/{scheduleId}", ALL_ROLES, "≡checkAnyLogin 课次实例列表（教师/学生我的课堂）"));
         r.add(new Rule(HttpMethod.POST, "/api/v1/schedule/class-instances/{scheduleId}/sync", TEACHER_OR_ADMIN, "≡checkTeacherOrAdmin 补推课堂事件（课堂缺失时同步）"));
+        // 教师端「今日课程」以课次为主轴取数（2026-11-30）：非管理员只能看自己，越权校验在控制器内
+        r.add(new Rule(HttpMethod.GET, "/api/v1/schedule/teacher-class-instances", TEACHER_OR_ADMIN, "≡checkTeacherOrAdmin 教师近N日课次（今日课程课次主轴）"));
 
         r.add(new Rule(HttpMethod.POST, "/api/v1/course/template/insert", TEACHER_OR_ADMIN, "新增：建课程模板"));
         r.add(new Rule(HttpMethod.POST, "/api/v1/course/template/update", TEACHER_OR_ADMIN, "新增：改课程模板"));

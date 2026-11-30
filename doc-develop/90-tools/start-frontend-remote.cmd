@@ -9,5 +9,7 @@ REM 注意：远程 booking 与远程 message-service 共用系统 jwt 密钥，
 REM       不要只把 message-service 指向本地，否则跨服务 token 验签失败（401）。
 REM 可覆盖： set DEV_PORT=8080 / set API_HOST=1.2.3.4 / set DIST=1
 cd /d %~dp0
-node dev-frontend-remote.js
+REM --app-www=<dir> 可显式指定课堂 App 产物目录（正斜杠也能用），例如：
+REM    start-frontend-local.cmd --app-www=G:/WorkBuddy/classroom-app/www
+node dev-frontend-remote.js %*
 pause

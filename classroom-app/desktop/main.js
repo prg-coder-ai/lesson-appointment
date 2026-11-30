@@ -84,7 +84,33 @@ if (greenDataDir) {
 function configPath() {
   const dev = path.join(__dirname, 'config.json');
   if (fs.existsSync(dev)) return dev;                       // 开发：desktop/config.json
-  return path.join(process.resourcesPath, 'config.json');   // 打包：<resources>/config.json
+  return path.join(process.resourcesPath, 'config.json');   // 打包：<安装目录>/resources/config.json
+}
+
+/**
+ * 读运行配置。
+ *
+ * ★ 打包版**故意**把 config.json 放在 asar 外面（package.json 的 extraResources）：
+ *   地址改了只需替换 <安装目录>/resources/config.json 再重启，不用重新打包。
+ *   2026-11-30 之前它被 files 打在 app.asar 里，结果是"文档说能改、实际改不到"。
+ *   所以这里读不到时要说清楚该放哪，而不是抛一个 ENOENT 堆栈。
+ */
+function loadConfig() {
+  const p = configPath();
+  try {
+    return JSON.parse(fs.readFileSync(p, 'utf8'));
+  } catch (e) {
+    const msg = [
+      '读不到运行配置 config.json',
+      '  实际查找：' + p,
+      '  开发态应为：classroom-app/desktop/config.json',
+      '  安装版应为：<安装目录>\\resources\\config.json（缺了就用 npm run pack:sfx 重打一次，它会随包带出）',
+      '  原始错误：' + e.message
+    ].join('\n');
+    console.error('✗ ' + msg);
+    try { dialog.showErrorBox('云课堂 · 启动失败', msg); } catch (_) { /* 无 GUI 时只留日志 */ }
+    process.exit(1);
+  }
 }
 
 function resolveWww() {
@@ -95,7 +121,7 @@ function resolveWww() {
   throw new Error('找不到 www（其中必须有 launch.html）。先执行：node ../scripts/build.js');
 }
 
-const CFG = JSON.parse(fs.readFileSync(configPath(), 'utf8'));
+const CFG = loadConfig();
 
 /* ══════════════════ 窗口 ══════════════════ */
 let mainWindow = null;

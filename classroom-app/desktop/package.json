@@ -29,28 +29,40 @@
       "server.js",
       "preload.js",
       "badge-icon.js",
-      "config.json",
       "package.json"
     ],
     "extraResources": [
       {
         "from": "../www",
         "to": "www"
+      },
+      {
+        "from": "config.json",
+        "to": "config.json"
       }
     ],
     "win": {
       "executableName": "eclassroom",
       "artifactName": "eClassroom-1.0.${ext}",
       "target": [
-        { "target": "zip", "arch": ["x64"] }
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "mac": {
-      "target": ["dmg"],
+      "target": [
+        "dmg"
+      ],
       "category": "public.app-category.education"
     },
     "linux": {
-      "target": ["AppImage"],
+      "target": [
+        "AppImage"
+      ],
       "category": "Education"
     }
   }
