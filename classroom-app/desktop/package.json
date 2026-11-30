@@ -21,7 +21,7 @@
     "appId": "com.lessonappointment.classroom.desktop",
     "productName": "云课堂",
     "directories": {
-      "output": "dist",
+      "output": "../../deploy/.build/desktop",
       "buildResources": "build"
     },
     "files": [

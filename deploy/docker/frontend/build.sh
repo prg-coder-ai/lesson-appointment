@@ -43,6 +43,16 @@ for f in index.html login.html build-info.json; do
 done
 echo "    dist 来源: $DIST_SRC"
 
+# 课堂 App 产物：镜像里的 /var/www/classroom-app（launch.html 等）。
+# 缺了不会报错但线上「进入课堂」全 404，所以这里是硬前置。
+# 优先取收口目录 deploy/docker/classroom/www，回退源码侧 classroom-app/www。
+WWW_SRC=${WWW_SRC:-$REPO/deploy/docker/classroom/www}
+[ -f "$WWW_SRC/launch.html" ] || WWW_SRC="$REPO/classroom-app/www"
+[ -f "$WWW_SRC/launch.html" ] || die "课堂 App 产物缺失（launch.html 不在）
+  先跑：cd classroom-app && node scripts/build.js   （会自动收口到 deploy/docker/classroom/www）
+  或显式指定：WWW_SRC=<含 launch.html 的目录> bash $0"
+echo "    课堂App来源: $WWW_SRC"
+
 # ------------------------------------------------------------------ 2. 拷贝 dist
 say "2/5 拷贝 dist 到构建上下文（本目录/dist，已 gitignore）"
 
@@ -57,6 +67,17 @@ fi
 CNT=$(find "$HERE/dist" -type f | wc -l | tr -d ' ')
 [ "$CNT" -gt 10 ] || die "拷贝后只有 $CNT 个文件，dist 像是空的"
 echo "    已拷入 $CNT 个文件，$(du -sh "$HERE/dist" | cut -f1)"
+
+# 课堂 App 一并拷进上下文（Dockerfile: COPY classroom /var/www/classroom-app）
+rm -rf "$HERE/classroom"
+mkdir -p "$HERE/classroom"
+if command -v rsync >/dev/null 2>&1; then
+    rsync -a "$WWW_SRC/" "$HERE/classroom/"
+else
+    cp -a "$WWW_SRC/." "$HERE/classroom/"
+fi
+[ -f "$HERE/classroom/launch.html" ] || die "课堂 App 拷贝失败：$HERE/classroom/launch.html 不存在"
+echo "    课堂 App 已拷入 $(find "$HERE/classroom" -type f | wc -l | tr -d ' ') 个文件，$(du -sh "$HERE/classroom" | cut -f1)"
 
 # ------------------------------------------------------------------ 3. 版本一致性
 say "3/5 校验 dist 与代码版本是否对得上"
@@ -101,12 +122,14 @@ docker run --rm --entrypoint sh "$FULL" -c '
     set -e
     test -f /var/www/frontend/index.html
     test -f /var/www/frontend/login.html
+    test -f /var/www/classroom-app/launch.html
+    test -f /var/www/classroom-app/app-config.js
     test -f /opt/nginx/default.conf.template
     test -f /opt/nginx/proxy_params
     test -f /etc/nginx/conf.d/00-proxy-map.conf
     test ! -e /var/www/frontend/Dockerfile
     test ! -e /var/www/frontend/container.config.json
-    echo "    静态站点与配置模板齐备，无部署文件泄漏"
+    echo "    静态站点、课堂 App 与配置模板齐备，无部署文件泄漏"
 '
 
 # ② 三个上游缺失时必须「起不来」而不是带病启动（这是关键行为的回归测试）

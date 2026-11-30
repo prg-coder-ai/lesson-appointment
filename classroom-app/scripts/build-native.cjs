@@ -27,6 +27,7 @@ const os = require('os');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+const REPO = path.resolve(ROOT, '..');   // 仓库根：所有交付产物都落到 <REPO>/deploy 下
 const args = process.argv.slice(2);
 const target = (args[0] || '').toLowerCase();
 const isRelease = args.includes('--release');
@@ -42,6 +43,29 @@ function run(cmd, cmdArgs, opts) {
   const r = spawnSync(cmd, cmdArgs, Object.assign({ stdio: 'inherit', cwd: ROOT, shell: process.platform === 'win32' }, opts || {}));
   if (r.status !== 0) fail(`${cmd} 执行失败（exit ${r.status}）`);
 }
+
+/**
+ * 解析包内 CLI 入口文件，用 `node <entry>` 直接跑。
+ *
+ * 为什么不用 npx / npm run：
+ *   本机 Node 是 v25.2.1，随装 npm 11.6.2 的内置依赖树是坏的 ——
+ *   fs-minipass 里嵌套了 minipass@2.9.0（老版本是 `module.exports = Minipass`），
+ *   而 fs-minipass 用的是 `const { Minipass } = require('minipass')` → undefined，
+ *   于是启动即 `Class extends value undefined`，**任何** npm 命令都跑不起来。
+ *   所以构建链路一律绕开 npm，只依赖 `node` 本体 + 已装好的 node_modules。
+ */
+function resolveBin(pkgDir, binName) {
+  const pkgPath = path.join(pkgDir, 'package.json');
+  if (!fs.existsSync(pkgPath)) return '';
+  let pkg;
+  try { pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')); } catch (e) { return ''; }
+  const rel = typeof pkg.bin === 'string' ? pkg.bin : (pkg.bin && pkg.bin[binName]);
+  if (!rel) return '';
+  const abs = path.join(pkgDir, rel);
+  return fs.existsSync(abs) ? abs : '';
+}
+
+const CAP_CLI = resolveBin(path.join(ROOT, 'node_modules', '@capacitor', 'cli'), 'cap');
 
 /* ════════════ Gradle 兜底（版本 + 发行包）════════════ */
 // Capacitor 6 生成 8.2.1；JDK 21 下必须 ≥8.5，否则 assembleDebug 直接失败。
@@ -227,7 +251,8 @@ function buildAndroid() {
   }
 
   log('\n[2/3] 同步 www 到 android/');
-  run('npx', ['cap', 'sync', 'android']);
+  if (!CAP_CLI) fail('找不到 Capacitor CLI：classroom-app/node_modules/@capacitor/cli', ['先在 classroom-app 下 npm install（本机会因 npm 坏掉而失败，见文件末尾说明）']);
+  run(process.execPath, [CAP_CLI, 'sync', 'android']);
   ensureAndroidManifest();
 
   log('\n[3/3] Gradle 构建（首次会下载 AGP 与 androidx 依赖，几分钟）');
@@ -254,10 +279,26 @@ function buildAndroid() {
   // 收口到 deploy/docker/classroom/apk —— 与 www 同一落点，
   // 发布脚本 / Dockerfile 只认这里，避免再出现「产物散在多处、取到旧包」。
   require('./collect-deploy').collectApk({ variant: isRelease ? 'release' : 'debug' });
+
+  // 再放一份到 deploy/deliver —— 对外分发的唯一筐，和桌面 zip / exe 并列，
+  // 文件名带时间戳，保留历史版本（build-all.bat 不再自己拷）。
+  const deliver = path.join(REPO, 'deploy', 'deliver');
+  const srcDir = path.join(ROOT, 'android', 'app', 'build', 'outputs', 'apk',
+    isRelease ? 'release' : 'debug');
+  if (fs.existsSync(srcDir)) {
+    fs.mkdirSync(deliver, { recursive: true });
+    const tag = isRelease ? 'android-release' : 'android';
+    for (const f of fs.readdirSync(srcDir).filter((x) => /\.apk$/i.test(x))) {
+      const dst = path.join(deliver, 'eClassroom-1.0-' + tag + '-' + stamp() + '.apk');
+      fs.copyFileSync(path.join(srcDir, f), dst);
+      log('  → ' + dst + '  (' + (fs.statSync(dst).size / 1048576).toFixed(1) + ' MB)');
+    }
+  }
 }
 
 function buildIos() {
-  run('npx', ['cap', 'sync', 'ios']);
+  if (!CAP_CLI) fail('找不到 Capacitor CLI：classroom-app/node_modules/@capacitor/cli');
+  run(process.execPath, [CAP_CLI, 'sync', 'ios']);
   const project = path.join(ROOT, 'ios', 'App');
   if (process.platform !== 'darwin') {
     log('\n⚠ 已同步 www 到 iOS 工程，但**无法在本机构建**：iOS 编译/签名/上架只能在 macOS + Xcode 上完成。');
@@ -272,15 +313,109 @@ function buildIos() {
   log('命令行构建：xcodebuild -workspace App.xcworkspace -scheme App -configuration Release archive');
 }
 
+/**
+ * 桌面端（Electron + electron-builder）
+ * ────────────────────────────────────────────────────────────────
+ * 直接调 electron-builder 的 CLI 入口，不经 npm run / npx（理由见 resolveBin）。
+ *
+ * 产物落点（2026-11-30 统一收口到 deploy/，与 www、APK 同一套模型）：
+ *   deploy/.build/desktop/win-unpacked/   解包目录（中间物，可随时删）
+ *   deploy/deliver/eClassroom-1.0-desktop-<时间戳>.zip   对外分发的绿色包
+ */
 function buildDesktop() {
   const d = path.join(ROOT, 'desktop');
-  log('\n桌面端（Electron）入口：' + d);
-  log('  开发运行：  cd desktop && npm install && npm start');
-  log('  打包 Windows：cd desktop && npm run pack:win     → dist/*.exe');
-  log('  打包 macOS：  cd desktop && npm run pack:mac');
-  log('  打包 Linux：  cd desktop && npm run pack:linux');
-  log('\n首次运行前请改 desktop/config.json 里 upstream 三个地址（api / message / classroom）。');
+  const outDir = path.join(REPO, 'deploy', '.build', 'desktop');
+  const deliver = path.join(REPO, 'deploy', 'deliver');
+  log('\n桌面端（Electron）：' + d);
+
+  // ① 前置：www 产物 + config.json
+  const www = path.join(ROOT, 'www');
+  if (!fs.existsSync(path.join(www, 'index.html'))) {
+    fail('desktop/www 未生成：先跑 node classroom-app/scripts/build.js', [
+      'electron-builder 会把 ../www 打进 resources/www，缺了就是白屏',
+    ]);
+  }
+  const cfgPath = path.join(d, 'config.json');
+  if (!fs.existsSync(cfgPath)) fail('缺 desktop/config.json（内含 api/message/classroom 三个 upstream 地址）');
+
+  // ② 依赖：electron-builder 必须已安装
+  const eb = resolveBin(path.join(d, 'node_modules', 'electron-builder'), 'electron-builder');
+  if (!eb) {
+    fail('desktop/node_modules 缺 electron-builder', [
+      'cd classroom-app/desktop && npm install',
+    ]);
+  }
+
+  // ③ 目标平台：Windows 打 zip（build.win.target 里配的是 zip），mac/linux 跟随宿主
+  const platArgs = process.platform === 'win32'
+    ? ['--win', '--x64']
+    : process.platform === 'darwin' ? ['--mac'] : ['--linux'];
+  // 清空输出目录（删不掉会自动改名/换目录让路，见 prepare-outdir.cjs）
+  const { prepareOutDir, listTrash } = require('./prepare-outdir.cjs');
+  const prep = prepareOutDir(outDir, { log });
+  const buildOut = prep.dir;
+  // 显式再传一次 output：package.json 里已配 deploy/.build/desktop，
+  // 这里传绝对路径，防止从别的 cwd 调用时相对路径解析到别处。
+  run(process.execPath, [eb, ...platArgs, '--publish', 'never',
+    '-c.directories.output=' + buildOut], { cwd: d });
+
+  // ④ 校验产物：electron-builder 偶发「exit 0 但目录空」，必须自己点一遍
+  const arts = fs.existsSync(buildOut)
+    ? fs.readdirSync(buildOut).filter((f) => /\.(zip|exe|dmg|AppImage)$/i.test(f))
+    : [];
+  if (!arts.length) fail('electron-builder 返回成功但 ' + buildOut + ' 里没有安装包', ['看上面的日志里有没有 warnings/errors']);
+
+  // ⑤ 分发包挪到 deploy/deliver（带时间戳，避免覆盖上一版），解包目录留在 .build
+  fs.mkdirSync(deliver, { recursive: true });
+  log('\n✓ 产物：');
+  for (const f of arts) {
+    const src = path.join(buildOut, f);
+    const ext = path.extname(f);
+    const dst = path.join(deliver, 'eClassroom-1.0-desktop-' + stamp() + ext);
+    if (fs.existsSync(dst)) fs.rmSync(dst, { force: true });
+    fs.renameSync(src, dst);
+    log('  ' + dst + '  (' + (fs.statSync(dst).size / 1048576).toFixed(1) + ' MB)');
+  }
+  log('  （解包目录：' + path.join(buildOut, 'win-unpacked') + '）');
+
+  // ⑥ www 与 config 是否真的进了 resources（打错包时最常见的两种错法）
+  const res = path.join(buildOut, 'win-unpacked', 'resources');
+  if (fs.existsSync(res)) {
+    const okWww = fs.existsSync(path.join(res, 'www', 'index.html'));
+    const okCfg = fs.existsSync(path.join(res, 'config.json'));
+    log('\n  resources/www/index.html : ' + (okWww ? '✓' : '✗ 缺（extraResources 没生效）'));
+    log('  resources/config.json    : ' + (okCfg ? '✓ 可改（挪出 app.asar 后生效）' : '✗ 缺'));
+  }
+  log('\n首次分发前：改 ' + path.join(buildOut, 'win-unpacked') + ' 下那份 resources/config.json 的 upstream 三个地址。');
+
+  // ⑦ 遗留的 .trash-* 提醒（占空间但不影响构建）
+  const trashDirs = listTrash(path.dirname(outDir));
+  if (trashDirs.length) {
+    log('\n  ⚠ ' + path.dirname(outDir) + ' 下有 ' + trashDirs.length + ' 个被占用而改名让路的旧目录：');
+    trashDirs.forEach((t) => log('      ' + path.basename(t)));
+    log('    关闭 eclassroom.exe 后可删除这些目录回收空间。');
+  }
 }
+
+/** 与 pack-sfx / build-all 一致的时间戳：YYYYMMDD-HHmm */
+function stamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return '' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate())
+    + '-' + p(d.getHours()) + p(d.getMinutes());
+}
+
+/* ════════════ npm 事故说明（2026-11-30 已修复，记录防复发）════════════ */
+// 症状：任意 npm 命令都报
+//   TypeError: Class extends value undefined is not a constructor or null
+//   at ...\npm\node_modules\fs-minipass\lib\index.js:136:4
+// 根因：npm 11.6.2 的 fs-minipass 用 const { Minipass } = require('minipass')，
+//       但嵌套目录里装的是 minipass@2.9.0（module.exports = Minipass，没有 .Minipass），
+//       解构得到 undefined → class extends undefined。
+// 已修（2026-11-30）：用另一个可用 npm 执行
+//        npm install -g npm@11 --prefix "C:\Program Files\nodejs"
+//   升级到 npm 11.21.3 后恢复正常，`npm run pack:win` 等命令可照常使用。
+// 脚本仍坚持用 `node <cli>` 直调而非 npm：少一层进程与环境变量继承，报错更直接。
 
 /* ════════════ 路由 ════════════ */
 switch (target) {

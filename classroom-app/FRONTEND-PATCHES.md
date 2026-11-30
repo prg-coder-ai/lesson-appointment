@@ -89,6 +89,36 @@
 - **边界**：`platform_admin` 分支**不动**（App 端无此登录）；`src/core/role-router.js` 的 `ROLE_TARGET.admin` 同步改为 `teacher.html`（App 自有文件，不走补丁）。
 - **验证**：`node scripts/patch.js --check` 通过；`www/js/public/api.js` 不再出现 `pageUrl('admin.html'` 的跳转；`www/role-router.js` 的 `admin` 同为 `teacher.html`；原 `frontend/` 无改动。
 
+### FP-011 · App 登录页只保留「登录系统」 `P1` `active`（2026-11-30）
+
+- **目标**：`login.html`（www 副本，**注入 `<style>`，不删 DOM**）
+- **做法**：在 `</head>` 前注入一段带标记的样式：
+  ```html
+  <!-- FP-011:login-only -->
+  <style id="app-login-only">
+    .register-btn,.wechat-login-entry,.login-close,
+    #show-register,#wechat-login-btn,#mobile-login-btn{display:none !important;}
+  </style>
+  ```
+- **被隐藏的入口**：
+
+  | 元素 | 文案 / 作用 | 在 App 里的问题 |
+  |---|---|---|
+  | `.register-btn` ×2 | 「还没有账号？点击注册」「先浏览师资 ›」 | 注册落地页 / 营销页不在 App 产物内，点进去 404 或跳出 App 语境 |
+  | `.wechat-login-entry` ×2 | 「微信扫码登录」「扫码登录移动端」 | 扫码登录是桌面网页场景，App 内没有扫码设备 |
+  | `.login-close` | 右上角 `×` 关闭 | App 是统一入口壳，关闭后没有可返回的目标 |
+
+- **关键边界**：**不能隐藏 `.btn`** —— 注册弹窗的「提交注册」与促销弹窗的「立即创建」
+  同样用 `.btn`，一起隐藏会把弹窗按钮打没。故只按 `.register-btn` / `.wechat-login-entry` 定位。
+- **为什么注入 CSS 而不是删元素**：`login.html` 的脚本里有
+  `document.getElementById('wechat-login-btn').addEventListener(...)`、
+  `document.getElementById('mobile-login-btn').addEventListener(...)`，
+  元素被移除会抛 `Cannot read properties of null`；`display:none` 不影响绑定与取值的正常工作。
+- **与网页版的差异**：只改 `classroom-app/www/` 副本，`frontend/login.html` 一个字节不动 ——
+  网页版仍保留注册、师资浏览、扫码登录与关闭按钮（用户 2026-11-30 明确要求两端有区别）。
+- **验证**：`node scripts/patch.js --check` 通过；`www/login.html` 含 `id="app-login-only"`；
+  登录表单区只剩 `#login-btn` 一个可见按钮；`git status frontend/` 为空。
+
 ## 审计
 
 运行 `node classroom-app/scripts/patch.js --check` 可在不写文件的前提下校验所有 active 补丁锚点是否仍有效。构建日志会打印每条补丁的应用/跳过/失败状态。

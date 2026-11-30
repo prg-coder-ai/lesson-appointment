@@ -25,17 +25,22 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { spawnSync } = require('child_process');
+// 输出目录预处理（删不掉就改名让路），与 build-native.cjs 共用同一份实现
+const { prepareOutDir } = require('../../scripts/prepare-outdir.cjs');
 
 const DESKTOP = path.resolve(__dirname, '..');
 const APP_DIR = path.resolve(DESKTOP, '..');
 const REPO = path.resolve(APP_DIR, '..');
-// 输出目录可用 SFX_OUT_DIR 环境变量覆盖：旧 dist-sfx/win-unpacked/resources/app.asar
-// 被残留句柄锁住时（11-26/11-27 实测 EBUSY），换一个目录即可继续打包，不必强删用户文件。
-const OUT_DIR = process.env.SFX_OUT_DIR
+// 输出目录（解包中间物）固定为 <repo>/deploy/.build/sfx：
+// 2026-11-30 之前每次用 dist-sfx-<时间戳>，一次 273 MB，攒了 2.2 GB。
+// 仍可用 SFX_OUT_DIR 覆盖（临时验证时换目录，避免动到这份）。
+const OUT_DIR_DEFAULT = process.env.SFX_OUT_DIR
   ? path.resolve(process.env.SFX_OUT_DIR)
-  : path.join(DESKTOP, 'dist-sfx');
-const UNPACKED = path.join(OUT_DIR, 'win-unpacked');
-const DELIVER = path.join(REPO, 'deliver');
+  : path.join(REPO, 'deploy', '.build', 'sfx');
+let OUT_DIR = OUT_DIR_DEFAULT;
+let UNPACKED = path.join(OUT_DIR, 'win-unpacked');
+// 交付目录：与 APK / 桌面 zip 同一个筐，根目录 deliver/ 已废弃
+const DELIVER = path.join(REPO, 'deploy', 'deliver');
 
 const STAMP = (() => {
   const d = new Date();
@@ -78,14 +83,20 @@ function electronBuilderCli() {
 }
 
 function ensureUnpacked() {
-  const exe = path.join(UNPACKED, 'eclassroom.exe');
   const force = process.argv.includes('--rebuild');
+  let exe = path.join(UNPACKED, 'eclassroom.exe');
   if (!force && fs.existsSync(exe)) {
     log('[1/3] reuse unpacked dir: ' + UNPACKED);
     return;
   }
   log('[1/3] electron-builder --dir (unpacked, no zip) ...');
-  fs.mkdirSync(OUT_DIR, { recursive: true });
+  // 清空输出目录；删不掉会自动改名/换目录让路（见 classroom-app/scripts/prepare-outdir.cjs）
+  const prep = prepareOutDir(OUT_DIR, { log });
+  OUT_DIR = prep.dir;
+  UNPACKED = path.join(OUT_DIR, 'win-unpacked');
+  // ⚠ 必须重算：prepareOutDir 可能把 OUT_DIR 换成 -alt- 目录，
+  //   沿用切换前的路径会误判「eclassroom.exe 不存在」（2026-11-30 踩过）。
+  exe = path.join(UNPACKED, 'eclassroom.exe');
   const r = spawnSync(process.execPath, [
     electronBuilderCli(), '--win', '--x64', '--dir',
     '-c.directories.output=' + OUT_DIR

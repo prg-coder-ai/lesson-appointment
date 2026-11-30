@@ -41,6 +41,21 @@ RUN set -eux; \
     echo "dist 入口页校验通过"
 
 # ------------------------------------------------------------------------------
+# 1.5) 课堂 App 静态产物（classroom-app/www）
+#
+# "进入课堂" 的落地页 launch.html 只在课堂 App 产物里，frontend 没有同名页；
+#   nginx 侧那几条接管 location（default.conf.template 三点五节）指向本目录。
+#   镜像里不放 → 线上所有入口 404，而且构建时分外安静。
+#   产物由 classroom-app/scripts/build.js 生成并收口到 deploy/docker/classroom/www，
+#   构建脚本 build.sh 会把它拷进本上下文（这里断言，缺了立即失败）。
+# ------------------------------------------------------------------------------
+COPY classroom /var/www/classroom-app
+RUN set -eux; \
+    test -f /var/www/classroom-app/launch.html; \
+    test -f /var/www/classroom-app/app-config.js; \
+    echo "课堂 App 产物校验通过（$(ls /var/www/classroom-app | wc -l) 项）"
+
+# ------------------------------------------------------------------------------
 # 2) nginx 配置模板（运行时渲染，不烧死上游地址）
 #
 # 上游地址是「部署环境」信息，不是「镜像」信息：同一镜像既要在测试机跑
@@ -59,6 +74,11 @@ COPY nginx/proxy_params /opt/nginx/proxy_params
 
 # 跨层协议透传 map：必须落在 http{} 上下文，所以放 conf.d（而不是 server 块里）
 COPY nginx/00-proxy-map.conf /etc/nginx/conf.d/00-proxy-map.conf
+
+# 安全响应头：默认**不启用**（由宿主机 nginx 统一下发，两层都加会出现重复头）。
+# 若本容器直接对外（前面没有反代），在 default.conf.template 里放开
+#   include /opt/nginx/security-headers.conf;
+COPY nginx/security-headers.conf /opt/nginx/security-headers.conf
 
 # ------------------------------------------------------------------------------
 # 3) 启动引导（在 nginx 官方 entrypoint 启动 nginx 之前执行）

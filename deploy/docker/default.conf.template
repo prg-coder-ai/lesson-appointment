@@ -135,7 +135,7 @@ server {
 
     # SSE：三条必配（buffer off / cache off / 长超时）。少一条 → 连接建立但收不到消息，
     # 前端 EventSource 每秒重连一次。原有 120s 的 read_timeout 会每 2 分钟掐断一次。
-    location /api/v1/sse {
+    location ^~ /api/v1/sse {
         proxy_pass $msg_upstream;
 
         proxy_buffering off;
@@ -155,7 +155,7 @@ server {
         limit_req_status 429;
     }
 
-    location /api/v1/message {
+    location ^~ /api/v1/message {
         proxy_pass $msg_upstream;
         proxy_set_header Connection '';
         proxy_set_header X-WX-OPENID  $http_x_wx_openid;
@@ -166,7 +166,7 @@ server {
         limit_req_status 429;
     }
 
-    location /api/v1/sensitive {
+    location ^~ /api/v1/sensitive {
         proxy_pass $msg_upstream;
         proxy_set_header Connection '';
         proxy_set_header X-WX-OPENID  $http_x_wx_openid;
@@ -177,7 +177,7 @@ server {
         limit_req_status 429;
     }
 
-    location /api/v1/users/ {
+    location ^~ /api/v1/users/ {
         proxy_pass $msg_upstream;
         proxy_set_header Connection '';
         proxy_set_header X-WX-OPENID  $http_x_wx_openid;
@@ -206,7 +206,7 @@ server {
     #   一旦本 location 出现任意 add_header，server 级那 5 条会随 X-Frame-Options 一起消失
     #   （等保审计会报缺头）。这里把 X-Frame-Options 从 DENY 降到 SAMEORIGIN ——
     #   iframe 同源（前端域名）内联，不削弱等保口径；其余 5 头原样下发。
-    location /api/v1/files/ {
+    location ^~ /api/v1/files/ {
         proxy_pass $classroom_upstream;
         proxy_read_timeout 120s;
         limit_req zone=api_zone burst=50 nodelay;
@@ -219,16 +219,30 @@ server {
         add_header Permissions-Policy "geolocation=(), microphone=(self), camera=(self)" always;
     }
 
+    # 📦 课堂 App 安装包上传/下载（系统配置 → 课堂 App 包管理）—— 2026-11-30 补
+    #    绿色 Windows 包约 108MB、业务层上限 400MB；server 级 20m 会让上传在到达应用前
+    #    就 413，前端只看到「上传失败」。关请求缓冲，避免 nginx 先把百 MB 包体落盘。
+    location ^~ /api/v1/app-package/ {
+        proxy_pass $api_upstream;
+        client_max_body_size 450m;
+        proxy_read_timeout 300s;
+        proxy_request_buffering off;
+        limit_req zone=api_zone burst=50 nodelay;
+        limit_req_status 429;
+    }
+
     # 📤 分片上传（讲稿/作业大文件 init/part/complete）
-    location /api/v1/uploads/ {
+    location ^~ /api/v1/uploads/ {
         proxy_pass $classroom_upstream;
         proxy_read_timeout 120s;
+        # classroom-service multipart 上限 100MB/请求 105MB，server 级 20m 会先 413
+        client_max_body_size 110m;
         limit_req zone=api_zone burst=50 nodelay;
         limit_req_status 429;
     }
 
     # 📊 考勤（用户侧历史 + 课堂内点名）
-    location /api/v1/attendance/ {
+    location ^~ /api/v1/attendance/ {
         proxy_pass $classroom_upstream;
         proxy_read_timeout 120s;
         limit_req zone=api_zone burst=50 nodelay;
@@ -236,7 +250,7 @@ server {
     }
 
     # 🗓 排期事件接收（复数 schedules 属于课堂；单数 /api/v1/schedule 仍归 booking）
-    location /api/v1/schedules/ {
+    location ^~ /api/v1/schedules/ {
         proxy_pass $classroom_upstream;
         proxy_read_timeout 120s;
         limit_req zone=api_zone burst=50 nodelay;
@@ -244,21 +258,21 @@ server {
     }
 
     # 📡 RTC 配置 / 供应商
-    location /api/v1/rtc/ {
+    location ^~ /api/v1/rtc/ {
         proxy_pass $classroom_upstream;
         proxy_read_timeout 120s;
         limit_req zone=api_zone burst=50 nodelay;
         limit_req_status 429;
     }
 
-    location /api/v1/classrooms/ {
+    location ^~ /api/v1/classrooms/ {
         proxy_pass $classroom_upstream;
         proxy_read_timeout 120s;
         limit_req zone=api_zone burst=50 nodelay;
         limit_req_status 429;
     }
 
-    location /api/v1/recordings/ {
+    location ^~ /api/v1/recordings/ {
         proxy_pass $classroom_upstream;
         proxy_read_timeout 120s;
         limit_req zone=api_zone burst=50 nodelay;
@@ -266,7 +280,17 @@ server {
     }
 
     # 🛡 运营台 - 课堂管理
-    location /api/v1/admin/classrooms/ {
+    # ⚠ 无子段的端点必须单独用 `=`：POST /api/v1/admin/classrooms（创建临时课堂）
+    #   路径恰好等于前缀去尾斜杠，永远匹配不到带尾斜杠的 `^~ /api/v1/admin/classrooms/`，
+    #   会落到下面的 /api/v1/ 兜底 → 8081 → 主服务没有该映射 → 403「无权限访问该资源」。
+    #   宿主机 deploy/nginx/booking*.conf 与 dev-proxy 都有同款判等分支，这里不能漏。
+    location = /api/v1/admin/classrooms {
+        proxy_pass $classroom_upstream;
+        limit_req zone=api_zone burst=50 nodelay;
+        limit_req_status 429;
+    }
+
+    location ^~ /api/v1/admin/classrooms/ {
         proxy_pass $classroom_upstream;
         proxy_read_timeout 120s;
         limit_req zone=api_zone burst=50 nodelay;
@@ -275,37 +299,37 @@ server {
 
     # 🛡 运营台 - 监控 / 报表 / 对账 / 审计 / 合同 / 导出
     # （逐前缀精确，不抢 booking 的 admin 接口；grep 确认这些前缀仅 classroom-service 拥有）
-    location /api/v1/admin/monitor/ {
+    location ^~ /api/v1/admin/monitor/ {
         proxy_pass $classroom_upstream;
         proxy_read_timeout 120s;
         limit_req zone=api_zone burst=50 nodelay;
         limit_req_status 429;
     }
-    location /api/v1/admin/reports/ {
+    location ^~ /api/v1/admin/reports/ {
         proxy_pass $classroom_upstream;
         proxy_read_timeout 120s;
         limit_req zone=api_zone burst=50 nodelay;
         limit_req_status 429;
     }
-    location /api/v1/admin/reconcile/ {
+    location ^~ /api/v1/admin/reconcile/ {
         proxy_pass $classroom_upstream;
         proxy_read_timeout 120s;
         limit_req zone=api_zone burst=50 nodelay;
         limit_req_status 429;
     }
-    location /api/v1/admin/audit/ {
+    location ^~ /api/v1/admin/audit/ {
         proxy_pass $classroom_upstream;
         proxy_read_timeout 120s;
         limit_req zone=api_zone burst=50 nodelay;
         limit_req_status 429;
     }
-    location /api/v1/admin/contract/ {
+    location ^~ /api/v1/admin/contract/ {
         proxy_pass $classroom_upstream;
         proxy_read_timeout 120s;
         limit_req zone=api_zone burst=50 nodelay;
         limit_req_status 429;
     }
-    location /api/v1/admin/exports/ {
+    location ^~ /api/v1/admin/exports/ {
         proxy_pass $classroom_upstream;
         proxy_read_timeout 120s;
         limit_req zone=api_zone burst=50 nodelay;
@@ -314,7 +338,7 @@ server {
 
     # 课堂 WebSocket：白板 / 心跳 / 信令三通道，必须带 Upgrade 头并放长连接超时，
     # 否则握手后立刻被 nginx 掐断（前端表现为「进课堂后一切正常但音视频不通」）。
-    location /ws/classrooms/ {
+    location ^~ /ws/classrooms/ {
         proxy_pass $classroom_upstream;
         proxy_http_version 1.1;
         proxy_set_header Upgrade    $http_upgrade;
@@ -369,7 +393,7 @@ server {
     # ---------- /actuator 只暴露 health,info（booking）----------
     # health 匿名放行（Nginx 探活用）；info/env/beans 等由 Spring Security httpBasic 保护，
     # 此处 Nginx 直接反代即可。
-    location /actuator/ {
+    location ^~ /actuator/ {
         proxy_pass $api_upstream;
         access_log off;
         limit_req zone=public_zone burst=10 nodelay;
@@ -380,6 +404,36 @@ server {
     location = /msg-health {
         proxy_pass $msg_upstream/api/v1/system/info;
         access_log off;
+    }
+
+    # ==========================================================================
+    # 课堂 App 静态承接（classroom-app/www）—— 2026-11-30 补
+    #   「进入课堂」所有入口都产出相对地址 ./launch.html?…，而 launch.html 只在
+    #   课堂 App 产物里（frontend 没有同名页）。镜像已 COPY 到 /var/www/classroom-app，
+    #   这里不接管就等于没放：线上所有入口 404。
+    #   只接管「须用 App 补丁版」+「www 独有」的路径；**不能**整站接管 ——
+    #   www 与 frontend 有 6 个同名页，整站接管会把登录页/工作台也换成 App 版。
+    #   这几条必须写在下面静态正则之前（正则按出现顺序匹配）。
+    # ==========================================================================
+    location ~ ^/(classroom-prep|my-classroom|classroom|launch|verify|ops)\.html$ {
+        root /var/www/classroom-app;
+        try_files $uri @fe_static;
+    }
+    location ~ ^/(app-[a-z-]+\.js|role-router\.js|ops-lite\.js|verify\.js|app\.css)$ {
+        root /var/www/classroom-app;
+        try_files $uri @fe_static;
+    }
+    location ^~ /js/classroom/ {
+        root /var/www/classroom-app;
+        try_files $uri @fe_static;
+    }
+    location = /css/classroom.css {
+        root /var/www/classroom-app;
+        try_files $uri @fe_static;
+    }
+    location @fe_static {
+        root /var/www/frontend;
+        try_files $uri =404;
     }
 
     # ---------- 静态资源缓存 ----------

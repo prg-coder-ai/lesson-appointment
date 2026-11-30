@@ -186,6 +186,32 @@ const PATCHES = [
       '但与「admin 走 teacher」规则保持一致，避免后续接入时又引入 404。',
     docRef: '同 FP-009',
     verify: "www/js/public/api.js 不应再出现 pageUrl('admin.html', null, true);"
+  },
+  {
+    id: 'FP-011',
+    title: 'App 登录页只保留「登录系统」，其余入口一律隐藏',
+    target: 'login.html',
+    mode: 'inject',
+    priority: 'P1',
+    status: 'active',
+    marker: '<!-- FP-011:login-only -->',
+    inject: '<style id="app-login-only">/* [FP-011] 课堂 App 登录页：只留「登录系统」 */'
+      + '.register-btn,.wechat-login-entry,.login-close,'
+      + '#show-register,#wechat-login-btn,#mobile-login-btn{display:none !important;}</style>',
+    position: 'beforeHeadClose',
+    reason:
+      '网页版登录页带「点击注册」「先浏览师资」「扫码登录移动端」和右上角关闭按钮；' +
+      '课堂 App 是统一入口壳（www 内没有注册落地、没有营销页导航，关闭按钮也没有可返回的目标），' +
+      '这些入口点进去要么 404、要么把用户带出 App 语境。' +
+      '故 App 侧只留「登录系统」一个主动作，其余用一条注入的 CSS 隐藏 —— ' +
+      '只改 www 副本，网页版 login.html 保持原样（用户 2026-11-30 明确要求两端有区别）。' +
+      '选择注入 <style> 而非删 DOM：脚本里仍有 document.getElementById("wechat-login-btn")' +
+      '.addEventListener(...) 等绑定，元素留在 DOM 里最安全；display:none 不影响其正常工作。' +
+      '注意保留 .btn —— 注册/促销弹窗的提交按钮也用它，一并隐藏会把弹窗按钮打没。',
+    docRef: '用户 2026-11-30 14:29 决策 / FRONTEND-PATCHES.md FP-011',
+    verify:
+      'www/login.html 应含 id="app-login-only" 的 <style>，且方式为 display:none（元素仍在）；' +
+      'frontend/login.html 不应有任何改动'
   }
 ];
 

@@ -228,6 +228,22 @@ npm run lint:origin:strict   # 发现即 exit 1（CI / 发版前推荐）
 
 ## 7. Nginx 配置
 
+> **2026-11-30 修订（三条硬规则，云托管镜像同样适用）**
+> 1. **API 前缀一律 `^~`**（无子段的端点用 `=`）：nginx 优先级是 `=` > `^~` > 正则 > 普通前缀，
+>    站点里有一条 `~\.(js|css|...|mp4|webp)$` 静态正则 —— 普通前缀的 API 会被它抢走，
+>    `GET /api/v1/files/x.mp4` 变成"在静态根下找文件"→ 404 + text/html（录播/课件打不开，
+>    而 `nginx -t` 查不出来）。
+> 2. **`/api/v1/` 通用兜底必须保持普通前缀**：写成 `^~` 会命中即止，把
+>    `~* ^/api/v1/(auth/login|…)`、`(teacher/published|system/info|…)` 两条限流正则永久屏蔽
+>    （限流静默失效，没有任何日志）。
+> 3. **课堂 App 静态承接与 `/api/v1/app-package/` 不能漏**：前者缺了「进入课堂」全 404，
+>    后者缺了 108MB 安装包上传直接 413（server 级 20m）。镜像侧对应
+>    `COPY classroom/www /var/www/classroom-app`。
+>
+> 权威文件：`deploy/docker/default.conf.template`（本镜像）与
+> `deploy/docker/frontend/nginx/default.conf.template`（自建镜像），
+> 校验命令 `npm run check:nginx`（34 条匹配用例 + 结构断言，两份一起验）。
+
 ### 7.1 本地开发（前端 `:8080` 托管 dist，反代 `:8081`）
 
 要点：

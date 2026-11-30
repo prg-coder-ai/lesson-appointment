@@ -5,6 +5,20 @@ FROM nginx:alpine
 # ==============================================================================
 COPY dist /var/www/frontend
 
+# ==============================================================================
+# 课堂 App 静态产物（classroom-app/www）→ /var/www/classroom-app
+#
+# 「进入课堂」所有入口收敛到 ClassroomLink，产出相对地址 ./launch.html?…，
+# 而 launch.html 只在课堂 App 产物里。镜像里不放 + nginx 不接管（见
+# default.conf.template 三点五节）→ 云托管部署下所有入口 404。
+#
+# 产物来源：classroom-app/scripts/build.js 自动收口到 deploy/docker/classroom/www
+# （build-all.bat 会在建镜像之前跑它）。缺了就让构建失败，别静默出一份坏镜像。
+# ==============================================================================
+COPY classroom/www /var/www/classroom-app
+RUN test -f /var/www/classroom-app/launch.html \
+ || (echo "ERROR: classroom/www 里没有 launch.html —— 先跑 cd classroom-app && node scripts/build.js" >&2; exit 1)
+
 # ★ 清掉 dist 里可能混入的部署文件：build.js 的 copyAssets() 会把 frontend/ 下除
 #   node_modules/dist/target 之外的一切原样复制进 dist/。不清的话，上游地址模板与
 #   部署规格（container.config.json）会随静态站点发到公网，任何人 GET 一下就能拿到
@@ -36,6 +50,8 @@ RUN rm -rf /var/www/frontend/Dockerfile \
 # $VAR，把 nginx 自己的 $host / $remote_addr 清成空串（反代丢真实 IP、Host 变空）。
 # 这里放 /opt/nginx，由我们自己的脚本用白名单渲染。
 COPY default.conf.template /opt/nginx/default.conf.template
+# 安全头（默认不启用，本镜像前面通常还有一层网关；启用方式见模板末尾注释）
+COPY security-headers.conf /opt/nginx/security-headers.conf
 
 # 启动引导：渲染配置 → 生成 resolver → nginx -t 自检。文件名以 00 开头，
 # 保证在官方 10-/20-/30- 脚本之前执行。

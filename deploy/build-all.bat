@@ -344,20 +344,21 @@ if not "!RC!"=="0" (
     goto :die
 )
 pushd "%APP_DIR%\desktop"
-rem 用带时间戳的独立输出目录，绕开旧 dist-sfx/win-unpacked/resources/app.asar 的残留句柄锁（EBUSY）
-set "SFX_OUT_DIR=%APP_DIR%\desktop\dist-sfx-!STAMP!"
-rem 直接调 node，绕开系统 npm（node25 + npm11.6.2 的 fs-minipass 会崩；node 本身正常）
+rem 输出目录固定为 deploy\.build\sfx：早期每次用 dist-sfx-<时间戳>，一次 273 MB，攒了 2.2 GB
+rem （prepare-outdir.cjs 三级降级：删不掉就改名/换目录，不再靠时间戳目录绕 EBUSY）
+set "SFX_OUT_DIR=%PROJECT_ROOT%\deploy\.build\sfx"
+rem 直接调 node 而不经 npm run：npm 11.6.2 曾因 fs-minipass 崩过（11-30 已修到 11.21.3），node 直调更稳
 call node scripts\pack-sfx.cjs --rebuild
 set "RC=!errorlevel!"
 set "SFX_OUT_DIR="
 popd
 if not "!RC!"=="0" (
-    set "ERRMSG=Windows 自解压 EXE 打包失败（exit !RC!），确认 electron-builder 缓存里有 NSIS；若报 app.asar EBUSY 可换时间戳重试"
+    set "ERRMSG=Windows 自解压 EXE 打包失败（exit !RC!），确认 electron-builder 缓存里有 NSIS；若报 app.asar EBUSY 见 pack-sfx 预检提示"
     goto :die
 )
 set "APP_ENV=%_APK_ENV%"
 set "FRONTEND_ORIGIN=%_APK_ORIGIN%"
-call :ok "Windows 自解压 EXE：deliver\eClassroom-1.0-!STAMP!.exe"
+call :ok "Windows 自解压 EXE：deploy\deliver\eClassroom-1.0-!STAMP!.exe"
 
 rem ---- 2c-2) Android APK（源站由 APP_ENV / FRONTEND_ORIGIN 指定） ----
 echo   [2/2] Android APK（%APP_ENV% / %FRONTEND_ORIGIN%）...
@@ -382,13 +383,8 @@ if not exist "%APK_SRC%" (
     set "ERRMSG=未找到 APK：%APK_SRC%"
     goto :die
 )
-if not exist "%PROJECT_ROOT%\deliver" mkdir "%PROJECT_ROOT%\deliver"
-copy /y "%APK_SRC%" "%PROJECT_ROOT%\deliver\eClassroom-1.0-android-!STAMP!.apk" >nul
-if errorlevel 1 (
-    set "ERRMSG=复制 APK 到 deliver 失败"
-    goto :die
-)
-call :ok "Android APK：deliver\eClassroom-1.0-android-!STAMP!.apk"
+rem APK 的对外副本由 build-native.cjs 直接落到 deploy\deliver（带时间戳），这里不再重复拷
+call :ok "Android APK：deploy\deliver\eClassroom-1.0-android-*.apk（by build-native）"
 
 rem ---- 恢复 prod/www，避免 dev 源站污染本地预览 ----
 pushd "%APP_DIR%"
@@ -557,8 +553,8 @@ echo                    deploy\docker\classroom-service-%VER_CLS%.jar
 echo   前端 web：       deploy\docker\dist\
 echo   前端 app：       classroom-app\www\（打入 App 安装包，需 cap sync 后真机验证）
 echo   统一收口：       deploy\jars\（3 个 jar）  与  deploy\dist\（web 站点）
-echo   多端安装包：     deliver\eClassroom-1.0-^<时间戳^>.exe（自解压，双击解压到同目录）
-echo                    deliver\eClassroom-1.0-android-^<时间戳^>.apk（源站 ^<APP_ENV^> / ^<URL^>）
+echo   多端安装包：     deploy\deliver\eClassroom-1.0-^<时间戳^>.exe（自解压，双击解压到同目录）
+echo                    deploy\deliver\eClassroom-1.0-android-^<时间戳^>.apk（源站 ^<APP_ENV^> / ^<URL^>）
 echo.
 echo   下一步：
 echo     方式 A - 云托管控制台上传 jar / Dockerfile

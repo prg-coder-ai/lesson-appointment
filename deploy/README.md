@@ -26,6 +26,9 @@
 | `backup.sh` / `healthcheck.sh` | `/opt/lesson/` | 每日备份（**三库 + 课堂文件目录**，库留 14 天 / oss 留 3 天）/ 5 分钟巡检；装完必须配 cron，条目见 `upload-to-server.sh` 末尾提示 |
 | `referential-integrity-20261008.sql` | 留档，按需执行 | 外键/引用完整性的一次性脚本，见 `tools/check-cascade-rules.mjs` |
 | `docker/` | `/opt/lesson/docker/` | **另一条部署路径**：后端容器化 + 版本切换/回滚。与上面的 systemd 单元**二选一**，不要同时开（抢 8081）。完整说明见 `docker/README.md` |
+| `deliver/` | 不上传 | **对外分发的安装包**：桌面绿色 zip、自解压 exe、Android APK 副本，文件名带 `YYYYMMDD-HHmm` 时间戳。2026-11-30 起从仓库根 `deliver/` 迁到这里；已 gitignore |
+| `.build/` | 不上传 | **课堂 App 构建中间物**：`desktop/`、`sfx/`（electron-builder 的 `win-unpacked` 等）。纯本地、可随时删，已 gitignore |
+| `build-classroom-app.bat` | 不上传 | **课堂 App 三包一键构建**（www → APK / 桌面 zip / 桌面 exe，全部落 `deliver/`）。原 `build-all.bat` 的子集，只想出安装包时用它，省掉 3 后端构建时间 |
 | `MVN跨平台…md` / `Maven…md` | 不上传 | 开发机参考资料 |
 
 ## 二、SQL 脚本在哪

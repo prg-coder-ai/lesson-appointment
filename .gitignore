@@ -147,6 +147,7 @@ api/classroom-service/target/
 # Frontend image build context: build.sh copies frontend/dist here (~5MB)
 # Trailing slash matters, otherwise the rule matches a plain file named dist
 deploy/docker/frontend/dist/
+deploy/docker/frontend/classroom/
 deploy/docker/frontend/.build-tag
 deploy/docker/classroom-service-1.0.0.jar
 
@@ -156,10 +157,18 @@ deploy/keys.env
 deliver/eClassroom-1.0-android-20261126-1858.apk
 # 课堂 App 多端构建产物：单个 zip/exe 100MB+，只作本地交付，绝不入库。
 # 源码（desktop/*.js、www 由 scripts/build.js 生成）已受版本控制，产物可由一条命令重建。
+# 2026-11-30：产物统一收口到 deploy/ 下 ——
+#   deploy/deliver/          对外分发包（exe / zip / apk，带时间戳）
+#   deploy/.build/           构建中间物（win-unpacked 解包等，可随时删）
 classroom-app/desktop/dist/
 classroom-app/desktop/dist-rebuild/
 classroom-app/desktop/dist-sfx/
 classroom-app/desktop/dist-sfx-*/
+deploy/.build/
+deploy/deliver/*.zip
+deploy/deliver/*.apk
+deploy/deliver/*.exe
+deploy/deliver/eClassroom-*/
 deliver/*.zip
 deliver/*.apk
 deliver/*.exe

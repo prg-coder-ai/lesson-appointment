@@ -223,6 +223,84 @@ for (const file of NGINX_FILES) {
   if (!bad) ok(`${file}: 课堂 App 承接块 ${blocks.length} 份齐备`);
 }
 
+/* -------------------------------------------------------------------------
+ * 检查 B：API 前缀必须 `^~` 或 `=`；SSE / WS / 大文件上传的关键指令必须在
+ *
+ * 为什么（2026-11-30）：五份 booking*.conf 里的 API location 全是**普通前缀**，
+ * 而站点里有一条静态资源正则 `~* \.(js|css|...|mp4|webp)$`。nginx 的优先级是
+ *   `=` > `^~`(命中即止) > 正则 > 普通前缀
+ * 所以 `GET /api/v1/files/x.mp4` 会先命中正则 → 被当成"在 /var/www/frontend 下
+ * 找文件" → 404 + text/html。表现是「录播/课件点开是空白或下载到一页 HTML」，
+ * 而 nginx -t 完全查不出来、其他接口都好。
+ *
+ * 唯一例外：`/api/v1/` 通用兜底**必须**保持普通前缀 —— 写成 `^~` 会命中即止，
+ * 把 login_zone / public_zone 两条限流正则永久屏蔽（限流静默失效）。
+ * ------------------------------------------------------------------------- */
+const CATCH_ALL = '/api/v1/';
+
+function listLocations(src) {
+  const out = [];
+  // 先剔掉整行注释，避免注释里的 location 字样被当成真配置
+  const clean = src.split(/\r?\n/).map((l) => (/^\s*#/.test(l) ? '' : l)).join('\n');
+  const re = /location\s+(=|\^~|~\*|~)?\s*([^\s{]+)\s*\{/g;
+  let m;
+  while ((m = re.exec(clean))) {
+    const kind = m[1] || 'prefix';
+    const pat = m[2];
+    let depth = 0, end = clean.length;
+    for (let k = clean.indexOf('{', m.index); k < clean.length; k++) {
+      if (clean[k] === '{') depth++;
+      else if (clean[k] === '}') { depth--; if (depth === 0) { end = k; break; } }
+    }
+    out.push({ kind, pat, body: clean.slice(m.index, end + 1) });
+  }
+  return out;
+}
+
+for (const file of NGINX_FILES) {
+  const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  const locs = listLocations(src);
+  let bad = 0;
+
+  for (const L of locs) {
+    const isApi = L.pat.startsWith('/api/');
+    const isWs = L.pat.startsWith('/ws/');
+    if (L.kind === 'prefix' && (isApi || isWs) && L.pat !== CATCH_ALL) {
+      fail(`${file}: ${L.pat} 是普通前缀 location —— 会被静态资源正则抢走（mp4/webp 等），`
+         + '必须写成 `^~`（或 `=` 用于无子段的端点）');
+      bad++;
+    }
+  }
+  if (bad === 0) ok(`${file}: API/WS 前缀均带 ^~ 或 =（${locs.length} 个 location）`);
+
+  // SSE：HTTP/1.1 keep-alive 下不清空 Connection，事件会被攒在一个流里
+  for (const L of locs.filter((x) => x.pat === '/api/v1/sse')) {
+    if (!/proxy_set_header\s+Connection\s+(''|"")/.test(L.body)) {
+      fail(`${file}: /api/v1/sse 缺 \`proxy_set_header Connection '';\` —— 消息会"有但几十秒后才出现"`);
+      bad++;
+    }
+  }
+  // WS：长连接要与 proxy_params 口径一致地传 X-Forwarded-Proto
+  for (const L of locs.filter((x) => x.pat.startsWith('/ws/'))) {
+    if (!/X-Forwarded-Proto/.test(L.body)) {
+      fail(`${file}: ${L.pat} 缺 X-Forwarded-Proto —— 后端按 http 生成链接，前端按混合内容拦掉`);
+      bad++;
+    }
+    if (!/Connection\s+"?upgrade"?/.test(L.body)) {
+      fail(`${file}: ${L.pat} 缺 Connection upgrade —— WebSocket 握手失败`);
+      bad++;
+    }
+  }
+  // 大文件上传：classroom multipart 上限 100MB / 请求 105MB，低于此值会在应用前 413
+  for (const L of locs.filter((x) => x.pat === '/api/v1/uploads/')) {
+    const m = L.body.match(/client_max_body_size\s+(\d+)m/);
+    if (m && Number(m[1]) < 105) {
+      fail(`${file}: /api/v1/uploads/ 的 client_max_body_size=${m[1]}m 小于后端上限 105MB —— 会上传 413`);
+      bad++;
+    }
+  }
+}
+
 // 五份（booking-ip-dual 有两处）必须逐字一致：同一时间只启用一份，
 // 不一致就等于"换一份 conf 行为就变"，而这种漂移不会在本地暴露。
 if (wwwBlocks.length) {
