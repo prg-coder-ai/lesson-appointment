@@ -44,6 +44,7 @@
     "check:proxy": "node tools/check-proxy-routes.mjs",
     "check:nginx": "node deploy/docker/frontend/check-config.mjs && node deploy/docker/frontend/check-config.mjs --tpl deploy/docker/default.conf.template",
     "check:app-www": "node doc-develop/90-tools/check-app-www.js",
+    "check:app-ws": "node tools/check-app-ws.mjs",
     "check:headers": "node tools/check-headers.mjs",
     "test:headers-guard": "node tests/check_headers_guard.js",
     "check:props": "node tools/check-properties-value.mjs",

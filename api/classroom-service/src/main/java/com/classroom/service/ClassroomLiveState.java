@@ -39,6 +39,8 @@ public class ClassroomLiveState {
     private final Map<String, Set<String>> wbGrants = new ConcurrentHashMap<>();
     /** scheduleId -> 当前白板快照(JSON)，用于重连下发与落盘 */
     private final Map<String, String> wbSnapshot = new ConcurrentHashMap<>();
+    /** scheduleId -> 当前屏幕共享者（仅教师可发布；内存态，进房补发用） */
+    private final Map<String, ScreenShareState> screenShare = new ConcurrentHashMap<>();
 
     public ClassroomLiveState(ClassroomRuntimeStateMapper rtMapper) {
         this.rtMapper = rtMapper;
@@ -180,6 +182,39 @@ public class ClassroomLiveState {
     }
 
     // ------------------------------------------------------------------
+    // 屏幕共享（仅教师发布，服务端权威当前共享者）
+    // ------------------------------------------------------------------
+
+    public void setScreenShare(String scheduleId, String userId, String displayName, boolean withAudio) {
+        screenShare.put(scheduleId, new ScreenShareState(userId, displayName, withAudio));
+    }
+
+    public ScreenShareState screenShare(String scheduleId) {
+        return screenShare.get(scheduleId);
+    }
+
+    public void clearScreenShare(String scheduleId) {
+        screenShare.remove(scheduleId);
+    }
+
+    /** 当前屏幕共享者；只由服务端 screen-state 通道写入，前端不能自行指定。 */
+    public static final class ScreenShareState {
+        private final String userId;
+        private final String displayName;
+        private final boolean withAudio;
+
+        private ScreenShareState(String userId, String displayName, boolean withAudio) {
+            this.userId = userId;
+            this.displayName = displayName;
+            this.withAudio = withAudio;
+        }
+
+        public String getUserId() { return userId; }
+        public String getDisplayName() { return displayName; }
+        public boolean isWithAudio() { return withAudio; }
+    }
+
+    // ------------------------------------------------------------------
     // 课次收尾
     // ------------------------------------------------------------------
 
@@ -198,6 +233,7 @@ public class ClassroomLiveState {
         cameraOff.remove(scheduleId);
         wbGrants.remove(scheduleId);
         wbSnapshot.remove(scheduleId);
+        screenShare.remove(scheduleId);
         log.debug("课堂实时态已清空: scheduleId={}", scheduleId);
     }
 }

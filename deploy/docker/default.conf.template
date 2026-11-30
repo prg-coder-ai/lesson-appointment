@@ -411,14 +411,16 @@ server {
     #   「进入课堂」所有入口都产出相对地址 ./launch.html?…，而 launch.html 只在
     #   课堂 App 产物里（frontend 没有同名页）。镜像已 COPY 到 /var/www/classroom-app，
     #   这里不接管就等于没放：线上所有入口 404。
-    #   只接管「须用 App 补丁版」+「www 独有」的路径；**不能**整站接管 ——
-    #   www 与 frontend 有 6 个同名页，整站接管会把登录页/工作台也换成 App 版。
+    #   只接管 App 版页面 + www 独有路径；**不能**整站接管 ——
+    #   www 与 frontend 有多个同名页；只有 classroom / classroom-prep 由 App 版承接，
+    #   index 与登录/工作台仍由 frontend 提供（网页版注册/微信登录不能被 FP-011 隐藏）。
     #   这几条必须写在下面静态正则之前（正则按出现顺序匹配）。
     # ==========================================================================
     location ~ ^/(classroom-prep|my-classroom|classroom|launch|verify|ops)\.html$ {
         root /var/www/classroom-app;
         try_files $uri @fe_static;
     }
+
     location ~ ^/(app-[a-z-]+\.js|role-router\.js|ops-lite\.js|verify\.js|app\.css)$ {
         root /var/www/classroom-app;
         try_files $uri @fe_static;

@@ -469,8 +469,18 @@ const APP_WWW_PAGES = new Set([
   'classroom-prep.html',// 课前检测（同上）
   'my-classroom.html',  // 我的课堂（www 独有）
   'ops.html',           // 轻运营台（www 独有）
-  'verify.html'         // 设备自检（www 独有）
+  'verify.html',        // 设备自检（www 独有）
+  // 2026-11-30：这四页也要 App 版，否则 App 同源入口下 FP-011「登录页只留登录系统」
+  // 与 role-router 的适配全被 frontend 原版盖掉。index.html 仍刻意留给 frontend。
+  'login.html',
+  'student.html',
+  'teacher.html',
+  'legal.html'
 ]);
+
+// 这四页一旦 www 缺文件**不能回落 frontend**：回落会把「App 未部署」伪装成「未登录」，
+// 且 FP-011 静默失效。nginx 侧对应 try_files $uri =404（与 dev 语义一致）。
+const APP_WWW_STRICT = new Set(['login.html', 'student.html', 'teacher.html', 'legal.html']);
 
 function toAppWww(urlPath) {
   const name = urlPath.replace(/^\//, '');
@@ -489,6 +499,8 @@ function startProxy(o) {
   const root = path.resolve(o.root);
   // 课堂 App 产物（同源同根部署的本地模拟）；未传 --app-www / APP_WWW 时为空，行为不变
   const appWww = resolveAppWww(o);
+  // 回落日志去重：同一路径只报一次，避免静态资源刷屏（2026-11-30）
+  const appWwwMissLogged = new Set();
   // 上游目标：默认 http（本地/裸 IP），传 apiProtocol:'https' 即支持云托管
   const apiTarget = normalizeTarget({
     protocol: o.apiProtocol,
@@ -527,8 +539,23 @@ function startProxy(o) {
       return proxy(req, res, apiTarget, 'booking');
     }
     // 课堂 App 产物优先：www 里存在就用 www 的，缺则回落 frontend（见 resolveAppWww 注释）
-    if (appWww && toAppWww(urlPath) && fs.existsSync(path.join(appWww, urlPath))) {
-      return serveStatic(req, res, appWww, urlPath);
+    if (appWww && toAppWww(urlPath)) {
+      const appFile = path.join(appWww, urlPath);
+      if (fs.existsSync(appFile)) return serveStatic(req, res, appWww, urlPath);
+      // 严格页：缺文件就 404，绝不回落 frontend（FP-011 静默失效的最隐蔽形态）
+      if (APP_WWW_STRICT.has(urlPath.replace(/^\//, ''))) {
+        if (!appWwwMissLogged.has(urlPath)) {
+          appWwwMissLogged.add(urlPath);
+          console.warn('[app-www] ' + urlPath + ' 在课堂 App 产物中缺失 → 404（严格页不回落 frontend）：' + appFile);
+        }
+        return serveStatic(req, res, appWww, urlPath);
+      }
+      // 回落日志：每个路径只打一次，避免刷屏；产物缺文件不再被同源回落悄悄掩盖
+      if (!appWwwMissLogged.has(urlPath)) {
+        appWwwMissLogged.add(urlPath);
+        console.warn('[app-www] ' + urlPath + ' 在课堂 App 产物中缺失 → 回落 frontend：' + appFile
+          + '（先跑 node classroom-app/scripts/build.js）');
+      }
     }
     return serveStatic(req, res, root, urlPath);
   };
@@ -616,8 +643,8 @@ function startProxy(o) {
       console.log(`   资源模式   :  ${isDist ? 'dist 构建产物（需先 npm run build / maven prepare-package）'
         : '源码目录，未打包 —— 改完 js/html 直接刷新浏览器即生效'}`);
       if (appWww) {
-        console.log(`   课堂 App   :  /launch.html、/classroom*.html、/my-classroom.html、/js/classroom/* ->  ${appWww}`);
-        console.log('                 （www 存在则用 www，缺失回落静态根；模拟生产同源同根部署）');
+        console.log(`   课堂 App   :  /launch.html、/classroom*.html、/my-classroom.html、/login.html、/teacher.html、/student.html、/legal.html、/js/classroom/* ->  ${appWww}`);
+        console.log('                 （www 存在则用 www，缺失回落静态根；login/teacher/student/legal 缺文件直接 404）');
       } else {
         console.log('   课堂 App   :  未启用（加 --app-www 后 /launch.html 才可访问）');
       }
@@ -627,6 +654,13 @@ function startProxy(o) {
       console.log(`   消息/SSE   :  /api/v1/{message,sse,users/*} ->  ${fmt(msgTarget)}`);
       if (classroomTarget) {
         console.log(`   在线课堂   :  /api/v1/{classrooms,uploads,files,recordings,...} + /ws/* ->  ${fmt(classroomTarget)}`);
+      } else {
+        // 2026-11-30：静默不注册 upgrade 曾导致「HTTP 全好、只有连接状态不动」，
+        // 排查时很难想到是启动器选错（remote 版默认不传 classroomPort）。
+        console.log('   在线课堂   :  ✗ 未启用（未传 classroomPort）—— 课堂 API 会落到 booking，');
+        console.log('                 /ws/* 三条通道（signal/whiteboard/heartbeat）全部拒绝，');
+        console.log('                 在线状态不会更新。本地请用 dev-frontend-local.js（默认 8092），');
+        console.log('                 或显式设置 CLASSROOM_PORT=8092 后重启。');
       }
       // Host 头是排查云托管 404 / 证书不匹配的第一手信息（云托管按 Host + SNI 路由），
       // 三个上游 Host 不同时必须都打出来 —— 只打前两个会让人误以为课堂也走 api 域名。

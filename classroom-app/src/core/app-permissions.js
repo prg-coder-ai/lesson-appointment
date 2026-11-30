@@ -72,7 +72,9 @@
     try { nav.mediaDevices.getUserMedia = wrappedGUM; } catch (e) { warn('无法包装 getUserMedia'); }
   }
 
-  // ---------- 2) getDisplayMedia 能力降级 ----------
+  // ---------- 2) 屏幕采集能力降级（只影响发布端） ----------
+  // 学生端「共享屏幕」是只读查看教师共享画面，不需要 getDisplayMedia；
+  // app-no-display-capture 只隐藏教师发布按钮/录制按钮，不能隐藏学生查看按钮。
   var hasDisplay = !!(nav.mediaDevices.getDisplayMedia);
   // iOS WebView 即便有该方法也常不可用；标记供样式/业务隐藏按钮
   var displayUsable = hasDisplay && !(platform === 'ios' && isNative);

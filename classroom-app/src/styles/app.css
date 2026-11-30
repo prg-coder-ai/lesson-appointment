@@ -21,12 +21,14 @@ body.classroom-fullscreen { padding: 0; }
 /* 返回按钮在原生端的点击区域 */
 .app-back-hit { min-width: 44px; min-height: 44px; }
 
-/* 屏幕共享/录制能力降级：iOS WebView 无 getDisplayMedia 时隐藏相关按钮
+/* 屏幕采集能力降级：iOS WebView 无 getDisplayMedia 时只隐藏「发布端」按钮。
+   学生端 #ctrl-share-view 是只读查看教师共享画面，不需要本机采集能力，必须保留。
    （class 由 app-permissions.js 探测后打到 html 根元素） */
 html.app-no-display-capture [data-action="screen-share"],
 html.app-no-display-capture [data-action="record"],
 html.app-no-display-capture #btn-record,
-html.app-no-display-capture #btn-screen-share { display: none !important; }
+html.app-no-display-capture #btn-screen-share,
+html.app-no-display-capture #ctrl-share { display: none !important; }
 
 /* ══════════════════════════════════════════════════════════════════════
  * App 端菜单裁剪（2026-11-26）
@@ -141,3 +143,34 @@ html.app-no-display-capture #btn-screen-share { display: none !important; }
 }
 .menu-item[key="messages"].has-unread span:first-of-type { font-weight: 700; }
 
+
+/* 桌面壳捕获源选择（仅 Electron 桌面版插入；web 无此 DOM） */
+.app-source-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 132px;
+  overflow-y: auto;
+  margin: 0 0 6px;
+  padding: 2px;
+}
+.app-source-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  background: #161b22;
+  color: #c9d1d9;
+  font-size: 12px;
+  cursor: pointer;
+}
+.app-source-item i { color: #8b949e; }
+.app-source-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-source-item:hover { border-color: #58a6ff; }
+.app-source-item.active { border-color: #1f6feb; background: rgba(31,111,235,.18); color: #fff; }
+.app-source-loading, .app-source-empty { font-size: 12px; color: #8b949e; padding: 6px 2px; }
+.app-source-title { margin-bottom: 6px !important; }
+.app-source-hint { margin-top: 2px !important; }

@@ -5,12 +5,15 @@
  *   · 录制：getDisplayMedia 的流进 MediaRecorder，只写本地文件；
  *   · 本模块：getDisplayMedia 的流作为**独立视频轨**发进课堂，其他端实时看到。
  *
- * 设计决策（2026-11-27 用户拍板）：
- *   1. 独立共享画面，与摄像头并存 —— 不替换 localStream 的视频轨；
- *      共享流是一份独立的 MediaStream，通过 pc.addTrack(screenTrack, screenStream)
- *      进入每个 peer connection，对端按 stream.id 前缀识别并渲染到独立格子。
- *   2. 范围用浏览器原生选择器 —— UI 的三个选项只是 displaySurface 提示，
- *      实际选整屏/窗口/区域由浏览器 picker 决定（Chrome 不允许代码强制指定）。
+ * 角色口径（2026-11-30 用户拍板方案 B）：
+ *   1. 教师 = 唯一发布端：getDisplayMedia → addTrack → screen-state 广播，只有教师可做；
+ *   2. 学生 = 只读接收端：与「讲稿」同语义，只显示教师共享画面，不弹配置面板、
+ *      不采集本机屏幕、不推流、不发 screen-state；桌面选源 UI 也只对教师生效；
+ *   3. 管理员/其他角色不发布，但可作为观看端收到教师共享画面。
+ *
+ * 独立共享画面，与摄像头并存 —— 不替换 localStream 的视频轨；
+ * 共享流是一份独立的 MediaStream，通过 pc.addTrack(screenTrack, screenStream)
+ * 进入每个 peer connection，对端按 stream.id 前缀识别并渲染到独立格子。
  *
  * 为什么 stream.id 前缀能识别：SDP 的 msid 会带 stream.id 到对端，ontrack 的
  * e.streams[0].id 与之一致。普通摄像头流来自 MediaDevices，id 是浏览器随机值，
@@ -20,8 +23,8 @@
  *   加轨后必须 createOffer 才让对端收到新轨；字典序大的一方发 offer，小的一方
  *   发 rtc-peer-join(rejoin:true) 让对方重建后再发，避免两边同时 offer 造成 glare。
  *
- * 门禁：发布类操作，受 ClassroomMain.canPublish() 双层闸（controls + 本模块自验）。
- * 能力：web 端不支持 getDisplayMedia 或 iOS WebView 时隐藏按钮（app-no-display-capture）。
+ * 门禁：发布类操作受三重闸 —— 角色仅教师 + ClassroomMain.canPublish() + 本模块自验。
+ * 能力：只有教师发布按钮受 getDisplayMedia 能力限制；学生只读查看端不依赖该能力。
  */
 (function () {
   'use strict';
@@ -33,7 +36,9 @@
     ctx: null,
     engine: null,
     screenStream: null,       // 本端正在共享的流（null = 未共享）
-    screenPeers: {},          // peerId -> true：对端正在共享屏幕（由 screen-state 信令维护）
+    screenPeers: {},          // peerId -> true：教师正在共享屏幕（由服务端 screen-state 维护）
+    screenOwner: null,        // 当前唯一共享者 userId；只认教师
+    viewerVisible: false,     // 学生只读查看态（与讲稿 visible 同语义）
     cameraStreamIds: {},      // peerId -> 已渲染的摄像头流 id；防止 screen-state 先到时把摄像头误判为屏幕
     sharing: false,
     sendingAudio: false,      // 本次共享是否带系统声音
@@ -66,6 +71,57 @@
       return !!(typeof md.getDisplayMedia === 'function' && appOk);
     },
 
+    /** 仅教师可发布；管理员/学生都只能看 */
+    _isTeacher: function () {
+      return !!this.ctx && this.ctx.role === 'teacher';
+    },
+
+    canPublish: function () {
+      if (!this._isTeacher()) {
+        this.toast('仅教师可共享屏幕');
+        return false;
+      }
+      return true;
+    },
+
+    /** 学生只读入口：与讲稿 toggle 同语义，只切显示，不碰采集/推流 */
+    toggleView: function () {
+      if (!this.screenOwner) {
+        this.toast('老师还没有共享屏幕');
+        return false;
+      }
+      this.viewerVisible = !this.viewerVisible;
+      this._applyViewerVisibility();
+      return this.viewerVisible;
+    },
+
+    _shouldShowScreen: function () {
+      // 学生默认隐藏，点只读按钮后才显示；教师/管理员没有该按钮，始终自动显示教师画面。
+      return !this.ctx || this.ctx.role !== 'student' || this.viewerVisible;
+    },
+
+    _setViewButtonActive: function (visible, hasScreen) {
+      var btn = document.getElementById('ctrl-share-view');
+      if (!btn) return;
+      btn.classList.toggle('active', !!visible);
+      var label = btn.querySelector('span');
+      if (label) label.textContent = hasScreen ? (visible ? '共享屏幕' : '查看共享') : '共享屏幕';
+      btn.title = hasScreen
+        ? (visible ? '隐藏教师共享画面（只读）' : '查看教师共享画面（只读）')
+        : '老师还没有共享屏幕';
+    },
+
+    _applyViewerVisibility: function (peerId) {
+      var owner = peerId || this.screenOwner;
+      if (!owner) {
+        this._setViewButtonActive(this.viewerVisible, false);
+        return;
+      }
+      var tile = document.getElementById(SCREEN_TILE_PREFIX + owner);
+      if (tile) tile.style.display = this._shouldShowScreen() ? '' : 'none';
+      this._setViewButtonActive(this.viewerVisible, true);
+    },
+
     /** mesh 走 addTrack+重协商；SDK/SFU 走各家 screen share API；都不支持才提示降级 */
     _isMesh: function () {
       return !!this.engine && this.engine.name === 'native-mesh';
@@ -88,6 +144,7 @@
      * 因为 getDisplayMedia 必须由用户手势直接触发，不能在异步回调里调。
      */
     openPanel: function () {
+      if (!this.canPublish()) return;
       if (!this.supported()) {
         this.toast('当前浏览器/平台不支持屏幕共享（需 Chrome/Edge 或桌面客户端）');
         return;
@@ -128,12 +185,14 @@
     },
 
     setScope: function (scope) {
+      if (!this._isTeacher()) return;
       if (['desktop', 'window', 'region'].indexOf(scope) < 0) return;
       this.scope = scope;
       this._syncPanel();
     },
 
     setAudio: function (on) {
+      if (!this._isTeacher()) return;
       this.sendingAudio = !!on;
       this._syncPanel();
     },
@@ -143,6 +202,7 @@
      * 中间不能插入 await/Promise，否则浏览器会拒绝非手势授权。
      */
     start: function () {
+      if (!this.canPublish()) return;
       if (this.sharing) { this.toast('已经在共享屏幕了'); return; }
       if (!this.supported()) { this.toast('当前环境不支持屏幕共享'); return; }
       if (!this._engineReady()) return;
@@ -165,10 +225,11 @@
         });
       }
 
-      var surface = this.scope === 'window' ? 'window'
-        : (this.scope === 'region' ? 'browser' : 'monitor');
+      // 2026-11-30：不再传 displaySurface。Chrome 里 'browser' 只匹配标签页，
+      // 「教学区域」选不了窗口、picker 的「分享」按钮点不动；'window'/'monitor'
+      // 又把可选项限制死。交给系统 picker 全量列出，让用户自己选要共享的窗口/区域。
       var constraints = {
-        video: { frameRate: 15, displaySurface: surface },
+        video: { frameRate: 15 },
         // 用户可选择是否发送系统声音；浏览器 picker 仍可能要求二次确认。
         audio: this.sendingAudio
       };
@@ -328,24 +389,39 @@
     },
 
     _broadcastState: function (on) {
+      if (!this._isTeacher()) return;
       if (!window.ClassroomWS || !this.ctx || !this.ctx.scheduleId) return;
       window.ClassroomWS.sendSignal(this.ctx.scheduleId, {
         type: 'screen-state', on: !!on, userId: this.ctx.userId,
         displayName: this.ctx.userName || this.ctx.userId,
-        withAudio: !!this.sendingAudio
+        withAudio: !!this.sendingAudio,
+        role: 'teacher'
       });
     },
 
-    /** 对端信令：建/拆独立格子并挂流；流晚于信令到达时由 onTrack 兜底 */
+    /** 服务端成员表优先，避免用 screen-state 自带 role 伪造教师身份 */
+    _peerRole: function (peerId, declaredRole) {
+      var p = (window.ClassroomMain && window.ClassroomMain.participants)
+        ? window.ClassroomMain.participants[peerId] : null;
+      return (p && p.role) || declaredRole || '';
+    },
+
+    /** 对端信令：只认教师的 screen-state；建/拆独立格子，流晚于信令到达时由 onTrack 兜底 */
     onSignal: function (msg) {
       if (!msg || msg.type !== 'screen-state' || !msg.userId) return;
       if (msg.userId === (this.ctx && this.ctx.userId)) return;   // 自己的回执忽略
+      // 服务端已把 screen-state 纳入 KNOWN 并只放行 teacher；前端再按成员表复核一次。
+      if (this._peerRole(msg.userId, msg.role) !== 'teacher') return;
       if (msg.on) {
+        this.screenOwner = msg.userId;
         this.screenPeers[msg.userId] = true;
         this._ensureTile(msg.userId, msg.displayName);
+        this._applyViewerVisibility(msg.userId);
       } else {
+        if (this.screenOwner === msg.userId) this.screenOwner = null;
         delete this.screenPeers[msg.userId];
         this._dropTile(msg.userId);
+        this._applyViewerVisibility();
       }
     },
 
@@ -357,6 +433,9 @@
      */
     onTrack: function (stream, peerId) {
       if (!stream || !peerId) return false;
+      // 已知成员里明确不是教师的，一律不认作屏幕源（管理员也不发布）。
+      var knownRole = this._peerRole(peerId);
+      if (knownRole && knownRole !== 'teacher') return false;
       var isScreen = false;
       try {
         isScreen = /^screen-/.test(stream.id || '');
@@ -386,6 +465,11 @@
         } catch (e3) {}
         return false;
       }
+      // 只认服务端 screen-state 确认过的当前共享者，避免旧的/延迟 screen- 轨在停止后复活。
+      // ontrack 早于 screen-state 到达时仍按 screen- 前缀挂流；权威状态到达后 onSignal 再补 owner。
+      if (!this.screenOwner && this.screenPeers[peerId]) {
+        this.screenOwner = peerId;
+      }
       this._ensureTile(peerId, null);
       var video = document.getElementById('vt-screen-video-' + peerId);
       if (video) {
@@ -394,6 +478,7 @@
         video.play && video.play().catch(function () {});
       }
       this._showTileVideo(peerId, true);
+      this._applyViewerVisibility(peerId);
       return true;
     },
 
@@ -407,6 +492,7 @@
           var lab = tile.querySelector('.vt-label');
           if (lab) lab.textContent = (name || peerId) + '（共享屏幕）';
         }
+        this._applyViewerVisibility(peerId);
         return tile;
       }
       tile = document.createElement('div');
@@ -417,6 +503,7 @@
         '<video id="vt-screen-video-' + peerId + '" autoplay playsinline style="display:none;"></video>' +
         '<span class="vt-label">' + this._escape(name || peerId) + '（共享屏幕）</span>';
       grid.appendChild(tile);
+      this._applyViewerVisibility(peerId);
       return tile;
     },
 

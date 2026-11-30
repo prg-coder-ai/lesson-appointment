@@ -362,7 +362,7 @@
     _dispatchSignal: function (msg) {
       if (!msg || !msg.type) return;
       // 转发给各角色模块（它们各自处理自身的权威消息）
-      var MODULES = ['ClassroomRTC', 'ClassroomChat', 'ClassroomStudent', 'ClassroomTeacher', 'ClassroomWhiteboard', 'ClassroomMaterial'];
+      var MODULES = ['ClassroomRTC', 'ClassroomChat', 'ClassroomStudent', 'ClassroomTeacher', 'ClassroomWhiteboard', 'ClassroomMaterial', 'ClassroomScreenShare'];
       var self = this;
       MODULES.forEach(function (mod) {
         if (window[mod] && typeof window[mod].onSignal === 'function') window[mod].onSignal(msg);

@@ -19,4 +19,15 @@ contextBridge.exposeInMainWorld('classroomDesktop', {
     const n = Math.max(0, Math.min(9999, Math.floor(Number(count) || 0)));
     ipcRenderer.send('unread:set', n);
   },
+
+  /* 屏幕/窗口捕获（教学区域录制 + 独立屏幕共享）-------------------------
+   * 只暴露「列举可捕获源」与「指定本次用哪个源」，不返回 DesktopCapturerSource
+   * 对象本身 —— 源对象含缩略图数据，没必要过 contextBridge。
+   */
+  listCaptureSources() {
+    return ipcRenderer.invoke('capture:list-sources');
+  },
+  setCaptureSource(id, wantAudio) {
+    return ipcRenderer.invoke('capture:set-source', typeof id === 'string' ? id : null, !!wantAudio);
+  },
 });

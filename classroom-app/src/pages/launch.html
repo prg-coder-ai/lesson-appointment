@@ -11,6 +11,14 @@
     @keyframes spin{to{transform:rotate(360deg)}}
     .msg{font-size:14px;color:#6b7280}
     .err{color:#b91c1c;font-size:13px;line-height:1.7}
+    /* 无 scheduleId 时的落地选择页（exe 默认打开就是这种场景）——2026-11-30 */
+    .landing{display:none;flex-direction:column;align-items:center;gap:14px}
+    .landing .title{font-size:18px;font-weight:600;color:#1f2937}
+    .landing .actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+    .landing a.btn{display:inline-block;min-width:120px;padding:10px 18px;border-radius:8px;
+      text-decoration:none;font-size:14px;background:#fff;color:#1f6feb;border:1px solid #d1d5db}
+    .landing a.btn.primary{background:#1f6feb;color:#fff;border-color:#1f6feb}
+    .landing .tip{font-size:12px;color:#9ca3af}
   </style>
 </head>
 <body>
@@ -27,14 +35,25 @@
     已登录 + intent=prep      → classroom-prep.html?scheduleId=…[&mode=student]
     已登录 + 其他             → classroom.html?scheduleId=…
     未登录                    → login.html?redirect=<当前 URL，含 scheduleId 与 tCode>&tCode=…
-    无 scheduleId             → my-classroom.html（我的课堂列表，自行选课次）
+    无 scheduleId             → 停留在本页，显示「我的课堂 / 设备自检」两个入口
+                                （exe 默认 startPage=launch.html 正是这种场景；
+                                 原来 30ms 直接 replace 到 my-classroom.html，
+                                 用户根本来不及点任何入口。有 scheduleId 的深链仍保持快速跳转）
 
   纯内联实现，不依赖任何外部脚本：即使 www 只部署了课堂相关页也能工作。
 -->
   <div class="boot">
-    <div class="spinner"></div>
+    <div class="spinner" id="boot-spinner"></div>
     <div class="msg" id="boot-msg">正在进入课堂…</div>
     <div class="err" id="boot-err"></div>
+    <div class="landing" id="boot-landing">
+      <div class="title">云课堂</div>
+      <div class="actions">
+        <a class="btn primary" id="landing-enter" href="my-classroom.html">我的课堂</a>
+        <a class="btn" href="verify.html">设备自检</a>
+      </div>
+      <div class="tip">「设备自检」可查看环境、API 与 WebSocket 三通道状态</div>
+    </div>
   </div>
   <script>
   (function () {
@@ -81,6 +100,22 @@
       window.location.replace(url);
     }
 
+    /** 显示落地选择页：只在无 scheduleId 时调用（exe 默认打开的场景） */
+    function showLanding(tCodeQuery) {
+      var spin = document.getElementById('boot-spinner');
+      var land = document.getElementById('boot-landing');
+      var enter = document.getElementById('landing-enter');
+      // 产物若还是旧版（缺 landing DOM）则退回原行为，不让用户卡在空白页
+      if (!land || !enter) {
+        window.location.replace('my-classroom.html' + (tCodeQuery || ''));
+        return;
+      }
+      if (spin) spin.style.display = 'none';
+      if (msgEl) msgEl.style.display = 'none';
+      enter.href = 'my-classroom.html' + (tCodeQuery || '');
+      land.style.display = 'flex';
+    }
+
     function fail(text, manualHref) {
       if (msgEl) msgEl.textContent = '无法直接进入课堂';
       if (!errEl) return;
@@ -95,6 +130,12 @@
         a.style.cssText = 'display:inline-block;margin-top:8px;color:#1f6feb';
         errEl.appendChild(a);
       }
+      // 错误态也留一条自检入口：课堂号填错/登录态异常时可直接查 WS 与环境
+      var v = document.createElement('a');
+      v.href = 'verify.html';
+      v.textContent = '设备自检';
+      v.style.cssText = 'display:inline-block;margin-top:8px;margin-left:12px;color:#1f6feb';
+      errEl.appendChild(v);
     }
 
     function go() {
@@ -102,9 +143,9 @@
       var intent = (q('intent') || 'classroom').toLowerCase();
       var tCode = q('tCode');
 
-      // 无课次键 → 交给「我的课堂」让用户自己选（而不是报错卡住）
+      // 无课次键 → 停留展示落地选择页（我的课堂 / 设备自检），不再 30ms 强制跳走
       if (!sid) {
-        window.location.replace('my-classroom.html' + (tCode ? '?tCode=' + encodeURIComponent(tCode) : ''));
+        showLanding(tCode ? '?tCode=' + encodeURIComponent(tCode) : '');
         return;
       }
 

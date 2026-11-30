@@ -114,6 +114,79 @@
     }));
   }
 
+  // ---------- 4b) WebSocket 三通道（2026-11-30） ----------
+  // 连接状态来自 /ws/classrooms/{sid}/heartbeat，不走 /api/v1。
+  // 这里同时探「路由在不在」和「带真实 token 能不能握手」，把
+  // 101 / 403 / 404 / 连接被断开这些状态直接显示出来，避免「HTTP 全好、状态不动」靠猜。
+  var WS_CHANNELS = ['heartbeat', 'signal', 'whiteboard'];
+  function wsBaseUrl() {
+    var raw = '';
+    try { raw = (typeof global.getClassroomWsBaseUrl === 'function') ? global.getClassroomWsBaseUrl() : ''; }
+    catch (e) { raw = ''; }
+    if (!raw) return location.protocol === 'https:' ? 'wss://' + location.host : 'ws://' + location.host;
+    if (raw.indexOf('://') < 0) raw = (location.protocol === 'https:' ? 'wss://' : 'ws://') + raw;
+    return raw.replace(/\/+$/, '');
+  }
+  function checkWebSocket() {
+    var ws = wsBaseUrl();
+    var http = ws.replace(/^ws:/, 'http:').replace(/^wss:/, 'https:');
+    var jobs = WS_CHANNELS.map(function (ch) {
+      var url = http + '/ws/classrooms/__verify__/' + ch;
+      return fetch(url, { method: 'GET', cache: 'no-store' }).then(function (r) {
+        // 200 通常是前端静态兜底页；404 在 dev-proxy 下正常（它只处理 upgrade），以握手为准
+        var ok = r.status !== 0 && r.status !== 200;
+        var detail = 'HTTP ' + r.status + (r.status === 404 ? '（dev-proxy 只透传 upgrade，以握手为准）'
+          : r.status === 200 ? '（返回页面，未命中 WS 端点）' : '（端点存在，需 Upgrade）');
+        add('WebSocket', ch + ' 路由', ok, detail);
+      }).catch(function (e) {
+        add('WebSocket', ch + ' 路由', false,
+          '连接失败：' + e.message + '（代理未注册 /ws upgrade？）');
+      });
+    });
+
+    var token = '';
+    try { token = global.localStorage.getItem('token') || ''; } catch (e) { token = ''; }
+    // 角色演示按钮写入的是假 token，不能拿它判握手
+    if (!token || token.indexOf('verify-token-') === 0) {
+      jobs.push(Promise.resolve().then(function () {
+        add('WebSocket', '握手', true, '未登录（或仅角色演示）：已探路由；登录后重测可见 101');
+      }));
+      return Promise.all(jobs);
+    }
+
+    var wsUrl = ws + '/ws/classrooms/__verify__/heartbeat?access_token=' + encodeURIComponent(token)
+      + '&traceId=verify-' + Date.now();
+    var sock = null;
+    var done = false;
+    jobs.push(new Promise(function (resolve) {
+      var timer = setTimeout(function () {
+        if (done) return; done = true;
+        try { if (sock) sock.close(); } catch (e) {}
+        add('WebSocket', '握手', false, '3s 内未建链（403 token 过期 / 404 路由缺失 / upgrade 未透传）');
+        resolve();
+      }, 3000);
+      try { sock = new global.WebSocket(wsUrl); }
+      catch (e) {
+        clearTimeout(timer); done = true;
+        add('WebSocket', '握手', false, '构造失败：' + e.message);
+        resolve(); return;
+      }
+      sock.onopen = function () {
+        if (done) return; clearTimeout(timer); done = true;
+        add('WebSocket', '握手', true, '101 建链成功（heartbeat 通道）');
+        try { sock.close(); } catch (e) {}
+        resolve();
+      };
+      sock.onerror = function () {
+        if (done) return; clearTimeout(timer); done = true;
+        add('WebSocket', '握手', false, '握手被拒（多半 403：token 不属于当前 origin 或已过期）');
+        resolve();
+      };
+      sock.onclose = function () { if (done) return; clearTimeout(timer); done = true; resolve(); };
+    }));
+    return Promise.all(jobs);
+  }
+
   // ---------- 5) 渲染 ----------
   function renderRole(role) {
     var box = doc.getElementById('role-out');
@@ -188,7 +261,7 @@
     renderRole('');
     checkRuntime();
     checkDeepLinks();
-    Promise.all([checkPatches(), checkResources()]).then(renderSummary).catch(function (e) {
+    Promise.all([checkPatches(), checkResources(), checkWebSocket()]).then(renderSummary).catch(function (e) {
       add('运行时', '自检执行异常', false, e.message);
       renderSummary();
     });

@@ -5,7 +5,7 @@
  * 为什么需要它：frontend 侧所有「进入课堂」入口都收敛到 ClassroomLink，
  * 产出相对地址 ./launch.html?scheduleId=…，而 launch.html 只存在于
  * classroom-app/www。代理/nginx 没接管 → 所有入口 404（2026-11-26 踩过）。
- * 而"接管了"还不够 —— 必须同时满足**没误伤后台站点**（6 个同名页）。
+ * 而"接管了"还不够 —— 必须同时满足**没误伤后台站点**（index.html / admin.html 留在 frontend）。
  *
  * 三组判据（缺一不可）：
  *   A 必须由 www 承接：状态 200 且**内容与 www 文件逐字节一致**（硬证据）
@@ -59,14 +59,20 @@ function fileMd5(abs) {
 // A：必须由 www 承接（www 独有 + 课堂侧须用 App 补丁版 + 根级脚本样式）
 const MUST_WWW = [
   'launch.html', 'classroom.html', 'classroom-prep.html', 'my-classroom.html',
+  // 2026-11-30：这四页也要 App 版，否则 FP-011（登录页只留登录系统）与
+  // role-router 适配在同源入口下被 frontend 原版盖掉；nginx 侧为严格页（缺失 404）
+  'login.html', 'student.html', 'teacher.html', 'legal.html',
   'app-config.js', 'app-bridge.js', 'app-entry-guard.js', 'app-permissions.js',
   'role-router.js', 'app.css',
   'css/classroom.css', 'js/classroom/classroom-main.js',
 ];
 // B：与 www 同名但**必须留在 frontend**（整站接管会把后台站点变成 App 版）
-const MUST_FE = ['index.html', 'login.html', 'teacher.html', 'student.html'];
+const MUST_FE = ['index.html', 'admin.html'];
 // C：课堂页里引用到的静态依赖（从 www 页面源码提取）
-const DEP_PAGES = ['classroom.html', 'classroom-prep.html', 'my-classroom.html'];
+const DEP_PAGES = ['classroom.html', 'classroom-prep.html', 'my-classroom.html', 'login.html'];
+// 上游 frontend 自身就没有的历史死链：verify-www 已同样跳过。仅当 frontend 里确实没有时才跳过；
+// 一旦上游补了文件，这里就会要求 200（避免把「本来就没有」当成永久豁免）。
+const KNOWN_UPSTREAM_DEAD = new Set(['/css/common.css', '/js/teacher-course-booking-appointment.js']);
 
 /* ---------------- 执行 ---------------- */
 (async () => {
@@ -141,6 +147,11 @@ const DEP_PAGES = ['classroom.html', 'classroom-prep.html', 'my-classroom.html']
     for (const p of paths) {
       depTotal++;
       const tail = p.split('?')[0];
+      if (KNOWN_UPSTREAM_DEAD.has(tail)
+          && !fs.existsSync(path.join(ROOT, 'frontend', tail.replace(/^\//, '')))) {
+        console.log(`  · ${tail} 上游 frontend 同样没有（历史死链，跳过）`);
+        continue;
+      }
       const r = await get(tail);
       if (r.status !== 200) { warn(`${pg} 依赖 ${tail} 返回 ${r.status}`); bad++; }
     }

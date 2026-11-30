@@ -1,0 +1,29 @@
+{
+  "_说明": "桌面版运行配置。改这里不用重新打包：开发态读 desktop/config.json，安装版读 <安装目录>/resources/config.json（同一份内容，随包带出）。改完重启程序生效。",
+  "_upstream说明": "三个上游对应三个后端服务，必须指向同一套后端（同域由 nginx 分流）。示例：线上 https://your-domain.com:443；本地直连 https://127.0.0.1:8081/8090/8092；也可指向本地 dev 代理 https://127.0.0.1:8080。cookie/token 跨服务验签要求三处同源密钥。",
+  "appName": "云课堂desktop",
+  "startPage": "launch.html",
+  "window": {
+    "width": 1280,
+    "height": 800,
+    "minWidth": 960,
+    "minHeight": 640
+  },
+  "upstream": {
+    "api": {
+      "protocol": "https",
+      "host": "152.136.254.127",
+      "port":443
+    },
+    "message": {
+      "protocol": "https",
+      "host": "152.136.254.127",
+      "port": 443
+    },
+    "classroom": {
+      "protocol": "https",
+      "host": "152.136.254.127",
+      "port": 443
+    }
+  }
+}

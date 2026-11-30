@@ -1,5 +1,6 @@
 package com.classroom.service;
 
+import com.classroom.common.RoleConst;
 import com.classroom.metrics.BizMetrics;
 import com.classroom.ws.WsRoomRegistry;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -22,7 +23,8 @@ import java.util.Map;
  * </ol>
  *
  * <p>已知类型：hand（举手）/ hand:approve（批准开麦）/ mute-all（全员禁言）/ cam-state（摄像头状态）/
- * chat（聊天，服务端强制禁言拦截）/ wb:grant（白板协作授权）。未知类型由 handler 兜底转发。</p>
+ * chat（聊天，服务端强制禁言拦截）/ wb:grant（白板协作授权）/ screen-state（屏幕共享，仅教师发布）。
+ * 未知类型由 handler 兜底转发。</p>
  */
 @Slf4j
 @Service
@@ -58,7 +60,7 @@ public class ClassroomSignalService {
     }
 
     private static final java.util.Set<String> KNOWN = java.util.Set.of(
-            "hand", "hand:approve", "mute-all", "cam-state", "chat", "wb:grant");
+            "hand", "hand:approve", "mute-all", "cam-state", "chat", "wb:grant", "screen-state");
 
     public void handleIncoming(String scheduleId, String userId, String role, String payload, String sessionId) {
         try {
@@ -73,6 +75,7 @@ public class ClassroomSignalService {
                 case "cam-state" -> handleCamState(scheduleId, userId, node);
                 case "chat" -> handleChat(scheduleId, userId, role, node);
                 case "wb:grant" -> handleWbGrant(scheduleId, role, node);
+                case "screen-state" -> handleScreenState(scheduleId, userId, role, node);
                 default -> registry.broadcastSignalExcept(scheduleId, payload, sessionId);
             }
         } catch (Exception e) {
@@ -188,6 +191,30 @@ public class ClassroomSignalService {
         teachingSession.appendEvent(scheduleId, "wb_grant", Map.of("userId", target, "grant", grant));
     }
 
+    /**
+     * 屏幕共享状态（2026-11-30 方案 B）：仅教师可发布，服务端维护唯一当前共享者。
+     * 非教师即便伪造 payload，也会被 ClassroomPublishGuard + 这里的角色复核双重拦下。
+     */
+    private void handleScreenState(String scheduleId, String userId, String role, JsonNode node) {
+        if (!RoleConst.isTeacher(role)) return;
+        boolean on = node.path("on").asBoolean(false);
+        boolean withAudio = node.path("withAudio").asBoolean(false);
+        String displayName = node.path("displayName").asText(userId);
+        if (on) {
+            liveState.setScreenShare(scheduleId, userId, displayName, withAudio);
+            registry.broadcastSignal(scheduleId, screenStateMsg(userId, displayName, true, withAudio));
+            teachingSession.appendEvent(scheduleId, "screen:state",
+                    Map.of("userId", userId, "on", true, "withAudio", withAudio));
+            return;
+        }
+        ClassroomLiveState.ScreenShareState current = liveState.screenShare(scheduleId);
+        if (current == null || !userId.equals(current.getUserId())) return;
+        liveState.clearScreenShare(scheduleId);
+        registry.broadcastSignal(scheduleId,
+                screenStateMsg(userId, current.getDisplayName(), false, false));
+        teachingSession.appendEvent(scheduleId, "screen:state", Map.of("userId", userId, "on", false));
+    }
+
     // ------------------------------------------------------------------
     // 工具
     // ------------------------------------------------------------------
@@ -208,6 +235,15 @@ public class ClassroomSignalService {
 
     private String q(String s) {
         return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    /** 服务端权威屏幕共享状态：带 role，客户端按成员表复核，不信任前端自带 role。 */
+    private String screenStateMsg(String userId, String displayName, boolean on, boolean withAudio) {
+        return "{\"type\":\"screen-state\",\"on\":" + on
+                + ",\"userId\":" + q(userId)
+                + ",\"displayName\":" + q(displayName == null ? userId : displayName)
+                + ",\"withAudio\":" + withAudio
+                + ",\"role\":\"teacher\"}";
     }
 
     /**
@@ -249,6 +285,12 @@ public class ClassroomSignalService {
         boolean granted = liveState.isWhiteboardGranted(scheduleId, userId);
         if (granted) {
             registry.sendSignalToUser(scheduleId, userId, "{\"type\":\"wb:grant:state\",\"userId\":" + q(userId) + ",\"grant\":true}");
+        }
+        // 迟到/刷新学生补上教师当前共享状态（与讲稿 /materials/current 同语义）
+        ClassroomLiveState.ScreenShareState screen = liveState.screenShare(scheduleId);
+        if (screen != null) {
+            registry.sendSignalToUser(scheduleId, userId,
+                    screenStateMsg(screen.getUserId(), screen.getDisplayName(), true, screen.isWithAudio()));
         }
     }
 

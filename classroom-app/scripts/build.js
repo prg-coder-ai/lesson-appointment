@@ -80,6 +80,7 @@ const copyMap = {
   'core/app-bridge.js': 'app-bridge.js',
   'core/app-entry-guard.js': 'app-entry-guard.js',
   'core/app-permissions.js': 'app-permissions.js',
+  'core/app-capture-source.js': 'app-capture-source.js',
   'core/app-env.js': 'app-env.js',
   'core/app-unread.js': 'app-unread.js',
   'core/role-router.js': 'role-router.js',

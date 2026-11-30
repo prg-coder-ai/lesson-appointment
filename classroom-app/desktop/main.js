@@ -35,7 +35,7 @@ if (!electronApi || typeof electronApi.app === 'undefined') {
   process.exit(1);
 }
 
-const { app, BrowserWindow, ipcMain, nativeImage, shell, session, dialog } = electronApi;
+const { app, BrowserWindow, ipcMain, nativeImage, shell, session, dialog, desktopCapturer } = electronApi;
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -128,6 +128,55 @@ let mainWindow = null;
 let appServer = null;
 let listenPort = 0;
 
+/* ───────── 屏幕/窗口捕获（教学区域录制 + 独立屏幕共享）─────────
+ * Electron 33 里 web 调 getDisplayMedia 必须主进程提供源，否则直接 reject
+ * （Chromium 原生 picker 在 Electron 里默认不可用；useSystemPicker 仅 macOS 15+）。
+ * 从历史版本 2026-11-24-23-15-29/main.js 移植。
+ * pickedSourceId 为空时回落到第一个可用源，保证「点了就能用」。
+ */
+let pickedSourceId = null;
+let pickedAudio = false;
+
+async function listCaptureSources() {
+  const sources = await desktopCapturer.getSources({
+    types: ['window', 'screen'],
+    thumbnailSize: { width: 240, height: 135 },
+    fetchWindowIcons: false
+  });
+  const selfId = (mainWindow && !mainWindow.isDestroyed() && typeof mainWindow.getMediaSourceId === 'function')
+    ? mainWindow.getMediaSourceId() : '';
+  return sources
+    .filter((s) => s.id !== selfId)
+    .map((s) => ({ id: s.id, name: s.name || '(未命名窗口)' }));
+}
+
+function installDisplayMediaHandler() {
+  session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
+    try {
+      const sources = await desktopCapturer.getSources({
+        types: ['window', 'screen'],
+        thumbnailSize: { width: 0, height: 0 }   // 只要 id/name，跳过缩略图开销
+      });
+      const selfId = (mainWindow && !mainWindow.isDestroyed() && typeof mainWindow.getMediaSourceId === 'function')
+        ? mainWindow.getMediaSourceId() : '';
+      const usable = sources.filter((s) => s.id !== selfId);
+      let target = pickedSourceId ? usable.find((s) => s.id === pickedSourceId) : null;
+      if (!target) target = usable[0];
+      if (!target) { callback(null); return; }
+
+      const grant = { video: target };
+      // loopback 仅 Windows 支持；其他平台不强行给，系统声音由用户另开麦克风
+      if (pickedAudio && process.platform === 'win32') grant.audio = 'loopback';
+      pickedSourceId = null;  // 一次性选中，下次重新选
+      callback(grant);
+    } catch (e) {
+      console.warn('[capture] 获取捕获源失败：' + (e && e.message || e));
+      callback(null);
+    }
+  });
+  console.log('[classroom-desktop] display-capture handler installed');
+}
+
 /* ───────── 监听端口 ─────────
  * reason 与实现都在 server.js 的 resolveBasePort / listenWithFallback 里
  * （放那里是为了能被 tools/check 或单测直接 require，可验证顺延分支）。
@@ -146,6 +195,17 @@ const LISTEN_PORT_MAX_TRIES = 20;
  * 容错：所有调用都包 try/catch —— 角标失败绝不能影响业务页面的任何功能，
  * 最坏情况就是「没有数字」，而不是白窗或崩溃。
  */
+/* 捕获源选择：preload 暴露窄接口，页面在弹 picker 前先选好窗口/屏幕 */
+ipcMain.handle('capture:list-sources', async () => {
+  try { return { ok: true, sources: await listCaptureSources() }; }
+  catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+});
+ipcMain.handle('capture:set-source', (_event, id, wantAudio) => {
+  pickedSourceId = typeof id === 'string' && id ? id : null;
+  pickedAudio = !!wantAudio;
+  return { ok: true };
+});
+
 ipcMain.on('unread:set', (event, count) => {
   const n = Math.max(0, Math.min(9999, Math.floor(Number(count) || 0)));
   try {
@@ -202,7 +262,11 @@ function createWindow() {
 app.whenReady().then(async () => {
   // 摄像头 / 麦克风：Electron 默认不允许，必须显式放行，否则课堂无法开采集。
   // permission 传进来的是字符串（不是对象），这里直接按白名单判断。
-  const ALLOW = ['media', 'mediaKeySystem', 'fullscreen', 'clipboard-read', 'clipboard-sanitized-write'];
+  // display-capture 必须放行： Electron 的 getDisplayMedia 授权经
+  // setDisplayMediaRequestHandler + permission handler 两道，少一个都会 reject。
+  const ALLOW = ['media', 'mediaKeySystem', 'fullscreen', 'clipboard-read', 'clipboard-sanitized-write',
+    'display-capture'];
+  installDisplayMediaHandler();
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => {
     cb(ALLOW.indexOf(permission) !== -1);
   });

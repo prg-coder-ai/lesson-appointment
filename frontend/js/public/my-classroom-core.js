@@ -180,11 +180,22 @@
     }
   }
 
-  /** 进入课堂页（key 为课次标识）—— 走课堂 App 统一入口页，由它按登录态分流 */
+  /**
+   * 进入课堂页（key 为课次标识）。
+   *
+   * 2026-11-30：网页版与 App 分开走。
+   *   · 浏览器（frontend 静态站）：直接开 classroom.html —— frontend 本身没有 launch.html，
+   *     今日课程入口经 launch.html 会 404；课堂准备页一直直跳 classroom.html，这里对齐。
+   *   · App/WebView：仍走 launch.html 统一入口，由它按登录态、intent、tCode 分流。
+   */
   function enterClassroom(key) {
     if (!key) { toast('缺少课次标识'); return; }
     if (!window.ClassroomLink) { toast('页面脚本未就绪，请刷新后重试'); return; }
-    window.ClassroomLink.open({ target: 'entry', key: key, intent: 'classroom' });
+    var inApp = (typeof window.ClassroomLink.isInApp === 'function') && window.ClassroomLink.isInApp();
+    var spec = inApp
+      ? { target: 'entry', key: key, intent: 'classroom' }
+      : { target: 'classroom', key: key };
+    window.ClassroomLink.open(spec);
   }
 
   /** 课程回看（课堂回放页；无录制时该页自己会提示，不必先探一次） */

@@ -248,3 +248,17 @@ if [ "$SKIP_HEADERS" != "1" ]; then
 else
   echo "[headers] SKIP_HEADERS=1，跳过音视频权限响应头守卫"
 fi
+
+# 22) app-ws：课堂 App WebSocket 状态通道守卫（2026-11-30 新增）。
+#     必要性：连接状态来自 /ws/classrooms/*/heartbeat → Redis 在线 key，不走 /api/v1。
+#     三套 HTTP upstream 全对时，只要 WS 的 upgrade 没配，现象就是「其它都好、
+#     只有连接状态不动」——nginx -t 与 HTTP 探活都发现不了，只能构建期拦。
+#     守：env → build → app-config → app-bridge → classroom-ws 定义链、dev-proxy upgrade、
+#     五份 nginx + 两份容器模板的 WS 三件套、严格页回落语义、构建期 env 自洽。
+#     配套反向测试 tests/check_app_ws_guard.js。
+#     紧急跳过：SKIP_APP_WS=1 git commit ...
+if [ "$SKIP_APP_WS" != "1" ]; then
+  node tools/check-app-ws.mjs || exit 1
+else
+  echo "[app-ws] SKIP_APP_WS=1，跳过 WebSocket 状态通道守卫"
+fi

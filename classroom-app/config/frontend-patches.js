@@ -212,6 +212,29 @@ const PATCHES = [
     verify:
       'www/login.html 应含 id="app-login-only" 的 <style>，且方式为 display:none（元素仍在）；' +
       'frontend/login.html 不应有任何改动'
+  },
+  {
+    id: 'FP-012',
+    title: '课堂页注入桌面壳捕获源选择（教师发布端：教学区域录制 / 屏幕共享可挑窗口）',
+    target: 'classroom.html',
+    mode: 'inject',
+    priority: 'P1',
+    status: 'active',
+    marker: '<!-- FP-012:app-capture-source -->',
+    inject: '<script src="app-capture-source.js"></script>',
+    position: 'beforeHeadClose',
+    reason:
+      'Electron 33 的 getDisplayMedia 必须由主进程 setDisplayMediaRequestHandler 给源，' +
+      '默认只能回落第一个窗口，用户无法挑要共享哪个程序。' +
+      '本脚本只在桌面壳（window.classroomDesktop 存在）且登录用户为 teacher 时生效：包装 ' +
+      'ClassroomScreenShare.openPanel，在共享弹窗插入可共享窗口列表，点选后经 preload 的 ' +
+      'capture:set-source 告诉主进程。学生端只读查看教师共享画面，不枚举本机窗口。' +
+      'web / iOS / Android 没有 classroomDesktop，本脚本 no-op，frontend 源码零改动。',
+    docRef: '2026-11-30 屏幕共享修复 / desktop/main.js installDisplayMediaHandler / B 方案学生只读',
+    verify:
+      'www/classroom.html 应含 app-capture-source.js 引用；' +
+      'www/app-capture-source.js 存在且包含 currentRole() !== "teacher" 早退；' +
+      'frontend/classroom.html 不应有任何改动'
   }
 ];
 
