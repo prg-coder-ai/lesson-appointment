@@ -1176,6 +1176,97 @@ function maskEmail(email) {
   }
 
   /**
+   * 师资图片的存储上限（字符数）。
+   *
+   * 依据：sys_user.qualification 是 TEXT（**65535 字节**），且线上 sql_mode 含
+   * STRICT_TRANS_TABLES —— 超长不是截断而是直接 1406 Data too long 报错，
+   * 表现为「点了保存没反应 / 后端 500」。Base64 是纯 ASCII（1 字符=1 字节），
+   * 所以字符数即字节数；留 5KB 余量给别的字段与未来加列，取 60000。
+   */
+  var QUAL_MAX_CHARS = 60000;
+
+  /**
+   * 把库里的旧值规范化成可直接喂给 `<img src>` 的 dataURL。
+   *
+   * 历史数据有三种形态：新版 dataURL、裸 Base64（老录入方式的产物）、
+   * 以及可能的脏值（空格/换行/HTTP 链接）。只有前两种能当图片显示，
+   * 其余一律当「未上传」，避免弹出一张永远裂开的图。
+   */
+  function normalizeQualImage(raw) {
+    var v = String(raw == null ? '' : raw).trim();
+    if (!v) return '';
+    if (/^data:image\/[a-z0-9.+-]+;base64,/i.test(v)) return v;
+    // 裸 Base64：只认 A-Za-z0-9+/= ，且长度确实像图片（>64）才处理
+    if (/^[A-Za-z0-9+/=\r\n]{64,}$/.test(v)) {
+      var b = v.replace(/\s+/g, '');
+      var mime = b.indexOf('iVBORw0KGgo') === 0 ? 'image/png'
+        : (b.indexOf('R0lGOD') === 0 ? 'image/gif'
+          : (b.indexOf('UklGR') === 0 ? 'image/webp' : 'image/jpeg'));
+      return 'data:' + mime + ';base64,' + b;
+    }
+    return '';
+  }
+
+  /**
+   * 选图 → 压缩 → dataURL（保证 `.length <= maxChars`）。
+   *
+   * 两段策略：
+   *  1) 原图 Base64 已经够小 → 原样透传（不重编码，不损失清晰度）；
+   *  2) 否则用 canvas 按 `maxDim` 等比缩放 + JPEG 质量压缩，逐轮降质（0.82→0.45）
+   *     再降尺寸（×0.75），最多 8 轮；仍超限就直接拒绝，绝不把超长串发上去。
+   *
+   * 白底填充是必须的：PNG 透明资质图转 JPEG 时透明区会变纯黑，证件看起来像糊了。
+   * @param {File} file
+   * @param {number} maxChars
+   * @returns {Promise<string>} dataURL
+   */
+  function shrinkQualImage(file, maxChars) {
+    return new Promise(function (resolve, reject) {
+      if (!file) { resolve(''); return; }
+      if (!/^image\//i.test(file.type || '')) {
+        reject(new Error('请选择图片文件（JPG / PNG 等）'));
+        return;
+      }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('读取图片失败，请重试')); };
+      reader.onload = function () {
+        var src = String(reader.result || '');
+        if (!src) { reject(new Error('读取图片失败，请重试')); return; }
+        // 已经够小且是位图 → 直接透传，避免二次压缩糊掉证件文字
+        if (src.length <= maxChars && /^data:image\/(jpeg|jpg|png|webp|gif)[;,]/i.test(src)) {
+          resolve(src);
+          return;
+        }
+        var img = new Image();
+        img.onerror = function () { reject(new Error('图片已损坏或格式不支持')); };
+        img.onload = function () {
+          var maxDim = 1024, quality = 0.82;
+          for (var round = 0; round < 8; round++) {
+            var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+            if (!w || !h) { reject(new Error('图片尺寸异常')); return; }
+            var scale = Math.min(1, maxDim / Math.max(w, h));
+            var cw = Math.max(1, Math.round(w * scale));
+            var ch = Math.max(1, Math.round(h * scale));
+            var cv = document.createElement('canvas');
+            cv.width = cw; cv.height = ch;
+            var ctx = cv.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.drawImage(img, 0, 0, cw, ch);
+            var out = cv.toDataURL('image/jpeg', quality);
+            if (out.length <= maxChars) { resolve(out); return; }
+            if (quality > 0.45) { quality = Math.max(0.45, quality - 0.12); }
+            else { maxDim = Math.round(maxDim * 0.75); quality = 0.7; }
+          }
+          reject(new Error('图片压缩后仍超出存储上限，请换一张更小的图'));
+        };
+        img.src = src;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /**
    * 弹出「修改个人信息」对话框（学生/教师共用，后端 /user/self/info）。
    * 硬锁：userId/tenantId/status/role/password 由后端按 Token 派生或忽略，前端只发可编辑字段。
    * @param {Function} [onSaved] 保存成功后回调（用于重渲染当前页个人中心）
@@ -1199,6 +1290,8 @@ function maskEmail(email) {
     const inCss = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #ddd;border-radius:6px;font-size:14px;';
     const rowCss = 'margin-bottom:12px;';
     const lblCss = 'display:block;font-size:13px;color:#555;margin-bottom:4px;';
+    // 资质图片：对话框里的"当前值"就是这段 dataURL，选图后原地替换，保存时整体提交
+    let qualDataUrl = normalizeQualImage(profile.qualification);
 
     // 角色相关字段
     let extraHtml = '';
@@ -1218,8 +1311,21 @@ function maskEmail(email) {
       extraHtml =
         '<div style="' + rowCss + '"><label style="' + lblCss + '">授课语言</label>' +
         '<select id="ep-languageType" style="' + inCss + '">' + ltOpts + '</select></div>' +
-        '<div style="' + rowCss + '"><label style="' + lblCss + '">资质图片（Base64）</label>' +
-        '<textarea id="ep-qualification" rows="3" style="' + inCss + '">' + escFn(val(profile.qualification)) + '</textarea></div>';
+        // 资质图片（2026-11-30 改）：不再让教师往文本框里粘 Base64，
+        // 改为「选择图片文件 → 预览 → 前端压缩 → Base64 提交」。
+        // 后端契约不变（仍是 user.qualification 这个 String，/user/self/info 原样接收）。
+        '<div style="' + rowCss + '"><label style="' + lblCss + '">资质图片</label>' +
+        '<div style="display:flex;gap:12px;align-items:flex-start;">' +
+        '<div id="ep-qual-thumb" style="width:104px;height:78px;flex:0 0 auto;border:1px dashed #ccc;border-radius:6px;' +
+        'background:#fafafa;overflow:hidden;display:flex;align-items:center;justify-content:center;"></div>' +
+        '<div style="display:flex;flex-direction:column;gap:6px;">' +
+        '<button type="button" class="btn btn-gray" data-act="ep-qual-pick">选择图片</button>' +
+        '<button type="button" class="btn btn-gray" data-act="ep-qual-clear">移除</button>' +
+        '</div></div>' +
+        '<div id="ep-qual-tip" style="font-size:12px;color:#999;line-height:1.6;margin-top:6px;">' +
+        '支持 JPG / PNG，选择后自动压缩上传</div>' +
+        '<input type="file" id="ep-qual-file" accept="image/*" style="display:none"/>' +
+        '</div>';
     }
 
     const box = document.createElement('div');
@@ -1242,9 +1348,75 @@ function maskEmail(email) {
     box.appendChild(card);
     document.body.appendChild(box);
 
+    // ---------- 资质图片：预览 / 选图 / 移除（仅教师角色有这些节点） ----------
+    let qualBusy = false;
+    const qualTipDefault = '支持 JPG / PNG，选择后自动压缩上传';
+
+    /** 按当前 qualDataUrl 刷新缩略图；空值显示「未上传」 */
+    function renderQualThumb() {
+      const thumb = document.getElementById('ep-qual-thumb');
+      if (!thumb) return;
+      thumb.innerHTML = '';
+      if (!qualDataUrl) {
+        const empty = document.createElement('span');
+        empty.style.cssText = 'font-size:12px;color:#999;';
+        empty.textContent = '未上传';
+        thumb.appendChild(empty);
+        return;
+      }
+      const img = document.createElement('img');
+      img.src = qualDataUrl;
+      img.alt = '资质图片';
+      img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+      thumb.appendChild(img);
+    }
+
+    function setQualTip(text, isErr) {
+      const tip = document.getElementById('ep-qual-tip');
+      if (!tip) return;
+      tip.textContent = text;
+      tip.style.color = isErr ? '#c0392b' : '#999';
+    }
+
+    if (document.getElementById('ep-qual-thumb')) {
+      renderQualThumb();
+      if (qualDataUrl) setQualTip('当前已上传约 ' + Math.round(qualDataUrl.length / 1024) + ' KB，可重新选择或移除', false);
+      const qualFileEl = document.getElementById('ep-qual-file');
+      if (qualFileEl) {
+        qualFileEl.addEventListener('change', async function () {
+          const file = (this.files && this.files[0]) || null;
+          if (!file) return;
+          qualBusy = true;
+          setQualTip('正在处理图片…', false);
+          try {
+            const out = await shrinkQualImage(file, QUAL_MAX_CHARS);
+            qualDataUrl = out;
+            renderQualThumb();
+            setQualTip('已选择：' + file.name + '（压缩后约 ' + Math.round(out.length / 1024) + ' KB）', false);
+          } catch (err) {
+            setQualTip((err && err.message) || '图片处理失败，请换一张', true);
+          } finally {
+            qualBusy = false;
+            this.value = '';   // 清空才能重复选择同一张图
+          }
+        });
+      }
+    }
+
     box.addEventListener('click', async function (e) {
       const act = e.target && e.target.getAttribute && e.target.getAttribute('data-act');
       if (act === 'ep-cancel' || e.target === box) { document.body.removeChild(box); return; }
+      if (act === 'ep-qual-pick') {
+        const f = document.getElementById('ep-qual-file');
+        if (f && !qualBusy) f.click();
+        return;
+      }
+      if (act === 'ep-qual-clear') {
+        qualDataUrl = '';
+        renderQualThumb();
+        setQualTip(qualTipDefault, false);
+        return;
+      }
       if (act === 'ep-save') {
         const payload = {
           account: document.getElementById('ep-account').value.trim(),
@@ -1257,10 +1429,17 @@ function maskEmail(email) {
           payload.languageLevel = document.getElementById('ep-languageLevel').value;
         } else if (role === 'teacher') {
           payload.languageType = document.getElementById('ep-languageType').value;
-          payload.qualification = document.getElementById('ep-qualification').value;
+          payload.qualification = qualDataUrl;
         }
         if (!payload.account) { toastMsg('账号不能为空', 'error'); return; }
         if (!payload.phone && !payload.email) { toastMsg('手机号和邮箱至少填写一项', 'error'); return; }
+        if (role === 'teacher') {
+          if (qualBusy) { toastMsg('图片仍在处理中，请稍候再保存', 'error'); return; }
+          if (payload.qualification && payload.qualification.length > QUAL_MAX_CHARS) {
+            toastMsg('资质图片过大，请重新选择', 'error');
+            return;
+          }
+        }
 
         const saveBtn = e.target;
         saveBtn.disabled = true;
