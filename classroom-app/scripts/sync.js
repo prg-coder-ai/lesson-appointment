@@ -29,7 +29,11 @@ const PAGES = [
   'student.html',       // 学生工作台（含我的课堂入口）
   'teacher.html',       // 教师工作台（含我的课堂入口）
   'classroom.html',     // 课堂本体（师生管共用）
-  'classroom-prep.html' // 课前设备检测（双模式）
+  'classroom-prep.html',// 课前设备检测（双模式）
+  // 用户协议 / 隐私政策（2026-11-30 补）。纯静态页，样式脚本全内联，无外部依赖。
+  // 少了它：login.html 的协议链接、注册弹窗里的两条链接全是 404
+  // （FP-011 虽然把注册入口隐藏了，但协议链接仍可能从别处打开）。
+  'legal.html'
 ];
 
 // 以下均为相对 frontend/ 的「完整路径」，源与目标同路径。
@@ -63,6 +67,29 @@ const ENTRY_JS = [
   'js/student-joinClassroom.js',
   'js/teacher-myClassroom.js',
   'js/classroom/classroom-prep.js'
+];
+
+/**
+ * 工作台脚本（2026-11-30 补 6 个）
+ * ──────────────────────────────────────────────────────────────
+ * 为什么之前漏了：白名单只收了「我的课堂入口」那几个脚本，但 student.html / teacher.html
+ * 整页是从 frontend 抽过来的，页面里还引用着这 6 个 —— 缺了不会报错，只是
+ * 「个人信息 / 课时余额 / 预约卡片 / 课表卡片」点了没反应（静默半残）。
+ * 由 classroom-app/scripts/verify-www.js 的 C 组（页面引用落地检查）抓出来的。
+ *
+ * 依赖已核对：全部落在 shared-domain-bridge.js（window.BookingStateDomain /
+ * AppointmentStateDomain / DatetimeDomain / LessonLedgerDomain / ApiPaths）与
+ * api.js / dataFunctions.js / appointmentNotes.js —— 均已在白名单内，无需再带别的文件。
+ * 目录里没有真实脚本依赖（源码里出现的 admin-schedule.js / teacher-course-schedule.js
+ * 等只是注释）。
+ */
+const WORKBENCH_JS = [
+  'js/student-profile.js',
+  'js/student-bookingCards.js',
+  'js/student-bookingBrowserCards.js',
+  'js/student-lessonBalance.js',
+  'js/teacher-courseAndScheduleBrowserCards.js',
+  'js/teacher-profile.js'
 ];
 
 // 课堂本体脚本（含 rtc 子目录整体复制）
@@ -167,6 +194,7 @@ function batch(label, list) {
 batch('页面', PAGES);
 batch('公共脚本', PUBLIC_JS);
 batch('三角色入口脚本', ENTRY_JS);
+batch('工作台脚本', WORKBENCH_JS);
 batch('课堂脚本', CLASSROOM_JS);
 batch('其他脚本', EXTRA_JS);
 batch('样式', CSS);

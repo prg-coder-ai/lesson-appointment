@@ -16,7 +16,14 @@
 const fs = require('fs');
 const path = require('path');
 
+/**
+ * 时间戳 YYYYMMDD-HHmm。
+ * 优先用 PKG_STAMP：build-classroom-app.bat 在开跑时算一次并导出，
+ * 这样同一轮打出的 APK / zip / exe 共享同一个时间戳（否则 apk 15:48、zip 15:50，
+ * 看起来像两批货，实际是同一轮）。
+ */
 function stamp() {
+  if (process.env.PKG_STAMP) return process.env.PKG_STAMP;
   const d = new Date();
   const p = (n) => String(n).padStart(2, '0');
   return '' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate())

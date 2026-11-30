@@ -42,7 +42,9 @@ let UNPACKED = path.join(OUT_DIR, 'win-unpacked');
 // 交付目录：与 APK / 桌面 zip 同一个筐，根目录 deliver/ 已废弃
 const DELIVER = path.join(REPO, 'deploy', 'deliver');
 
+// PKG_STAMP 由 build-classroom-app.bat 统一注入，保证同一轮的 apk / zip / exe 同戳
 const STAMP = (() => {
+  if (process.env.PKG_STAMP) return process.env.PKG_STAMP;
   const d = new Date();
   const p = (n) => String(n).padStart(2, '0');
   return '' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate())
@@ -65,7 +67,8 @@ function findMakensis() {
       }
     }
   }
-  const w = spawnSync('where', ['makensis'], { encoding: 'utf8', shell: true });
+  // shell:false —— 避免 shell 模式按空格拼接；'where' 是真 exe，Node 会自行解析 PATH
+  const w = spawnSync('where', ['makensis'], { encoding: 'utf8', shell: false });
   if (w.status === 0 && w.stdout && w.stdout.trim()) {
     return w.stdout.trim().split(/\r?\n/)[0];
   }

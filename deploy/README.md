@@ -28,7 +28,8 @@
 | `docker/` | `/opt/lesson/docker/` | **另一条部署路径**：后端容器化 + 版本切换/回滚。与上面的 systemd 单元**二选一**，不要同时开（抢 8081）。完整说明见 `docker/README.md` |
 | `deliver/` | 不上传 | **对外分发的安装包**：桌面绿色 zip、自解压 exe、Android APK 副本，文件名带 `YYYYMMDD-HHmm` 时间戳。2026-11-30 起从仓库根 `deliver/` 迁到这里；已 gitignore |
 | `.build/` | 不上传 | **课堂 App 构建中间物**：`desktop/`、`sfx/`（electron-builder 的 `win-unpacked` 等）。纯本地、可随时删，已 gitignore |
-| `build-classroom-app.bat` | 不上传 | **课堂 App 三包一键构建**（www → APK / 桌面 zip / 桌面 exe，全部落 `deliver/`）。原 `build-all.bat` 的子集，只想出安装包时用它，省掉 3 后端构建时间 |
+| `build-classroom-app.bat` | 不上传 | **课堂 App 三包一键构建**（www → APK / 桌面 zip / 桌面 exe，全部落 `deliver/`）。原 `build-all.bat` 的子集，只想出安装包时用它，省掉 3 后端构建时间。支持 `--list` / `--prune [n]` / `--clean`，详见《课堂App打包与产物收口说明》§4 |
+| `scripts/pkg-deliver.cjs` | 不上传 | `deliver/` 维护工具：`stamp`（批次号）/ `list` / `prune --keep n` / `clean`。**排序按文件名批次号而非 mtime**（Windows 下 copyFileSync 会保留源时间，按 mtime 会误删最新批） |
 | `MVN跨平台…md` / `Maven…md` | 不上传 | 开发机参考资料 |
 
 ## 二、SQL 脚本在哪

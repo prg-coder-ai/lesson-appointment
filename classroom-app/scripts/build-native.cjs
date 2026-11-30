@@ -38,9 +38,51 @@ function fail(msg, hints) {
   if (hints) for (const h of hints) console.error('  · ' + h);
   process.exit(1);
 }
+/**
+ * 拼 shell 命令行时给单个参数加引号。
+ * 含空白或 cmd 元字符才加，内部的 " 双写（cmd 的转义规则）。
+ */
+function q(s) {
+  s = String(s);
+  if (!s) return '""';
+  return /[\s"^&|<>()]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+/**
+ * 执行外部命令。
+ *
+ * 为什么不能简单用 `shell: process.platform === 'win32'`：
+ *   Node 的 shell 模式是把 [cmd, ...args] **按空格拼成一个字符串**再交给
+ *   `cmd /c`，参数本身不做转义。于是 `C:\Program Files\nodejs\node.exe`
+ *   会被切成 `C:\Program` + `Files\nodejs\node.exe`，cmd 报
+ *   「'C:\Program' 不是内部或外部命令」——2026-11-30 用户机器上就是这个错
+ *   （本机 node 恰好在无空格路径下，所以本地一直是通的）。
+ *
+ * 现在的策略：
+ *   · 真 exe → 一律 shell:false，交给 Node 自己给每个参数加引号（最可靠）；
+ *   · .bat/.cmd → Node 18+ 不能直接 spawn（EINVAL），必须经 cmd；
+ *     此时自己把每个参数加好引号，再整体包一层 `cmd /d /s /c "…"`，
+ *     /s 让 cmd 只剥掉最外层那一对引号，内的引号原样保留。
+ */
 function run(cmd, cmdArgs, opts) {
-  log('\n$ ' + cmd + ' ' + (cmdArgs || []).join(' '));
-  const r = spawnSync(cmd, cmdArgs, Object.assign({ stdio: 'inherit', cwd: ROOT, shell: process.platform === 'win32' }, opts || {}));
+  const argv = cmdArgs || [];
+  const isBatch = /\.(cmd|bat)$/i.test(cmd);
+  log('\n$ ' + [cmd, ...argv].map(q).join(' '));
+
+  let file = cmd;
+  let spawnArgs = argv;
+  let extra = {};
+  if (process.platform === 'win32' && isBatch) {
+    // windowsVerbatimArguments 是关键：否则 Node 会把我们拼好的引号再套一层、
+    // 内部引号转义成 \"，cmd 反而认不出来（实测报「系统找不到指定的路径」）。
+    file = process.env.ComSpec || 'cmd.exe';
+    spawnArgs = ['/d', '/s', '/c', '"' + [cmd, ...argv].map(q).join(' ') + '"'];
+    extra = { windowsVerbatimArguments: true };
+  }
+
+  const r = spawnSync(file, spawnArgs,
+    Object.assign({ stdio: 'inherit', cwd: ROOT, shell: false }, extra, opts || {}));
+  if (r.error) fail(`${cmd} 启动失败：${r.error.message}`, ['路径含空格时必须由 Node 加引号，检查是否误用了 shell:true']);
   if (r.status !== 0) fail(`${cmd} 执行失败（exit ${r.status}）`);
 }
 
@@ -133,8 +175,9 @@ function ensureGradleDist() {
     fs.rmSync(zip, { force: true });
   }
   log('  · 下载 Gradle ' + GRADLE_VER + '（约 128 MB，阿里镜像）…');
+  // shell:false —— zip 落在 %USERPROFILE%\.gradle\… ，用户名含空格时 shell:true 会把路径截断
   const r = spawnSync('curl', ['-L', '--retry', '3', '--retry-delay', '2', '--max-time', '900',
-    '-o', zip, GRADLE_DIST_URL], { stdio: 'inherit', shell: process.platform === 'win32' });
+    '-o', zip, GRADLE_DIST_URL], { stdio: 'inherit', shell: false });
   if (r.status !== 0 || !isZipComplete(zip)) {
     fail('Gradle 发行包下载失败', [
       '手动下载后放到：' + dir,
@@ -146,7 +189,8 @@ function ensureGradleDist() {
 
 /* ════════════ Android 环境自检 ════════════ */
 function javaMajor() {
-  const r = spawnSync('java', ['-version'], { encoding: 'utf8', shell: process.platform === 'win32' });
+  // shell:false 同样是为了避免 java 装在带空格路径时被截断
+  const r = spawnSync('java', ['-version'], { encoding: 'utf8', shell: false });
   const txt = String(r.stderr || '') + String(r.stdout || '');
   const m = txt.match(/version "(\d+)(?:\.(\d+))?/);
   return m ? parseInt(m[1], 10) : 0;
@@ -397,8 +441,9 @@ function buildDesktop() {
   }
 }
 
-/** 与 pack-sfx / build-all 一致的时间戳：YYYYMMDD-HHmm */
+/** 与 pack-sfx / build-all 一致的时间戳：YYYYMMDD-HHmm；PKG_STAMP 由一键脚本统一注入 */
 function stamp() {
+  if (process.env.PKG_STAMP) return process.env.PKG_STAMP;
   const d = new Date();
   const p = (n) => String(n).padStart(2, '0');
   return '' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate())
