@@ -245,6 +245,29 @@
     <span class="cl-panel-resize" data-cl-resize title="拖动缩放"></span>
   </div>
 
+  <!-- 教师共享屏幕观看窗（2026-12-01）：独立于 #video-grid，学生/管理员只读。
+       共享画面不占视频格子，只在这个可拖动、可缩放、可关闭的浮窗里显示；
+       与讲稿一样用 .hidden 控制显隐。不接入 classroom-panels.js 的三面板布局记忆，
+       避免新增第四块面板挤占 z-index / 位置记忆；本浮窗自带一套轻量 pointer 拖拽缩放。 -->
+  <div id="screen-share-stage" class="ss-stage hidden" aria-label="教师共享屏幕">
+    <div class="ss-stage-head" data-ss-drag>
+      <span class="ss-stage-grip" title="按住拖动移动窗口"><i class="fas fa-up-down-left-right"></i></span>
+      <span class="ss-stage-title"><i class="fas fa-desktop"></i> 教师共享屏幕</span>
+      <span id="ss-stage-owner" class="ss-stage-owner"></span>
+      <button id="ss-stage-reset" class="ss-stage-btn" type="button" title="恢复默认位置与大小"><i class="fas fa-rotate-left"></i></button>
+      <button id="ss-stage-close" class="ss-stage-btn" type="button" title="隐藏窗口（不会停止老师共享）">×</button>
+    </div>
+    <div class="ss-stage-body">
+      <video id="ss-stage-video" autoplay playsinline></video>
+      <div id="ss-stage-empty" class="ss-stage-empty">
+        <i class="fas fa-desktop"></i>
+        <p>老师还没有共享屏幕</p>
+        <small>老师开始共享后，画面会自动显示在这里</small>
+      </div>
+    </div>
+    <span class="ss-stage-resize" data-ss-resize title="按住拖动缩放窗口"></span>
+  </div>
+
   <!-- 公共工具（顺序不可调整） -->
   <script src="js/public/vendor/axios.min.js"></script>
   <!-- PDF.js v3.11.174 主库（UMD，挂 window.pdfjsLib）：讲稿 PDF 自渲染，必须早于 classroom-material.js。

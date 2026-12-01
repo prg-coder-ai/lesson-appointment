@@ -13,11 +13,14 @@
  *
  * 独立共享画面，与摄像头并存 —— 不替换 localStream 的视频轨；
  * 共享流是一份独立的 MediaStream，通过 pc.addTrack(screenTrack, screenStream)
- * 进入每个 peer connection，对端按 stream.id 前缀识别并渲染到独立格子。
+ * 进入每个 peer connection。
  *
- * 为什么 stream.id 前缀能识别：SDP 的 msid 会带 stream.id 到对端，ontrack 的
- * e.streams[0].id 与之一致。普通摄像头流来自 MediaDevices，id 是浏览器随机值，
- * 不会撞上我们加的 'screen-' 前缀。
+ * 接收端识别（2026-12-01 修正）：不能再只靠 stream.id / track.label 的 'screen-' 前缀。
+ *   · Object.defineProperty 改的是 JS 层属性，SDP msid 用的是 MediaStream 原生 id；
+ *   · 对端 RTCRtpReceiver.track.label 由接收端浏览器生成，不继承发送端 label。
+ * 因此改为以「服务端权威 screen-state 认定的当前共享者 userId」为准：
+ * 教师先广播 screen-state 再发布媒体，接收端按 peerId 归属把新到的非摄像头流
+ * 挂到独立观看窗；ontrack 早于信令时先缓存，信令到达后补挂。
  *
  * 重协商照抄 engine-mesh.js 的 _restorePublishing：
  *   加轨后必须 createOffer 才让对端收到新轨；字典序大的一方发 offer，小的一方
@@ -29,8 +32,7 @@
 (function () {
   'use strict';
 
-  var SCREEN_STREAM_PREFIX = 'screen-';   // 共享流 id 前缀，对端据此分流到独立格子
-  var SCREEN_TILE_PREFIX = 'vt-screen-';  // 独立格子 id 前缀
+  var SCREEN_STREAM_PREFIX = 'screen-';   // 发布侧尽力标记（跨端可能不保留，仅作兜底）
 
   var ScreenShare = {
     ctx: null,
@@ -39,7 +41,9 @@
     screenPeers: {},          // peerId -> true：教师正在共享屏幕（由服务端 screen-state 维护）
     screenOwner: null,        // 当前唯一共享者 userId；只认教师
     viewerVisible: false,     // 学生只读查看态（与讲稿 visible 同语义）
-    cameraStreamIds: {},      // peerId -> 已渲染的摄像头流 id；防止 screen-state 先到时把摄像头误判为屏幕
+    cameraStreamIds: {},      // peerId -> 已确认的摄像头流 id，避免共享期间把摄像头误判为屏幕
+    pendingScreenStreams: {},  // peerId -> MediaStream：owner 未确认前缓存，信令到达补挂
+    stageBound: false,        // 独立浮窗的拖动/缩放/关闭事件只绑一次
     sharing: false,
     sendingAudio: false,      // 本次共享是否带系统声音
     scope: 'desktop',         // desktop / window / region（仅作 displaySurface 提示）
@@ -84,19 +88,19 @@
       return true;
     },
 
-    /** 学生只读入口：与讲稿 toggle 同语义，只切显示，不碰采集/推流 */
+    /**
+     * 学生只读入口（方案 B）：与讲稿 toggle 同语义——点开就显示独立观看窗，再点隐藏。
+     * 不采集本机屏幕、不推流、不发 screen-state。老师还没共享时窗口显示占位提示，
+     * 不再 toast 拒绝，避免「点了没反应」被误判成功能坏掉。
+     */
     toggleView: function () {
-      if (!this.screenOwner) {
-        this.toast('老师还没有共享屏幕');
-        return false;
-      }
       this.viewerVisible = !this.viewerVisible;
       this._applyViewerVisibility();
       return this.viewerVisible;
     },
 
     _shouldShowScreen: function () {
-      // 学生默认隐藏，点只读按钮后才显示；教师/管理员没有该按钮，始终自动显示教师画面。
+      // 学生默认隐藏，点只读按钮后才显示；教师/管理员没有该按钮，收到教师共享即自动显示。
       return !this.ctx || this.ctx.role !== 'student' || this.viewerVisible;
     },
 
@@ -105,21 +109,21 @@
       if (!btn) return;
       btn.classList.toggle('active', !!visible);
       var label = btn.querySelector('span');
-      if (label) label.textContent = hasScreen ? (visible ? '共享屏幕' : '查看共享') : '共享屏幕';
+      if (label) label.textContent = visible ? '隐藏共享' : '共享屏幕';
       btn.title = hasScreen
         ? (visible ? '隐藏教师共享画面（只读）' : '查看教师共享画面（只读）')
-        : '老师还没有共享屏幕';
+        : '查看教师共享画面（老师还没开始共享）';
     },
 
+    /** 统一控制独立浮窗显隐；老师没共享时，只有学生主动点开才留一个「等待」占位窗 */
     _applyViewerVisibility: function (peerId) {
       var owner = peerId || this.screenOwner;
-      if (!owner) {
-        this._setViewButtonActive(this.viewerVisible, false);
-        return;
+      var wants = this._shouldShowScreen();
+      if (!owner && !(this.ctx && this.ctx.role === 'student' && this.viewerVisible)) {
+        wants = false;
       }
-      var tile = document.getElementById(SCREEN_TILE_PREFIX + owner);
-      if (tile) tile.style.display = this._shouldShowScreen() ? '' : 'none';
-      this._setViewButtonActive(this.viewerVisible, true);
+      this._showStage(wants);
+      this._setViewButtonActive(this.viewerVisible, !!owner);
     },
 
     /** mesh 走 addTrack+重协商；SDK/SFU 走各家 screen share API；都不支持才提示降级 */
@@ -306,8 +310,11 @@
         });
       }
 
-      this._publishToPeers();
+      // 先广播 screen-state 再触发媒体重协商：让接收端先确定「当前共享者是谁」，
+      // 屏幕轨到达时才能按 peerId 归属准确分流（跨端 stream.id / track.label 前缀不可靠）。
+      // WS 信令通常早于 offer/answer/ICE 完成，这是「有区域但没画面」的关键修复。
       this._broadcastState(true);
+      this._publishToPeers();
       this._setButtonActive(true);
       this.toast('屏幕共享已开始' + (this.sendingAudio ? '（含系统声音）' : ''));
     },
@@ -406,7 +413,7 @@
       return (p && p.role) || declaredRole || '';
     },
 
-    /** 对端信令：只认教师的 screen-state；建/拆独立格子，流晚于信令到达时由 onTrack 兜底 */
+    /** 对端信令：只认教师的 screen-state；确认 owner 后开窗并把缓存的屏幕流补挂上去 */
     onSignal: function (msg) {
       if (!msg || msg.type !== 'screen-state' || !msg.userId) return;
       if (msg.userId === (this.ctx && this.ctx.userId)) return;   // 自己的回执忽略
@@ -415,31 +422,58 @@
       if (msg.on) {
         this.screenOwner = msg.userId;
         this.screenPeers[msg.userId] = true;
-        this._ensureTile(msg.userId, msg.displayName);
+        this._screenStreamId = null;
+        this._ensureStage(msg.displayName);
+        // ontrack 早于信令：那条流已被 mesh 当成普通轨渲染到摄像头格子，
+        // 这里补挂到独立窗口，并把摄像头格子里被覆盖的那一帧收掉。
+        var cached = this.pendingScreenStreams[msg.userId];
+        if (cached) {
+          delete this.pendingScreenStreams[msg.userId];
+          this._screenStreamId = cached.id || '';
+          this._attachStream(msg.userId, cached);
+          this._hideFromCameraTile(msg.userId);
+        }
         this._applyViewerVisibility(msg.userId);
       } else {
         if (this.screenOwner === msg.userId) this.screenOwner = null;
+        this._screenStreamId = null;
         delete this.screenPeers[msg.userId];
-        this._dropTile(msg.userId);
+        delete this.pendingScreenStreams[msg.userId];
+        this._dropStage(msg.userId);
         this._applyViewerVisibility();
       }
     },
 
     /**
-     * 收到新轨时由 mesh 引擎的 ontrack 转发过来，识别屏幕流并挂到独立格子。
-     * 三重识别（任一命中即可）：stream.id 前缀 / 轨 label 前缀 / 该 peer 已广播 screen-state。
-     * 三者并存是因为 MediaStream.id 与 track.label 的可写性各浏览器不一，
-     * 而 screen-state 信令可能因握手时序晚于 ontrack 到达（反之亦然）。
+     * mesh 的 pc.ontrack 会把每条远端流先问一次这里。
+     * 识别以「服务端确认的当前共享者」为准，'screen-' 前缀只作兜底（跨端不一定保留）：
+     *   1. 已登记的摄像头流 → 直接放行给 mesh；
+     *   2. peerId === screenOwner → 屏幕流，接管；
+     *   3. stream.id / track.label 带 screen- 前缀 → 疑似屏幕流；
+     *   4. screenPeers 已置位且该流不是摄像头流 → 屏幕流（信令先到但前缀丢了）。
+     * 只要 owner 还没确认，就先缓存并返回 false，让 mesh 暂时按普通轨渲染，
+     * 等 onSignal 确认教师身份后再搬到独立窗口，避免伪造轨被当成教师画面。
      */
     onTrack: function (stream, peerId) {
       if (!stream || !peerId) return false;
-      // 已知成员里明确不是教师的，一律不认作屏幕源（管理员也不发布）。
       var knownRole = this._peerRole(peerId);
       if (knownRole && knownRole !== 'teacher') return false;
-      var isScreen = false;
-      try {
-        isScreen = /^screen-/.test(stream.id || '');
-      } catch (e) { /* 老浏览器无 id */ }
+      var streamId = '';
+      try { streamId = stream.id || ''; } catch (e0) { /* 老浏览器无 id */ }
+      var camMap = this.cameraStreamIds[peerId] || {};
+      if (camMap[streamId]) return false;   // 已确认是摄像头流
+      // 共享期间重建连接产生的新摄像头流，不再塞进共享窗口
+      if (this._screenStreamId && streamId !== this._screenStreamId
+          && this.screenOwner === peerId) {
+        this.cameraStreamIds[peerId] = camMap;
+        camMap[streamId] = true;
+        return false;
+      }
+
+      var isScreen = (this.screenOwner === peerId);
+      if (!isScreen) {
+        try { isScreen = /^screen-/.test(streamId); } catch (e) {}
+      }
       if (!isScreen) {
         try {
           var tracks = stream.getTracks ? stream.getTracks() : [];
@@ -448,81 +482,185 @@
           }
         } catch (e2) { /* label 不可读 */ }
       }
-      // 第三重：该 peer 广播过 screen-state，且这条流不是已记录的摄像头流。
-      if (!isScreen && this.screenPeers[peerId]) {
-        var knownCam = this.cameraStreamIds[peerId] || {};
-        isScreen = !knownCam[stream.id];
-      }
+      if (!isScreen && this.screenPeers[peerId]) isScreen = !camMap[streamId];
+
       if (!isScreen) {
-        // 普通摄像头流：记下 id，避免 screen-state 先到时被误判成屏幕流
         try {
-          this.cameraStreamIds[peerId] = this.cameraStreamIds[peerId] || {};
-          this.cameraStreamIds[peerId][stream.id] = true;
-          // 只清掉「信令预建的占位格子」（还没有屏幕视频源）。若屏幕流已挂上，绝不能删。
-          var tile = document.getElementById(SCREEN_TILE_PREFIX + peerId);
-          var video = tile && tile.querySelector('video');
-          if (tile && (!video || !video.srcObject)) this._dropTile(peerId);
+          this.cameraStreamIds[peerId] = camMap;
+          camMap[streamId] = true;
         } catch (e3) {}
         return false;
       }
-      // 只认服务端 screen-state 确认过的当前共享者，避免旧的/延迟 screen- 轨在停止后复活。
-      // ontrack 早于 screen-state 到达时仍按 screen- 前缀挂流；权威状态到达后 onSignal 再补 owner。
-      if (!this.screenOwner && this.screenPeers[peerId]) {
-        this.screenOwner = peerId;
+      if (this.screenOwner !== peerId) {
+        this.pendingScreenStreams[peerId] = stream;
+        return false;   // 等权威 screen-state 到达再开窗挂流
       }
-      this._ensureTile(peerId, null);
-      var video = document.getElementById('vt-screen-video-' + peerId);
-      if (video) {
-        video.srcObject = stream;
-        video.style.display = '';
-        video.play && video.play().catch(function () {});
-      }
-      this._showTileVideo(peerId, true);
+      this._screenStreamId = streamId;
+      this._ensureStage(null);
+      this._attachStream(peerId, stream);
       this._applyViewerVisibility(peerId);
       return true;
     },
 
-    _ensureTile: function (peerId, name) {
-      var grid = document.getElementById('video-grid');
-      if (!grid) return null;
-      var id = SCREEN_TILE_PREFIX + peerId;
-      var tile = document.getElementById(id);
-      if (tile) {
-        if (name) {
-          var lab = tile.querySelector('.vt-label');
-          if (lab) lab.textContent = (name || peerId) + '（共享屏幕）';
+    /** 只清掉 ontrack 早到时被 mesh 覆盖到摄像头格子的那一帧，不碰正常摄像头画面 */
+    _hideFromCameraTile: function (peerId) {
+      try {
+        var v = document.getElementById('vt-video-' + peerId);
+        if (v && v.srcObject) { v.srcObject = null; v.style.display = 'none'; }
+      } catch (e) {}
+    },
+
+    // ------------------------------------------------------------------
+    // 独立观看窗：显隐 / 挂流 / 拖动 / 缩放 / 关闭 / 复位
+    // ------------------------------------------------------------------
+    _stage: function () { return document.getElementById('screen-share-stage'); },
+
+    _ensureStage: function (ownerName) {
+      var stage = this._stage();
+      if (!stage) return null;
+      if (!this.stageBound) { this._bindStage(); this.stageBound = true; }
+      if (ownerName) {
+        var label = document.getElementById('ss-stage-owner');
+        if (label) label.textContent = '（' + ownerName + '）';
+      }
+      return stage;
+    },
+
+    _showStage: function (on) {
+      var stage = this._stage();
+      if (!stage) return;
+      stage.classList.toggle('hidden', !on);
+      if (on) {
+        this._ensureStage(null);
+        var v = document.getElementById('ss-stage-video');
+        if (v && v.srcObject) this._play(v);   // 窗口重新显示时恢复播放
+      }
+    },
+
+    _attachStream: function (peerId, stream) {
+      var self = this;
+      var stage = this._ensureStage(null);
+      if (!stage) return;
+      var v = document.getElementById('ss-stage-video');
+      var empty = document.getElementById('ss-stage-empty');
+      if (!v) return;
+      try { v.srcObject = stream; } catch (e) { return; }
+      v.style.display = '';
+      v.removeAttribute('data-play-pending');
+      if (empty) empty.classList.add('hidden');
+      this._play(v);
+      // 老师在系统 picker 里点「停止共享」时轨会 ended：不等信令先回到占位态
+      (stream.getTracks ? stream.getTracks() : []).forEach(function (t) {
+        if (t && typeof t.addEventListener === 'function') {
+          t.addEventListener('ended', function () {
+            if (self.screenOwner === peerId) self._detachStream();
+          });
         }
-        this._applyViewerVisibility(peerId);
-        return tile;
-      }
-      tile = document.createElement('div');
-      tile.className = 'video-tile is-screenshare';
-      tile.id = id;
-      tile.innerHTML =
-        '<div class="vt-avatar"><i class="fas fa-desktop"></i></div>' +
-        '<video id="vt-screen-video-' + peerId + '" autoplay playsinline style="display:none;"></video>' +
-        '<span class="vt-label">' + this._escape(name || peerId) + '（共享屏幕）</span>';
-      grid.appendChild(tile);
-      this._applyViewerVisibility(peerId);
-      return tile;
+      });
     },
 
-    _dropTile: function (peerId) {
-      var tile = document.getElementById(SCREEN_TILE_PREFIX + peerId);
-      if (tile && tile.parentNode) {
-        var video = tile.querySelector('video');
-        if (video) { try { video.srcObject = null; } catch (e) {} }
-        tile.parentNode.removeChild(tile);
-      }
+    _play: function (v) {
+      if (!v || typeof v.play !== 'function') return;
+      try {
+        var p = v.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(function () {
+            // 自动播放被拦（常见于带系统声音的非静音流）：点一下画面即可恢复，不弹错误打断课堂
+            v.setAttribute('data-play-pending', '1');
+          });
+        }
+      } catch (e) { v.setAttribute('data-play-pending', '1'); }
     },
 
-    _showTileVideo: function (peerId, on) {
-      var tile = document.getElementById(SCREEN_TILE_PREFIX + peerId);
-      if (!tile) return;
-      var video = tile.querySelector('video');
-      var avatar = tile.querySelector('.vt-avatar');
-      if (video) video.style.display = on ? '' : 'none';
-      if (avatar) avatar.style.display = on ? 'none' : 'flex';
+    _detachStream: function () {
+      var v = document.getElementById('ss-stage-video');
+      var empty = document.getElementById('ss-stage-empty');
+      if (v) { try { v.srcObject = null; } catch (e) {} v.style.display = 'none'; }
+      if (empty) empty.classList.remove('hidden');
+    },
+
+    _dropStage: function (peerId) {
+      this._detachStream();
+      var label = document.getElementById('ss-stage-owner');
+      if (label) label.textContent = '';
+      // 显隐交给随后的 _applyViewerVisibility：学生开着窗时保留「等待」占位
+    },
+
+    /** pointer 事件实现拖动 / 缩放；不复用 classroom-panels.js，避免第四块面板挤占布局记忆 */
+    _bindStage: function () {
+      var self = this;
+      var stage = this._stage();
+      if (!stage) return;
+      var head = stage.querySelector('[data-ss-drag]');
+      var grip = stage.querySelector('[data-ss-resize]');
+      var video = document.getElementById('ss-stage-video');
+      var resetBtn = document.getElementById('ss-stage-reset');
+      var closeBtn = document.getElementById('ss-stage-close');
+
+      function isControl(e) {
+        return !!(e.target && e.target.closest
+          && e.target.closest('button, input, select, textarea, a'));
+      }
+      function clamp(r) {
+        var vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+        var vh = window.innerHeight || document.documentElement.clientHeight || 768;
+        var w = Math.max(280, Math.min(r.width, vw - 16));
+        var h = Math.max(200, Math.min(r.height, vh - 16));
+        return {
+          width: w, height: h,
+          left: Math.max(4, Math.min(r.left, vw - w - 4)),
+          top: Math.max(4, Math.min(r.top, vh - h - 4))
+        };
+      }
+      function applyRect(r) {
+        var c = clamp(r);
+        stage.style.right = 'auto'; stage.style.bottom = 'auto';
+        stage.style.left = c.left + 'px'; stage.style.top = c.top + 'px';
+        stage.style.width = c.width + 'px'; stage.style.height = c.height + 'px';
+      }
+      function rectOf(el) {
+        var b = el.getBoundingClientRect();
+        return { left: b.left, top: b.top, width: b.width, height: b.height };
+      }
+      function beginDrag(e, mode) {
+        if (e.button != null && e.button !== 0) return;
+        if (isControl(e)) return;
+        e.preventDefault();
+        var base = rectOf(stage);
+        var sx = e.clientX, sy = e.clientY;
+        var pid = e.pointerId;
+        function onMove(ev) {
+          if (ev.pointerId != null && pid != null && ev.pointerId !== pid) return;
+          applyRect(mode === 'resize'
+            ? { left: base.left, top: base.top, width: base.width + (ev.clientX - sx), height: base.height + (ev.clientY - sy) }
+            : { left: base.left + (ev.clientX - sx), top: base.top + (ev.clientY - sy), width: base.width, height: base.height });
+        }
+        function onUp() {
+          document.removeEventListener('pointermove', onMove);
+          document.removeEventListener('pointerup', onUp);
+          document.removeEventListener('pointercancel', onUp);
+        }
+        document.addEventListener('pointermove', onMove);
+        document.addEventListener('pointerup', onUp);
+        document.addEventListener('pointercancel', onUp);
+      }
+      if (head) head.addEventListener('pointerdown', function (e) { beginDrag(e, 'move'); });
+      if (grip) grip.addEventListener('pointerdown', function (e) { e.stopPropagation(); beginDrag(e, 'resize'); });
+      if (resetBtn) resetBtn.addEventListener('click', function () {
+        stage.style.left = ''; stage.style.top = ''; stage.style.right = '';
+        stage.style.bottom = ''; stage.style.width = ''; stage.style.height = '';
+      });
+      if (closeBtn) closeBtn.addEventListener('click', function () {
+        self.viewerVisible = false;
+        self._showStage(false);
+        self._setViewButtonActive(false, !!self.screenOwner);
+      });
+      if (video) video.addEventListener('click', function () {
+        if (video.getAttribute('data-play-pending') === '1') {
+          video.removeAttribute('data-play-pending');
+          self._play(video);
+        }
+      });
     },
 
     _setButtonActive: function (on) {

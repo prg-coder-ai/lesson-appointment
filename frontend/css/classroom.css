@@ -869,11 +869,69 @@ html, body {
 /* 拖动中：全局禁选，避免拖着拖着把标题文字选中 */
 body.cl-panel-dragging { user-select: none; -webkit-user-select: none; }
 
-/* ---------- 屏幕共享（2026-11-27） ----------
-   共享画面是独立格子，与摄像头格子并存；用虚线边框区分，避免误认成某人的摄像头。 */
-.video-tile.is-screenshare { outline: 2px dashed #d29922; }
-.video-tile.is-screenshare .vt-label { background: rgba(210,153,34,.85); color: #1f1f1f; font-weight: 600; }
-.video-tile.is-screenshare .vt-avatar i { font-size: 30px; }
+/* ---------- 教师共享屏幕观看窗（2026-12-01） ----------
+   学生端「共享屏幕」是接收教师画面，不是采集本机屏幕：共享画面不进 #video-grid，
+   只在这个独立浮窗里显示；可拖动、可缩放、可关闭、可复位，与讲稿一样只读。
+   z-index 高于讲稿(60)/视频面板，低于共享配置弹窗(9100)与全局弹窗(9000)。
+   旧的 .video-tile.is-screenshare 占位格子已废弃（只有图标没有画面，见本次修订）。 */
+#screen-share-stage {
+  position: fixed;
+  top: 72px; right: 24px;
+  width: 640px; max-width: 60vw;
+  height: 420px; max-height: 52vh;
+  min-width: 280px; min-height: 200px;
+  z-index: 80;
+  display: flex; flex-direction: column;
+  background: #10141a;
+  border: 1px solid #d29922;
+  border-radius: 10px;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, .55);
+  overflow: hidden;
+}
+#screen-share-stage.hidden { display: none; }
+.ss-stage-head {
+  display: flex; align-items: center; gap: 8px;
+  height: 36px; flex: 0 0 36px; padding: 0 10px;
+  background: #161b22; border-bottom: 1px solid #30363d;
+  user-select: none; -webkit-user-select: none; cursor: move;
+}
+.ss-stage-grip { color: #8b949e; font-size: 13px; cursor: move; }
+.ss-stage-title { font-size: 13px; font-weight: 600; color: #e8eaed; white-space: nowrap; }
+.ss-stage-owner {
+  flex: 1 1 auto; font-size: 12px; color: #9da7b3;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ss-stage-btn {
+  border: none; background: transparent; color: #9da7b3;
+  font-size: 16px; line-height: 1; cursor: pointer; padding: 4px 6px;
+}
+.ss-stage-btn:hover { color: #fff; background: #30363d; border-radius: 4px; }
+.ss-stage-body {
+  flex: 1 1 auto; position: relative; overflow: hidden;
+  background: #000; display: flex; align-items: center; justify-content: center;
+}
+/* 共享屏幕是内容画面，必须 contain 完整显示，不能像摄像头那样 cover 裁切 */
+#ss-stage-video {
+  width: 100%; height: 100%; object-fit: contain;
+  background: #000; display: none;
+}
+.ss-stage-empty {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 6px;
+  color: #8b949e; text-align: center;
+}
+.ss-stage-empty.hidden { display: none; }
+.ss-stage-empty i { font-size: 34px; color: #484f58; }
+.ss-stage-empty p { margin: 0; font-size: 14px; }
+.ss-stage-empty small { font-size: 12px; color: #6e7681; }
+.ss-stage-resize {
+  position: absolute; right: 0; bottom: 0; width: 20px; height: 20px;
+  cursor: nwse-resize; z-index: 2;
+}
+.ss-stage-resize::after {
+  content: ''; position: absolute; right: 4px; bottom: 4px; width: 10px; height: 10px;
+  border-right: 2px solid #d29922; border-bottom: 2px solid #d29922; opacity: .7;
+}
 
 /* 屏幕共享配置弹窗 */
 .ss-modal { position: fixed; inset: 0; z-index: 9100; display: flex; align-items: center; justify-content: center; }
