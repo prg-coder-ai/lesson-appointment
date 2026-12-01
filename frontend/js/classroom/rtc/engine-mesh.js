@@ -271,7 +271,9 @@
       // 重建 PC 后 stream.id 全变，它是唯一稳定的屏幕流标识。
       if (window.ClassroomScreenShare && typeof window.ClassroomScreenShare.onTrack === 'function') {
         try {
-          if (window.ClassroomScreenShare.onTrack(stream, peerId, (e.track && e.track.id) || '')) return;
+          // 第四个参数是 transceiver.mid：SDP 协商产物，收发两端一致，是双流分流的权威依据。
+          if (window.ClassroomScreenShare.onTrack(stream, peerId,
+              (e.track && e.track.id) || '', (e.transceiver && e.transceiver.mid) || '')) return;
         } catch (e2) { console.warn('[RTC] screen ontrack failed', e2); }
       }
       self.remoteStreams[peerId] = stream;

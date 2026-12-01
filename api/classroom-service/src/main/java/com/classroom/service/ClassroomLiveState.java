@@ -186,9 +186,11 @@ public class ClassroomLiveState {
     // ------------------------------------------------------------------
 
     public void setScreenShare(String scheduleId, String userId, String displayName,
-                               boolean withAudio, String trackId, String streamId, String mode) {
+                               boolean withAudio, String trackId, String streamId, String mode,
+                               String epoch, int seq, String bindings) {
         screenShare.put(scheduleId,
-                new ScreenShareState(userId, displayName, withAudio, trackId, streamId, mode));
+                new ScreenShareState(userId, displayName, withAudio, trackId, streamId, mode,
+                        epoch, seq, bindings));
     }
 
     public ScreenShareState screenShare(String scheduleId) {
@@ -204,24 +206,33 @@ public class ClassroomLiveState {
         private final String userId;
         private final String displayName;
         private final boolean withAudio;
-        // 屏幕视频轨的原生 id：随 SDP msid 的 track 部分到达对端。部分浏览器接收端会重生成，
-        // 所以只作为第一重标识，不能单独依赖。
+        // 跨端标识兜底项：实测 track.id / stream.id 在接收端会重生成，且与 SDP msid 对不上，
+        // 只留给旧客户端 / 降级路径使用，不再是权威判据。
         private final String trackId;
-        // 发送端 screenStream.id：随 SDP msid 的 stream 部分到达对端，接收端 MediaStream.id
-        // 与之一致，是跨端最稳定的一重标识。
         private final String streamId;
-        // 下发方式：replace = 复用摄像头 m-line（接收端不会收到新 ontrack，直接搬画面即可）；
-        //           add = 新增视频轨（接收端需要在多条轨里识别）。
+        // 下发方式：dual = 双 m-line（推荐，按 transceiver.mid 分流）；
+        //           replace = 复用摄像头 m-line；add = 新增单条轨（旧兼容路径）。
         private final String mode;
+        // 本轮共享的应用层唯一 id，替代 trackId 作为「是否新一轮共享」的权威判据。
+        private final String epoch;
+        // 同一 epoch 内 mid 映射的单调递增版本；重协商后 mid 变化时递增。
+        private final int seq;
+        // per-peer 的 mid 映射 JSON 数组字符串：[{peerId,camera,mid,screen,mid}]。
+        // 每个 PC 的 mid 独立编号，学生只取 peerId 等于自己 userId 的那一项。
+        private final String bindings;
 
         private ScreenShareState(String userId, String displayName, boolean withAudio,
-                                 String trackId, String streamId, String mode) {
+                                 String trackId, String streamId, String mode,
+                                 String epoch, int seq, String bindings) {
             this.userId = userId;
             this.displayName = displayName;
             this.withAudio = withAudio;
             this.trackId = trackId == null ? "" : trackId;
             this.streamId = streamId == null ? "" : streamId;
             this.mode = (mode == null || mode.isEmpty()) ? "add" : mode;
+            this.epoch = epoch == null ? "" : epoch;
+            this.seq = seq;
+            this.bindings = bindings == null ? "" : bindings;
         }
 
         public String getUserId() { return userId; }        public String getDisplayName() { return displayName; }
@@ -229,6 +240,9 @@ public class ClassroomLiveState {
         public String getTrackId() { return trackId; }
         public String getStreamId() { return streamId; }
         public String getMode() { return mode; }
+        public String getEpoch() { return epoch; }
+        public int getSeq() { return seq; }
+        public String getBindings() { return bindings; }
     }
 
     // ------------------------------------------------------------------

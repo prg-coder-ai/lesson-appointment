@@ -213,22 +213,48 @@ public class ClassroomSignalService {
         String trackId = node.path("trackId").asText("");
         String streamId = node.path("streamId").asText("");
         String mode = node.path("mode").asText("add");
-        log.info("screen-state: scheduleId={}, userId={}, on={}, mode={}, trackId={}, streamId={}, withAudio={}",
-                scheduleId, userId, on, mode, trackId, streamId, withAudio);
+        // 双流语义映射：epoch 标识本轮共享，seq 单调递增，bindings 为 per-peer mid 映射。
+        // trackId / streamId 保留给旧客户端降级，不再是权威判据。
+        String epoch = node.path("epoch").asText("");
+        int seq = node.path("seq").asInt(0);
+        String bindings = normalizeBindings(node.path("bindings").asText(""));
+        log.info("screen-state: scheduleId={}, userId={}, on={}, mode={}, epoch={}, seq={}, bindings={}, withAudio={}",
+                scheduleId, userId, on, mode, epoch, seq, bindings, withAudio);
+        ClassroomLiveState.ScreenShareState current = liveState.screenShare(scheduleId);
         if (on) {
-            liveState.setScreenShare(scheduleId, userId, displayName, withAudio, trackId, streamId, mode);
+            // 同一轮共享里，旧 seq 的重协商结果不能覆盖新的 mid 映射
+            if (current != null && !epoch.isEmpty() && epoch.equals(current.getEpoch())
+                    && seq < current.getSeq()) {
+                log.info("screen-state 丢弃过期 seq: current={}, got={}", current.getSeq(), seq);
+                return;
+            }
+            liveState.setScreenShare(scheduleId, userId, displayName, withAudio,
+                    trackId, streamId, mode, epoch, seq, bindings);
             registry.broadcastSignal(scheduleId,
-                    screenStateMsg(userId, displayName, true, withAudio, trackId, streamId, mode));
+                    screenStateMsg(userId, displayName, true, withAudio,
+                            trackId, streamId, mode, epoch, seq, bindings));
             teachingSession.appendEvent(scheduleId, "screen:state",
-                    Map.of("userId", userId, "on", true, "withAudio", withAudio));
+                    Map.of("userId", userId, "on", true, "withAudio", withAudio, "mode", mode));
             return;
         }
-        ClassroomLiveState.ScreenShareState current = liveState.screenShare(scheduleId);
         if (current == null || !userId.equals(current.getUserId())) return;
         liveState.clearScreenShare(scheduleId);
         registry.broadcastSignal(scheduleId,
-                screenStateMsg(userId, current.getDisplayName(), false, false, "", "", ""));
+                screenStateMsg(userId, current.getDisplayName(), false, false, "", "", "",
+                        current.getEpoch(), current.getSeq(), "[]"));
         teachingSession.appendEvent(scheduleId, "screen:state", Map.of("userId", userId, "on", false));
+    }
+
+    /** 规范化 per-peer mid 映射：只接受数组，重序列化后再拼进下行 JSON，避免注入。 */
+    private String normalizeBindings(String raw) {
+        if (raw == null || raw.isEmpty()) return "[]";
+        try {
+            JsonNode arr = objectMapper.readTree(raw);
+            if (!arr.isArray() || arr.size() > 32) return "[]";
+            return objectMapper.writeValueAsString(arr);
+        } catch (Exception e) {
+            return "[]";
+        }
     }
 
     // ------------------------------------------------------------------
@@ -272,7 +298,8 @@ public class ClassroomSignalService {
 
     /** 服务端权威屏幕共享状态：带 role，客户端按成员表复核，不信任前端自带 role。 */
     private String screenStateMsg(String userId, String displayName, boolean on,
-                                  boolean withAudio, String trackId, String streamId, String mode) {
+                                  boolean withAudio, String trackId, String streamId, String mode,
+                                  String epoch, int seq, String bindings) {
         return "{\"type\":\"screen-state\",\"on\":" + on
                 + ",\"userId\":" + q(userId)
                 + ",\"displayName\":" + q(displayName == null ? userId : displayName)
@@ -280,6 +307,9 @@ public class ClassroomSignalService {
                 + ",\"trackId\":" + q(trackId == null ? "" : trackId)
                 + ",\"streamId\":" + q(streamId == null ? "" : streamId)
                 + ",\"mode\":" + q(mode == null ? "add" : mode)
+                + ",\"epoch\":" + q(epoch == null ? "" : epoch)
+                + ",\"seq\":" + seq
+                + ",\"bindings\":" + (bindings == null || bindings.isEmpty() ? "[]" : bindings)
                 + ",\"role\":\"teacher\"}";
     }
 
@@ -329,7 +359,8 @@ public class ClassroomSignalService {
             registry.sendSignalToUser(scheduleId, userId,
                     screenStateMsg(screen.getUserId(), screen.getDisplayName(), true,
                             screen.isWithAudio(), screen.getTrackId(), screen.getStreamId(),
-                            screen.getMode()));
+                            screen.getMode(), screen.getEpoch(), screen.getSeq(),
+                            screen.getBindings()));
         }
     }
 
