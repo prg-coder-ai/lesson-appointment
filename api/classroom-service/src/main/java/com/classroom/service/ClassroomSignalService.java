@@ -60,7 +60,8 @@ public class ClassroomSignalService {
     }
 
     private static final java.util.Set<String> KNOWN = java.util.Set.of(
-            "hand", "hand:approve", "mute-all", "cam-state", "chat", "wb:grant", "screen-state");
+            "hand", "hand:approve", "mute-all", "cam-state", "chat", "wb:grant", "screen-state",
+            "screen:resync");
 
     public void handleIncoming(String scheduleId, String userId, String role, String payload, String sessionId) {
         try {
@@ -76,6 +77,7 @@ public class ClassroomSignalService {
                 case "chat" -> handleChat(scheduleId, userId, role, node);
                 case "wb:grant" -> handleWbGrant(scheduleId, role, node);
                 case "screen-state" -> handleScreenState(scheduleId, userId, role, node);
+                case "screen:resync" -> handleScreenResync(scheduleId, userId, node);
                 default -> registry.broadcastSignalExcept(scheduleId, payload, sessionId);
             }
         } catch (Exception e) {
@@ -196,16 +198,27 @@ public class ClassroomSignalService {
      * 非教师即便伪造 payload，也会被 ClassroomPublishGuard + 这里的角色复核双重拦下。
      */
     private void handleScreenState(String scheduleId, String userId, String role, JsonNode node) {
-        if (!RoleConst.isTeacher(role)) return;
+        if (!RoleConst.isTeacher(role)) {
+            log.warn("screen-state 被拒（非教师）: scheduleId={}, userId={}, role={}", scheduleId, userId, role);
+            return;
+        }
         boolean on = node.path("on").asBoolean(false);
         boolean withAudio = node.path("withAudio").asBoolean(false);
         String displayName = node.path("displayName").asText(userId);
-        // 屏幕视频轨的原生 id 随 SDP msid 原样到达对端：重协商/重建 PC 后 stream.id 全变，
-        // 只有 track.id 仍与发送端一致，接收端据此精确区分屏幕流与摄像头流。
+        // 两重跨端标识 + 下发方式随 screen-state 下发：
+        //   trackId  = 屏幕视频轨原生 id（SDP msid 的 track 部分，部分浏览器接收端会重生成）
+        //   streamId = 发送端 screenStream.id
+        //   mode     = replace（复用摄像头 m-line，接收端不会收到新 ontrack）
+        //              / add（新增视频轨，需要识别）
         String trackId = node.path("trackId").asText("");
+        String streamId = node.path("streamId").asText("");
+        String mode = node.path("mode").asText("add");
+        log.info("screen-state: scheduleId={}, userId={}, on={}, mode={}, trackId={}, streamId={}, withAudio={}",
+                scheduleId, userId, on, mode, trackId, streamId, withAudio);
         if (on) {
-            liveState.setScreenShare(scheduleId, userId, displayName, withAudio, trackId);
-            registry.broadcastSignal(scheduleId, screenStateMsg(userId, displayName, true, withAudio, trackId));
+            liveState.setScreenShare(scheduleId, userId, displayName, withAudio, trackId, streamId, mode);
+            registry.broadcastSignal(scheduleId,
+                    screenStateMsg(userId, displayName, true, withAudio, trackId, streamId, mode));
             teachingSession.appendEvent(scheduleId, "screen:state",
                     Map.of("userId", userId, "on", true, "withAudio", withAudio));
             return;
@@ -214,13 +227,30 @@ public class ClassroomSignalService {
         if (current == null || !userId.equals(current.getUserId())) return;
         liveState.clearScreenShare(scheduleId);
         registry.broadcastSignal(scheduleId,
-                screenStateMsg(userId, current.getDisplayName(), false, false, ""));
+                screenStateMsg(userId, current.getDisplayName(), false, false, "", "", ""));
         teachingSession.appendEvent(scheduleId, "screen:state", Map.of("userId", userId, "on", false));
     }
 
     // ------------------------------------------------------------------
     // 工具
     // ------------------------------------------------------------------
+
+    /**
+     * 接收端等不到屏幕画面时的「请重发屏幕轨」请求。
+     *
+     * <p>不是权威状态，只做两件事：把 {@code from} 换成连接身份（防伪造，
+     * 否则任何成员都能让教师去重建与任意 peer 的连接）、只单播给当前共享者
+     * （避免房间里每个人都触发一次重建）。</p>
+     */
+    private void handleScreenResync(String scheduleId, String userId, JsonNode node) {
+        String to = node.path("to").asText("");
+        if (to.isEmpty() || to.equals(userId)) return;
+        ClassroomLiveState.ScreenShareState current = liveState.screenShare(scheduleId);
+        if (current == null || !to.equals(current.getUserId())) return;   // 目标不是当前共享者
+        registry.sendSignalToUser(scheduleId, to,
+                "{\"type\":\"screen:resync\",\"from\":" + q(userId) + ",\"to\":" + q(to) + "}");
+        log.info("screen:resync: scheduleId={}, from={}, to={}", scheduleId, userId, to);
+    }
 
     private boolean isTeacherOrManager(String role) {
         return "teacher".equals(role) || "manager".equals(role) || "admin".equals(role);
@@ -241,12 +271,15 @@ public class ClassroomSignalService {
     }
 
     /** 服务端权威屏幕共享状态：带 role，客户端按成员表复核，不信任前端自带 role。 */
-    private String screenStateMsg(String userId, String displayName, boolean on, boolean withAudio, String trackId) {
+    private String screenStateMsg(String userId, String displayName, boolean on,
+                                  boolean withAudio, String trackId, String streamId, String mode) {
         return "{\"type\":\"screen-state\",\"on\":" + on
                 + ",\"userId\":" + q(userId)
                 + ",\"displayName\":" + q(displayName == null ? userId : displayName)
                 + ",\"withAudio\":" + withAudio
                 + ",\"trackId\":" + q(trackId == null ? "" : trackId)
+                + ",\"streamId\":" + q(streamId == null ? "" : streamId)
+                + ",\"mode\":" + q(mode == null ? "add" : mode)
                 + ",\"role\":\"teacher\"}";
     }
 
@@ -295,7 +328,8 @@ public class ClassroomSignalService {
         if (screen != null) {
             registry.sendSignalToUser(scheduleId, userId,
                     screenStateMsg(screen.getUserId(), screen.getDisplayName(), true,
-                            screen.isWithAudio(), screen.getTrackId()));
+                            screen.isWithAudio(), screen.getTrackId(), screen.getStreamId(),
+                            screen.getMode()));
         }
     }
 

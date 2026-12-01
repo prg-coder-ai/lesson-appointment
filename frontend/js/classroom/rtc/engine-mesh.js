@@ -218,6 +218,8 @@
     var overLimit = this._publishedCount() >= this.maxPeers;
     var pc = new RTCPeerConnection({ iceServers: this.iceServers });
     this.peers[peerId] = pc;
+    // 新连接建立：清掉「已自动重建过」的标记，让后续真有问题时还能再兜一次
+    if (this._autoRebuild) delete this._autoRebuild[peerId];
     if (overLimit) {
       this._recvOnly[peerId] = true;
       if (!this._capNotified) {
@@ -226,8 +228,27 @@
           + '你仍能看到其他人的画面，有人离开后会自动恢复');
       }
       console.info('[RTC] 超过 P2P 上限，该对端按只收不发建立:', peerId);
-    } else if (this.localStream) {
-      this.localStream.getTracks().forEach(function (t) { pc.addTrack(t, self.localStream); });
+    } else {
+      if (this.localStream) {
+        this.localStream.getTracks().forEach(function (t) { pc.addTrack(t, self.localStream); });
+      }
+      // 共享期间新建的 peer 也必须拿到屏幕画面：_publishToPeers 只在「开共享那一刻」
+      // 遍历当时已有的 peers，之后加入 / 刷新重进的学生会漏掉这一路。
+      // 交给共享模块统一处理：有摄像头 sender 时用 replaceTrack 复用那条 m-line
+      // （零重协商，对端不会出现「两条视频轨分不清哪条是屏幕」），否则才新增轨。
+      var ss = window.ClassroomScreenShare;
+      if (ss && ss.sharing && ss.screenStream) {
+        if (typeof ss._publishToPc === 'function') {
+          try { ss._publishToPc(pc, peerId); } catch (e) {
+            console.warn('[RTC] 新 peer 下发屏幕轨失败', e);
+          }
+        } else {
+          ss.screenStream.getTracks().forEach(function (t) {
+            try { pc.addTrack(t, ss.screenStream); } catch (e) { /* 已加过或连接已关闭 */ }
+          });
+        }
+        console.log('[SS] 新 peer', peerId, '建连时下发屏幕画面');
+      }
     }
     pc.onicecandidate = function (e) {
       if (e.candidate && window.ClassroomWS) {
@@ -313,7 +334,13 @@
     if (this._offering && this._offering[peerId]) return;
     var pc = this._peer(peerId, name, role);
     if (!pc) return;
-    if (pc.signalingState !== 'stable') return;   // 已在协商中（have-local-offer 等）
+    if (pc.signalingState !== 'stable') {
+      // 协商进行中：不能直接放弃。这里之前是 return，导致「协商途中 addTrack 的新轨
+      // （屏幕共享轨）永远进不了 SDP」—— 表现为信令到了、窗口弹了、里面永远没画面。
+      // 改为排队：回到 stable 后补发一次，并用定时器兜底防止 signalingstatechange 丢失。
+      this._queueOffer(peerId, pc);
+      return;
+    }
     this._offering = this._offering || {};
     this._offering[peerId] = true;
     pc.createOffer()
@@ -325,6 +352,67 @@
       })
       .catch(function (e) { console.warn('[RTC] createOffer failed', e); })
       .then(function () { delete self._offering[peerId]; });
+  };
+
+  /**
+   * 把「协商中暂时发不出的 offer」排队，等回到 stable 再补发。
+   *
+   * <p>场景：教师开屏幕共享 → addTrack → 恰好此时该 peer 正在收/发 offer。
+   * 旧实现直接 return，新加的轨道就永远没机会进入 SDP，对端 ontrack 永远不触发，
+   * 表现就是「共享通知收到了、窗口弹出来了、画面一直没有」。</p>
+   *
+   * <p>同一个 peer 只排一次，避免多次 rejoin 叠加成协商风暴。</p>
+   */
+  MeshRtcEngine.prototype._queueOffer = function (peerId, pc) {
+    var self = this;
+    this._pendingOffer = this._pendingOffer || {};
+    if (this._pendingOffer[peerId]) return;
+    this._pendingOffer[peerId] = true;
+    console.log('[RTC] createOffer 排队：协商中(' + pc.signalingState + ')，回到 stable 后补发', peerId);
+    var fired = false;
+    var retry = function (reason) {
+      if (fired) return;
+      fired = true;
+      try { pc.removeEventListener('signalingstatechange', onStable); } catch (e) {}
+      if (self._pendingOffer) delete self._pendingOffer[peerId];
+      // 对端已经重建/关闭：这条 PC 作废，改为让对端重建
+      if (self.peers[peerId] !== pc) return;
+      if (reason === 'timeout' && pc.signalingState !== 'stable') {
+        // 卡死在非 stable（offer 或 answer 丢了）：重置这条连接，交给 rejoin 重建。
+        // 但同一个 peer 只允许自动重建一次 —— 无限重建会让学生端接收计数被反复清零，
+        // 表现为「一条轨都收不到」，比不修更糟。
+        self._autoRebuild = self._autoRebuild || {};
+        if (self._autoRebuild[peerId]) {
+          console.warn('[RTC] 协商长时间不稳定且已自动重建过，停止重建', peerId, pc.signalingState);
+          return;
+        }
+        self._autoRebuild[peerId] = true;
+        console.warn('[RTC] 协商超时未回到 stable，自动重建一次', peerId, pc.signalingState);
+        self._closePeer(peerId);
+        if (window.ClassroomWS) {
+          window.ClassroomWS.sendSignal(self.ctx.scheduleId, {
+            type: 'rtc-peer-join', from: self.ctx.userId,
+            displayName: self.ctx.userName, role: self.ctx.role, rejoin: true
+          });
+        }
+        return;
+      }
+      // 上一次 offer 还在途中：不要丢掉这次重试，稍后重新排队，
+      // 否则新加的轨（屏幕共享）会因为 _offering 标记永久卡住发不出去。
+      if (self._offering && self._offering[peerId]) {
+        setTimeout(function () {
+          if (self.peers[peerId] === pc) self._queueOffer(peerId, pc);
+        }, 300);
+        return;
+      }
+      self._createOffer(peerId);
+    };
+    var onStable = function () {
+      if (pc.signalingState === 'stable') retry('stable');
+    };
+    pc.addEventListener('signalingstatechange', onStable);
+    // 兜底：signalingstatechange 可能因浏览器差异不触发，4 秒后强制处理一次
+    setTimeout(function () { retry('timeout'); }, 4000);
   };
 
   MeshRtcEngine.prototype._onOffer = function (msg) {
@@ -377,6 +465,12 @@
     delete this._recvOnly[peerId];
     // 协商中途被关闭时要清掉在途标记，否则该对端后续所有 _createOffer 都会被挡掉
     if (this._offering) delete this._offering[peerId];
+    if (this._pendingOffer) delete this._pendingOffer[peerId];
+    // 重建后接收轨会重新到达：让共享模块把该 peer 的视频轨计数与已挂流复位，
+    // 否则「第 2 条视频轨 = 屏幕轨」的结构判定会因为计数不清零而错位。
+    if (window.ClassroomScreenShare && typeof window.ClassroomScreenShare.onPeerClosed === 'function') {
+      try { window.ClassroomScreenShare.onPeerClosed(peerId); } catch (e) { /* 忽略 */ }
+    }
     // 走了一个人 → 上行名额空出来了，把「只收不发」的对端升级回正常发布。
     // 必须异步：当前可能正处于 _onPeerJoin 的重建流程里（先 close 再 _peer）。
     var self = this;

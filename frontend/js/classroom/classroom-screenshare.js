@@ -40,13 +40,25 @@
     screenStream: null,       // 本端正在共享的流（null = 未共享）
     screenPeers: {},          // peerId -> true：教师正在共享屏幕（由服务端 screen-state 维护）
     screenOwner: null,        // 当前唯一共享者 userId；只认教师
-    screenTrackId: null,      // 服务端权威下发的屏幕视频轨 id（跨端稳定，重建 PC 后仍有效）
+    screenTrackId: null,      // 服务端权威下发的屏幕视频轨 id（部分浏览器接收端会重生成）
+    publisherStreamId: null,  // 服务端权威下发的发送端 screenStream.id（SDP msid，跨端最稳定）
+    publisherUser: null,      // 下发这两个标识的教师 userId，用于校验归属
     _screenTrackId: null,     // 教师端本次共享的视频轨原生 id，随 screen-state 上报
-    viewerVisible: false,     // 学生只读查看态（与讲稿 visible 同语义）
+    _screenStreamIdPub: null, // 教师端本次共享的 screenStream.id，随 screen-state 上报
+    viewerVisible: false,     // 共享观看窗当前是否可见（自动显示时同步更新）
+    _dismissed: false,        // 学生手动关掉本次共享：本次不再自动弹，教师重新共享时重置
     cameraStreamIds: {},      // peerId -> 已确认的摄像头流 id，避免共享期间把摄像头误判为屏幕
+    _rxVideoCount: {},        // peerId -> 已收到该 peer 的视频轨条数（结构判定用）
+    _rxStreams: {},           // peerId -> 收到的全部视频流引用（画面全黑时改挂另一条用）
+    _autoHealed: false,       // 本轮共享是否已做过「黑帧自动改挂」
+    _resyncTimer: null,       // 收到共享通知后迟迟没画面的重发定时器
+    _resyncCount: 0,          // 本轮共享已请求重发次数（上限 2，防止和无画面互相放大）
+    _diagTimer: null,         // 共享窗口内实时诊断条的刷新定时器
     pendingScreenStreams: {},  // peerId -> MediaStream：owner 未确认前缓存，信令到达补挂
     stageBound: false,        // 独立浮窗的拖动/缩放/关闭事件只绑一次
     sharing: false,
+    shareMode: 'add',         // 本次共享的下发方式：replace（复用摄像头 m-line）/ add（新增轨）
+    _replaced: [],            // replaceTrack 记录，停止共享时按原样换回摄像头轨
     sendingAudio: false,      // 本次共享是否带系统声音
     scope: 'desktop',         // desktop / window / region（仅作 displaySurface 提示）
 
@@ -91,19 +103,26 @@
     },
 
     /**
-     * 学生只读入口（方案 B）：与讲稿 toggle 同语义——点开就显示独立观看窗，再点隐藏。
-     * 不采集本机屏幕、不推流、不发 screen-state。老师还没共享时窗口显示占位提示，
-     * 不再 toast 拒绝，避免「点了没反应」被误判成功能坏掉。
+     * 共享窗显隐（2026-12-01 改为自动显示）：
+     * 教师一开始共享，所有端自动弹出观看窗；学生可手动关闭，本次共享不再自动弹，
+     * 教师重新开始共享（新 trackId）时再弹一次。按钮保留为手动入口。
+     * 仍然只读：不采集本机屏幕、不推流、不发 screen-state。
      */
     toggleView: function () {
-      this.viewerVisible = !this.viewerVisible;
+      if (this.screenOwner) {
+        // 有共享：切换隐藏/显示，并记住本次选择（_dismissed）
+        this._dismissed = !this._dismissed;
+      } else {
+        // 老师还没共享：只切换「等待」占位窗，不影响后续自动弹出
+        this.viewerVisible = !this.viewerVisible;
+      }
       this._applyViewerVisibility();
       return this.viewerVisible;
     },
 
     _shouldShowScreen: function () {
-      // 学生默认隐藏，点只读按钮后才显示；教师/管理员没有该按钮，收到教师共享即自动显示。
-      return !this.ctx || this.ctx.role !== 'student' || this.viewerVisible;
+      // 自动显示：教师一开始共享就弹窗；学生手动关掉后本次不再弹
+      return !!this.screenOwner && !this._dismissed;
     },
 
     _setViewButtonActive: function (visible, hasScreen) {
@@ -117,15 +136,15 @@
         : '查看教师共享画面（老师还没开始共享）';
     },
 
-    /** 统一控制独立浮窗显隐；老师没共享时，只有学生主动点开才留一个「等待」占位窗 */
+    /** 统一控制浮窗显隐：有共享时按「自动显示 + 手动关闭」判定，无共享时只认手动打开的占位窗 */
     _applyViewerVisibility: function (peerId) {
       var owner = peerId || this.screenOwner;
-      var wants = this._shouldShowScreen();
-      if (!owner && !(this.ctx && this.ctx.role === 'student' && this.viewerVisible)) {
-        wants = false;
-      }
+      var wants = owner
+        ? this._shouldShowScreen()
+        : !!(this.ctx && this.ctx.role === 'student' && this.viewerVisible);
       this._showStage(wants);
-      this._setViewButtonActive(this.viewerVisible, !!owner);
+      this.viewerVisible = !!wants;
+      this._setViewButtonActive(!!wants, !!owner);
     },
 
     /** mesh 走 addTrack+重协商；SDK/SFU 走各家 screen share API；都不支持才提示降级 */
@@ -270,11 +289,12 @@
       this.sharing = true;
       this.closePanel();
 
-      // 让流 id 带可识别前缀：浏览器给的 id 是只读的，所以新建一份 stream 承载同一批轨。
+      // 让轨 label 带可识别前缀仅作为同端调试标记。
+      // 注意：绝对不要再改 tagged.id —— SDP 的 msid 用的是 MediaStream 原生 id，
+      // defineProperty 只改 JS 属性、改不动 SDP，会把「上报给对端的 streamId」变成
+      // 一个对端永远拿不到的值，导致按 streamId 匹配全部失效。
       var tagged = new MediaStream();
       stream.getTracks().forEach(function (t) {
-        // 三重识别标记中的两重：MediaStream.id（可选）+ 轨 label（普遍可写）。
-        // 对端 onTrack 只要命中任一即可把流分流到独立格子，避免单一 id 不可覆盖时漏判。
         try {
           if (!t.label || t.label.indexOf(SCREEN_STREAM_PREFIX) !== 0) {
             Object.defineProperty(t, 'label', {
@@ -282,12 +302,9 @@
               configurable: true
             });
           }
-        } catch (e) { /* label 只读时还有 stream.id 与 screen-state 信令兜底 */ }
+        } catch (e) { /* label 只读：识别交给 trackId / streamId / 结构三重判定 */ }
         tagged.addTrack(t);
       });
-      try {
-        Object.defineProperty(tagged, 'id', { value: SCREEN_STREAM_PREFIX + (this.ctx.userId || 'local') + '-' + Date.now() });
-      } catch (e) { /* stream.id 不可覆盖：对端走 label / screen-state 识别 */ }
       this.screenStream = tagged;
 
       // maxPeers 优先级：屏幕共享比摄像头更"值钱"。已达发布上限时临时关掉摄像头轨
@@ -317,37 +334,174 @@
       // 先广播 screen-state 再触发媒体重协商：让接收端先确定「当前共享者是谁」，
       // 屏幕轨到达时才能按 peerId 归属准确分流（跨端 stream.id / track.label 前缀不可靠）。
       // WS 信令通常早于 offer/answer/ICE 完成，这是「有区域但没画面」的关键修复。
+      // 先决定下发方式，再广播：接收端要知道是「新增轨」还是「复用摄像头轨」，
+      // 才知道该去 ontrack 里找屏幕流，还是直接把摄像头格子的画面搬到观看窗。
+      this.shareMode = this._decideMode();
       this._broadcastState(true);
       this._publishToPeers();
       this._setButtonActive(true);
       this.toast('屏幕共享已开始' + (this.sendingAudio ? '（含系统声音）' : ''));
     },
 
-    /** 把共享轨加进每个已建立的 peer connection，并按字典序触发重协商 */
+    /**
+     * 判断本次共享用哪种下发方式（必须在广播 screen-state 之前算好）。
+     *
+     * <p><b>replace</b>：每个已有 peer 都存在「非屏幕」的视频 sender，可以直接
+     * `replaceTrack` 复用那条 m-line —— 不新增轨、不需要重协商，对端画面立即变化，
+     * 也不会出现「两条视频轨分不清哪条是屏幕」。这是首选方案。</p>
+     *
+     * <p><b>add</b>：教师没开摄像头（没有视频 sender），只能新增一条轨并重协商。
+     * 这种模式多一条 m-line，接收端需要识别，可靠性天然低一档。</p>
+     *
+     * @returns {string} 'replace' | 'add'
+     */
+    _decideMode: function () {
+      var eng = this.engine;
+      if (!eng || !eng.peers) return 'add';
+      var pids = Object.keys(eng.peers);
+      if (!pids.length) return 'add';     // 还没有连接：建连时由 _publishToPc 各自判定
+      for (var i = 0; i < pids.length; i++) {
+        var pc = eng.peers[pids[i]];
+        if (!pc) return 'add';
+        var list = [];
+        try { list = pc.getSenders ? pc.getSenders() : []; } catch (e) { return 'add'; }
+        var has = false;
+        for (var j = 0; j < list.length; j++) {
+          var t = list[j] && list[j].track;
+          if (t && t.kind === 'video' && !this._isScreenTrack(t)) { has = true; break; }
+        }
+        if (!has) return 'add';
+      }
+      return 'replace';
+    },
+
+    /** 把屏幕轨下发到单个 peer：优先 replaceTrack，退回 addTrack */
+    _publishToPc: function (pc, pid) {
+      if (!pc || !this.screenStream) return false;
+      var vt = this.screenStream.getVideoTracks()[0];
+      if (!vt) return false;
+      var list = [];
+      try { list = pc.getSenders ? pc.getSenders() : []; } catch (e) { list = []; }
+      // 已经就是屏幕轨：无需重复处理
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].track === vt) return true;
+      }
+      // 首选：找一条非屏幕的视频 sender，把内容换掉（零重协商）
+      var sender = null;
+      for (var k = 0; k < list.length; k++) {
+        var t = list[k] && list[k].track;
+        if (t && t.kind === 'video' && !this._isScreenTrack(t)) { sender = list[k]; break; }
+      }
+      if (sender) {
+        try {
+          sender.replaceTrack(vt);
+          this._replaced.push({ sender: sender, original: sender.track });
+          this._log('peer', pid, '→ replaceTrack 复用摄像头 sender（无需重协商）');
+          return true;
+        } catch (e) {
+          this._log('peer', pid, 'replaceTrack 失败，退回 addTrack:', (e && e.message) || e);
+        }
+      }
+      // 没有可复用的 sender：新增一条视频轨，必须重协商
+      try {
+        pc.addTrack(vt, this.screenStream);
+        this._log('peer', pid, '→ addTrack 新增屏幕轨（需重协商）');
+      } catch (e2) {
+        this._log('✗ peer', pid, 'addTrack 失败:', (e2 && e2.message) || e2);
+      }
+      return false;
+    },
+
+    /** 把共享轨下发到所有已建立的 peer */
     _publishToPeers: function () {
       var self = this;
       var eng = this.engine;
-      if (!eng || !eng.peers || !this.screenStream) return;
-      var tracks = this.screenStream.getTracks();
-      Object.keys(eng.peers).forEach(function (pid) {
-        if (eng._recvOnly && eng._recvOnly[pid]) return;
+      // init 可能早于 RTC 引擎就绪：这里补一次取引用，避免共享直接因为 engine=null 静默失败
+      if (!eng && window.ClassroomRTC && window.ClassroomRTC.engine) {
+        eng = this.engine = window.ClassroomRTC.engine;
+        this._log('engine 为空，已从门面重新取引用');
+      }
+      if (!eng || !eng.peers || !this.screenStream) {
+        this._log('✗ 未发布屏幕轨：引擎/peers/流 不可用',
+          'eng=' + !!eng, 'peers=' + !!(eng && eng.peers), 'stream=' + !!this.screenStream);
+        this.toast('屏幕共享已开始，但音视频连接未就绪，画面可能晚几秒才送达');
+        return;
+      }
+      var peerIds = Object.keys(eng.peers);
+      this._log('发布屏幕轨: peers=' + peerIds.length,
+        'mode=' + (this.shareMode || '(未定)'),
+        'trackId=', this._screenTrackId || '(无)');
+      if (!peerIds.length) {
+        this._log('⚠ 当前没有任何 peer 连接：屏幕轨等学生建连时由 engine._peer() 补发');
+        return;
+      }
+      peerIds.forEach(function (pid) {
+        if (eng._recvOnly && eng._recvOnly[pid]) {
+          self._log('peer', pid, '被标记为只收不发，跳过');
+          return;
+        }
         var pc = eng.peers[pid];
         if (!pc) return;
-        var added = false;
-        tracks.forEach(function (t) {
-          try { pc.addTrack(t, self.screenStream); added = true; } catch (e) { /* 连接已关闭 */ }
-        });
-        if (!added) return;
-        // 与 _restorePublishing 同一套防 glare 规则
-        if ((self.ctx.userId || '') > pid) {
-          if (typeof eng._createOffer === 'function') eng._createOffer(pid);
-        } else if (window.ClassroomWS) {
-          window.ClassroomWS.sendSignal(self.ctx.scheduleId, {
-            type: 'rtc-peer-join', from: self.ctx.userId,
-            displayName: self.ctx.userName, role: self.ctx.role, rejoin: true
-          });
-        }
+        var byReplace = self._publishToPc(pc, pid);
+        // replaceTrack 只换内容、不改 SDP，不需要重协商；只有新增轨才要
+        if (!byReplace) self._forceRenegotiate(eng, pid);
       });
+    },
+
+    /**
+     * 确保屏幕轨真的进入 SDP。
+     *
+     * <p>只 addTrack 不够：轨道是 SDP 的一部分，必须重新协商对端才会 ontrack。</p>
+     *
+     * <p>两条路：</p>
+     * <ul>
+     *   <li>连接 stable 且按字典序该由我发 offer → 直接 createOffer，最省事；</li>
+     *   <li>否则（协商在途，或该由对方发 offer）→ 走 {@link _republishToPeer}
+     *       让双方同步重建，由新会话把屏幕轨带上。</li>
+     * </ul>
+     */
+    _forceRenegotiate: function (eng, pid) {
+      var pc = eng.peers[pid];
+      if (!pc) return;
+      var iAmOfferer = (this.ctx.userId || '') > pid;
+      if (pc.signalingState === 'stable' && iAmOfferer) {
+        if (typeof eng._createOffer === 'function') {
+          eng._createOffer(pid);
+          this._log('peer', pid, '→ stable 且由我发起，createOffer');
+        }
+        return;
+      }
+      this._log('peer', pid, '协商中(' + pc.signalingState + ') 或应由对方发起，走同步重建');
+      this._republishToPeer(pid);
+    },
+
+    /**
+     * 让这条连接双方同步重建以重发屏幕轨。
+     *
+     * <p><b>绝不能只关自己一侧</b>：单方面 `_closePeer` 会让两端 SDP 状态错位——
+     * 对端 PC 还停在旧会话上，新 offer 套不进去、ICE 也不会重启，结果一条轨都收不到
+     * （实测诊断条直接掉到「视频轨 0 条」）。</p>
+     *
+     * <p>必须：本地关连接 + 发 `rejoin`，让对端也把自己的连接关掉重建；随后按字典序
+     * 规则由一方发 offer，双方在新会话上重新协商，屏幕轨才会随新 PC 一起下发。</p>
+     */
+    _republishToPeer: function (peerId) {
+      if (!peerId || !this.screenStream) return;
+      var eng = this.engine;
+      if (!eng || !eng.peers || !eng.peers[peerId]) {
+        this._log('重建：目标 peer 不存在（可能已断开），等它重新加入时由 _peer() 补轨');
+        return;
+      }
+      this._log('重建与', peerId, '的连接以重发屏幕轨（双方同步重建）');
+      try {
+        if (typeof eng._closePeer === 'function') eng._closePeer(peerId);
+      } catch (e) { /* 连接已关闭 */ }
+      if (window.ClassroomWS) {
+        window.ClassroomWS.sendSignal(this.ctx.scheduleId, {
+          type: 'rtc-peer-join', from: this.ctx.userId,
+          displayName: this.ctx.userName, role: this.ctx.role, rejoin: true
+        });
+      }
     },
 
     /** 停止共享：mesh 移除轨道重协商 / SDK 走 stopScreenShare → 广播状态 */
@@ -358,15 +512,27 @@
       if (eng && !this._isMesh() && typeof eng.stopScreenShare === 'function') {
         try { eng.stopScreenShare(); } catch (e) { console.warn('[ScreenShare] SDK stop failed', e); }
       }
+      // ① 先把 replaceTrack 换上去的屏幕轨换回原摄像头轨：这一步只改 sender 内容，
+      //    不动 SDP，所以不需要重协商；而且必须放在 removeTrack 之前，
+      //    否则会被下面「移除屏幕 sender」的逻辑把整条视频 m-line 拆掉。
+      (this._replaced || []).forEach(function (item) {
+        try {
+          if (item && item.sender) item.sender.replaceTrack(item.original || null);
+        } catch (e) { /* sender 所属连接已关闭 */ }
+      });
+      this._replaced = [];
+      // ② 只有 addTrack 模式才有需要移除的屏幕 sender（replace 模式此时已恢复成摄像头轨）
       if (eng && eng.peers && this._isMesh()) {
         Object.keys(eng.peers).forEach(function (pid) {
           var pc = eng.peers[pid];
           if (!pc || !pc.getSenders) return;
+          var removed = false;
           (pc.getSenders() || []).forEach(function (sender) {
             var t = sender.track;
             if (!t || !self._isScreenTrack(t)) return;
-            try { pc.removeTrack(sender); } catch (e) {}
+            try { pc.removeTrack(sender); removed = true; } catch (e) {}
           });
+          if (!removed) return;   // replace 模式：无需重协商
           if ((self.ctx.userId || '') > pid) {
             if (typeof eng._createOffer === 'function') eng._createOffer(pid);
           } else if (window.ClassroomWS) {
@@ -384,6 +550,8 @@
       this.sharing = false;
       this.sendingAudio = false;
       this._screenTrackId = null;
+      this._screenStreamIdPub = null;
+      this._clearResyncTimer();
       // 恢复因 maxPeers 让路而临时关闭的摄像头轨（仍需遵守用户原本的摄像头开关）
       if (this._camYielded && eng && eng.localStream && eng.localStream.getVideoTracks) {
         var shouldCamOn = !!(window.ClassroomRTC && window.ClassroomRTC.camEnabled);
@@ -402,12 +570,21 @@
 
     _broadcastState: function (on) {
       if (!this._isTeacher()) return;
-      if (!window.ClassroomWS || !this.ctx || !this.ctx.scheduleId) return;
+      if (!window.ClassroomWS || !this.ctx || !this.ctx.scheduleId) {
+        this._log('✗ screen-state 未发送：WS 或 ctx 未就绪');
+        return;
+      }
+      this._screenStreamIdPub = (this.screenStream && this.screenStream.id) || '';
+      this._log('发送 screen-state', on ? 'on' : 'off',
+        'mode=', this.shareMode || 'add',
+        'trackId=', this._screenTrackId || '(无)');
       window.ClassroomWS.sendSignal(this.ctx.scheduleId, {
         type: 'screen-state', on: !!on, userId: this.ctx.userId,
         displayName: this.ctx.userName || this.ctx.userId,
         withAudio: !!this.sendingAudio,
         trackId: on ? (this._screenTrackId || '') : '',
+        streamId: on ? (this._screenStreamIdPub || '') : '',
+        mode: on ? (this.shareMode || 'add') : '',
         role: 'teacher'
       });
     },
@@ -421,38 +598,206 @@
 
     /** 对端信令：只认教师的 screen-state；确认 owner 后开窗并把缓存的屏幕流补挂上去 */
     onSignal: function (msg) {
-      if (!msg || msg.type !== 'screen-state' || !msg.userId) return;
+      if (!msg || !msg.type) return;
+      // 接收端等不到画面时的重发请求：只有正在共享的教师需要响应，且只认发给自己的那条
+      if (msg.type === 'screen:resync') {
+        if (msg.to && msg.to !== (this.ctx && this.ctx.userId)) return;
+        if (!this._isTeacher() || !this.sharing) return;
+        this._log('收到 screen:resync', 'from=' + (msg.from || '(空)'));
+        this._republishToPeer(msg.from);
+        return;
+      }
+      if (msg.type !== 'screen-state' || !msg.userId) return;
       if (msg.userId === (this.ctx && this.ctx.userId)) return;   // 自己的回执忽略
       // 服务端已把 screen-state 纳入 KNOWN 并只放行 teacher；前端再按成员表复核一次。
-      if (this._peerRole(msg.userId, msg.role) !== 'teacher') return;
+      if (this._peerRole(msg.userId, msg.role) !== 'teacher') {
+        this._log('✗ screen-state 被丢弃：发布者不是教师',
+          'userId=' + msg.userId, 'role=' + (this._peerRole(msg.userId, msg.role) || '(空)'));
+        return;
+      }
       if (msg.on) {
+        // 新的一轮共享（换了 trackId，或此前没有共享者）→ 清掉「本次已关闭」标记，
+        // 让窗口重新自动弹出；WS 重连补发的同一条 screen-state 不会重复弹。
+        var isNewShare = !this.screenOwner
+          || (msg.trackId || '') !== (this.screenTrackId || '');
+        if (isNewShare) { this._dismissed = false; this._resyncCount = 0; this._autoHealed = false; }
         this.screenOwner = msg.userId;
         this.screenPeers[msg.userId] = true;
         this._screenStreamId = null;
         this.screenTrackId = msg.trackId || null;
+        this.publisherStreamId = msg.streamId || null;
+        this.publisherUser = msg.userId;
+        this.shareMode = msg.mode || 'add';
         this._ensureStage(msg.displayName);
+        this._setStageHint('已收到共享通知，正在接收画面…');
+        this._log('收到 screen-state on', 'userId=' + msg.userId,
+          'mode=' + this.shareMode,
+          'trackId=' + (msg.trackId || '(无)'),
+          'streamId=' + (msg.streamId || '(无)'),
+          '新共享=' + isNewShare);
         // ontrack 早于信令：那条流已被 mesh 当成普通轨渲染到摄像头格子。
-        // 用权威 trackId 复核后再补挂，避免把摄像头黑帧当成屏幕流塞进窗口。
+        // 复核后再补挂，避免把摄像头黑帧当成屏幕流塞进窗口。
         var cached = this.pendingScreenStreams[msg.userId];
         if (cached) {
           delete this.pendingScreenStreams[msg.userId];
-          var cachedTrackId = '';
-          try { cachedTrackId = (cached.getVideoTracks()[0] || {}).id || ''; } catch (e) {}
-          if (!this.screenTrackId || cachedTrackId === this.screenTrackId) {
-            this._screenStreamId = cached.id || '';
+          var cachedStreamId = '';
+          try { cachedStreamId = cached.id || ''; } catch (e) {}
+          // 暂存的流本来就是「结构上已判定为屏幕轨」的那条（该 peer 的第 2 条视频轨），
+          // 这里绝不能再拿发送端 ID 去比接收端 ID —— 两边是各自生成的值，永远不相等，
+          // 那样会让缓存永远挂不上（表现为：视频轨 2 条都到了，窗口始终没画面）。
+          // 唯一要排除的是已登记过的摄像头流。
+          if (!this._isCam(cachedStreamId)) {
+            this._screenStreamId = cachedStreamId;
             this._attachStream(msg.userId, cached);
-            this._hideFromCameraTile(msg.userId);
+            this._hideFromCameraTile(msg.userId, cached);
+            this._log('✓ 用暂存的屏幕流补挂到观看窗', 'streamId=' + cachedStreamId);
+          } else {
+            this._log('✗ 暂存的流其实是摄像头流，丢弃', 'streamId=' + cachedStreamId);
+            delete this.pendingScreenStreams[msg.userId];
           }
         }
+        // 权威复核：add 模式下才有「多条视频轨挑哪条」的问题，replace 模式只有一条轨
+        if (this.shareMode !== 'replace') this._pickByPublisherStream(msg.userId);
+        // replace 模式：教师把摄像头那条 m-line 的内容换成了屏幕，画面在原有视频轨里，
+        // 不会触发新 ontrack。直接把摄像头格子的流搬到观看窗即可，零识别成本。
+        if (this.shareMode === 'replace') {
+          this._attachReplaceStream(msg.userId, 0);
+        }
         this._applyViewerVisibility(msg.userId);
+        this._armResyncTimer(msg.userId);
+        this._startDiag();
       } else {
         if (this.screenOwner === msg.userId) this.screenOwner = null;
         this._screenStreamId = null;
         this.screenTrackId = null;
+        this.publisherStreamId = null;
+        this.publisherUser = null;
+        this._dismissed = false;      // 本轮结束：下次教师共享重新自动弹
+        this.viewerVisible = false;   // 教师停止共享 → 窗口一并收起，不留空占位
         delete this.screenPeers[msg.userId];
         delete this.pendingScreenStreams[msg.userId];
+        delete this._rxVideoCount[msg.userId];
+        this._clearResyncTimer();
+        this._resyncCount = 0;
+        this._stopDiag();
         this._dropStage(msg.userId);
         this._applyViewerVisibility();
+      }
+    },
+
+    /**
+     * replace 模式下的挂载：直接取该 peer 摄像头格子里的流。
+     *
+     * <p>教师用 replaceTrack 把摄像头那条 m-line 的内容换成了屏幕，所以这条流本身
+     * 已经是屏幕画面，且不会触发新 ontrack。这是唯一不需要任何识别的地方 ——
+     * 永远只有一条视频轨，不存在挂错的可能。</p>
+     *
+     * <p>需要考虑时序：replace 是异步生效的，且学生的 PC 可能稍后才建好，
+     * 所以按 500ms 间隔重试最多 12 次（6 秒）。</p>
+     */
+    _attachReplaceStream: function (ownerId, tries) {
+      var t = tries || 0;
+      var tv = document.getElementById('vt-video-' + ownerId);
+      // 格子里的流必须没被别的逻辑清掉；有值就说明接收端的轨仍在
+      if (tv && tv.srcObject && tv.srcObject.getVideoTracks().length) {
+        if (document.getElementById('ss-stage-video').srcObject === tv.srcObject) return true;
+        this._screenStreamId = tv.srcObject.id || '';
+        this._attachStream(ownerId, tv.srcObject);
+        this._log('✓ replace 模式：把已有视频轨搬进观看窗', 'streamId=' + this._screenStreamId);
+        return true;
+      }
+      var self = this;
+      if (t < 12) {
+        setTimeout(function () {
+          if (self.screenOwner === ownerId && self.shareMode === 'replace') {
+            self._attachReplaceStream(ownerId, t + 1);
+          }
+        }, 500);
+      } else {
+        this._log('✗ replace 模式 6 秒内没等到视频轨，退回通用识别');
+      }
+      return false;
+    },
+
+    /** 该 stream.id 是否已被登记为摄像头流（结构判定时的排除项） */
+    _isCam: function (streamId) {
+      if (!streamId) return false;
+      var keys = Object.keys(this.cameraStreamIds);
+      for (var i = 0; i < keys.length; i++) {
+        if (this.cameraStreamIds[keys[i]] && this.cameraStreamIds[keys[i]][streamId]) return true;
+      }
+      return false;
+    },
+
+    /**
+     * 用服务端权威的 streamId 在该 peer 已收到的流里精确挑出屏幕流并改挂。
+     *
+     * <p>SDP 的 msid 由发送端写死，接收端 <code>MediaStream.id</code> 与之一致，
+     * 是唯一真正跨端稳定的标识。ontrack 侧只能看到一条一条到达的轨，难免判错，
+     * 信令到达后用这个标识复核一次，就能把「误挂成摄像头」纠正回来。</p>
+     */
+    _pickByPublisherStream: function (peerId) {
+      var want = this.publisherStreamId || '';
+      var list = this._rxStreams[peerId] || [];
+      if (!want || !list.length) return false;
+      var picked = null;
+      for (var i = 0; i < list.length; i++) {
+        var sid = '';
+        try { sid = (list[i] && list[i].id) || ''; } catch (e) { /* 忽略 */ }
+        if (sid && sid === want) { picked = list[i]; break; }
+      }
+      if (!picked) {
+        this._log('复核：没有流的 id 与发送端 streamId 一致',
+          '期望=' + want, '实际=' + list.map(function (s) {
+            try { return (s.id || '').slice(0, 8); } catch (e) { return '?'; }
+          }).join(','));
+        return false;
+      }
+      var v = document.getElementById('ss-stage-video');
+      if (v && v.srcObject === picked) return true;   // 已经是它，不用动
+      this._screenStreamId = picked.id || '';
+      this._attachStream(peerId, picked);
+      this._hideFromCameraTile(peerId, picked);
+      this._log('✓ 复核命中：按权威 streamId 改挂屏幕流', 'streamId=' + (picked.id || ''));
+      return true;
+    },
+
+    /**
+     * 收到共享通知但迟迟没有画面时，请教师重发一次屏幕轨。
+     *
+     * <p>8 秒才触发：要给发送端的「重建连接 → 重新协商」留出时间，
+     * 太早发请求会和它自己的修复互相打断（实测 3 秒会让双方反复重建）。</p>
+     *
+     * <p>提示里带上「已收到该 peer 的视频轨条数」，不用开 console 就能判断断点：
+     * 0 条＝媒体完全没到（发送端问题）；≥1 条但没画面＝识别或挂载问题。</p>
+     */
+    _armResyncTimer: function (ownerId) {
+      var self = this;
+      this._clearResyncTimer();
+      this._resyncTimer = setTimeout(function () {
+        self._resyncTimer = null;
+        if (!self.screenOwner || self.screenOwner !== ownerId) return;
+        var v = document.getElementById('ss-stage-video');
+        if (v && v.srcObject) return;      // 画面已挂上，无需重发
+        var got = self._rxVideoCount[ownerId] || 0;
+        self._log('⚠ 8 秒未收到屏幕画面，该 peer 已到视频轨', got, '条，请求教师重发');
+        if (self._resyncCount >= 2) {
+          self._setStageHint('已收到共享通知，但没收到画面（教师端已重发 2 次）');
+          return;
+        }
+        self._resyncCount++;
+        self._setStageHint('还没收到画面（已收到视频轨 ' + got + ' 条），正在请求老师重发…');
+        if (!window.ClassroomWS || !self.ctx || !self.ctx.scheduleId) return;
+        window.ClassroomWS.sendSignal(self.ctx.scheduleId, {
+          type: 'screen:resync', from: self.ctx.userId, to: ownerId
+        });
+      }, 8000);
+    },
+
+    _clearResyncTimer: function () {
+      if (this._resyncTimer) {
+        clearTimeout(this._resyncTimer);
+        this._resyncTimer = null;
       }
     },
 
@@ -471,57 +816,66 @@
     onTrack: function (stream, peerId, trackId) {
       if (!stream || !peerId) return false;
       var knownRole = this._peerRole(peerId);
-      if (knownRole && knownRole !== 'teacher') return false;
+      // 每来一条远端视频轨先计数。发送端发布顺序固定：先摄像头 localStream、后屏幕
+      // screenStream，所以同一 peer 的第 1 条视频轨是摄像头、第 2 条起是屏幕轨。
+      // 这条「结构判定」不依赖任何跨端 ID，是 ID 全部失效时的最后一道保险。
+      this._rxVideoCount[peerId] = (this._rxVideoCount[peerId] || 0) + 1;
+      var vidx = this._rxVideoCount[peerId];
+      // 保存该 peer 收到的每一条视频流：判定顺序万一判反（例如教师先共享后开摄像头），
+      // 还能靠「亮度采样」自动切回真正有画面的那条。
+      this._rxStreams[peerId] = this._rxStreams[peerId] || [];
+      if (this._rxStreams[peerId].indexOf(stream) < 0) this._rxStreams[peerId].push(stream);
       var streamId = '';
       try { streamId = stream.id || ''; } catch (e0) { /* 老浏览器无 id */ }
       var camMap = this.cameraStreamIds[peerId] || {};
+      var isOwner = this.screenOwner === peerId;
 
-      // 权威 trackId 已在手：非屏幕轨一律放行给摄像头格子，绝不塞进共享窗口
-      if (this.screenTrackId && peerId === this.screenOwner) {
-        if ((trackId || '') === this.screenTrackId) {
-          this._screenStreamId = streamId;
-          this._ensureStage(null);
-          this._attachStream(peerId, stream);
-          this._applyViewerVisibility(peerId);
-          return true;
+      if (knownRole && knownRole !== 'teacher') {
+        this._log('ontrack#' + vidx, 'peer=' + peerId, '→ 该 peer 不是教师，放行给视频格子');
+        return false;
+      }
+
+      // 三重识别，任一命中即认定为屏幕轨：
+      //   ① 发送端 track.id（SDP msid 的 track 部分；部分浏览器会重生成，不可单靠）
+      //   ② 发送端 screenStream.id（SDP msid 的 stream 部分，跨端最稳定）
+      //   ③ 结构：当前共享者这个 peer 上的第 2 条及以后视频轨
+      var isScreen = false;
+      var why = '';
+      if (this.screenTrackId && trackId && trackId === this.screenTrackId) {
+        isScreen = true; why = 'trackId';
+      }
+      if (!isScreen && this.publisherStreamId && streamId && streamId === this.publisherStreamId) {
+        isScreen = true; why = 'streamId';
+      }
+      // ③ 结构兜底：**只在本次共享还没挂上任何流时**才使用。
+      //    一旦已经挂上（不管靠哪一重确认的），后到的轨一律按摄像头处理——
+      //    否则「教师先开共享、后开摄像头」时，第 2 条视频轨会命中这里，
+      //    把已经正确显示的屏幕画面覆盖成摄像头（实测就是这样：窗口里显示的是老师摄像头）。
+      if (!isScreen && vidx >= 2 && !this._screenStreamId) {
+        isScreen = true; why = '第' + vidx + '条视频轨(兜底)';
+      }
+      this._log('ontrack#' + vidx, 'peer=' + peerId,
+        'trackId=' + (trackId || '(空)'), '期望=' + (this.screenTrackId || '(无)'),
+        'streamId=' + (streamId || '(空)'),
+        'owner=' + (isOwner ? '是' : (this.screenOwner || '(未定)')),
+        '→ ' + (isScreen ? '屏幕轨(' + why + ')' : '摄像头轨'));
+
+      if (!isScreen) {
+        // 结构上已像屏幕轨（第 2 条视频轨）但 screen-state 还没到：先记账，
+        // 信令到达后由 onSignal 复核搬运，避免这一路画面被摄像头格子吃掉。
+        if (vidx >= 2 && !this.screenOwner) {
+          this.pendingScreenStreams[peerId] = stream;
+          this._log('→ 疑似屏幕轨但共享者未定，暂存待信令复核');
+          return false;
         }
-        this.cameraStreamIds[peerId] = camMap;
-        camMap[streamId] = true;
-        return false;
-      }
-
-      // ---- 以下为无 trackId 时的旧兜底 ----
-      if (camMap[streamId]) return false;   // 已确认是摄像头流
-      if (this._screenStreamId && streamId !== this._screenStreamId
-          && this.screenOwner === peerId) {
-        this.cameraStreamIds[peerId] = camMap;
-        camMap[streamId] = true;
-        return false;
-      }
-      var isScreen = (this.screenOwner === peerId);
-      if (!isScreen) {
-        try { isScreen = /^screen-/.test(streamId); } catch (e) {}
-      }
-      if (!isScreen) {
-        try {
-          var tracks = stream.getTracks ? stream.getTracks() : [];
-          for (var i = 0; i < tracks.length; i++) {
-            if (/^screen-/.test(tracks[i].label || '')) { isScreen = true; break; }
-          }
-        } catch (e2) { /* label 不可读 */ }
-      }
-      if (!isScreen && this.screenPeers[peerId]) isScreen = !camMap[streamId];
-      if (!isScreen) {
         try {
           this.cameraStreamIds[peerId] = camMap;
           camMap[streamId] = true;
-        } catch (e3) {}
+        } catch (e3) { /* 忽略 */ }
         return false;
       }
-      if (this.screenOwner !== peerId) {
-        this.pendingScreenStreams[peerId] = stream;
-        return false;   // 等权威 screen-state 到达再开窗挂流
-      }
+
+      // 确认是屏幕轨：挂到独立观看窗（不进视频格子）
       this._screenStreamId = streamId;
       this._ensureStage(null);
       this._attachStream(peerId, stream);
@@ -529,12 +883,57 @@
       return true;
     },
 
-    /** 只清掉 ontrack 早到时被 mesh 覆盖到摄像头格子的那一帧，不碰正常摄像头画面 */
-    _hideFromCameraTile: function (peerId) {
+    /** peer connection 重建时复位该 peer 的接收计数与已挂流，避免结构判定错位 */
+    onPeerClosed: function (peerId) {
+      if (!peerId) return;
+      delete this._rxVideoCount[peerId];
+      delete this._rxStreams[peerId];
+      delete this.cameraStreamIds[peerId];
+      delete this.pendingScreenStreams[peerId];
+      if (this._screenStreamId && this.screenOwner === peerId) {
+        this._screenStreamId = null;
+        this._detachStream();
+        // 重建后会重新 ontrack 并补挂：提示不要退回「等待老师共享」，
+        // 否则学生以为共享被取消了。
+        this._setStageHint('连接重建中，正在重新接收画面…');
+      }
+    },
+
+    /**
+     * 只清掉「被误挂到摄像头格子的屏幕流」，绝不碰正常的教师摄像头画面。
+     *
+     * <p>必须传屏幕流做比对：之前的实现无条件清空 {@code vt-video-<peerId>}，
+     * 会把原本正常的摄像头画面也一起清掉，表现就是「教师视频有时不更新/黑掉」。</p>
+     *
+     * @param {string} peerId 对端 id
+     * @param {MediaStream} screenStream 当前挂到观看窗的屏幕流
+     */
+    _hideFromCameraTile: function (peerId, screenStream) {
+      if (!screenStream) return;
       try {
         var v = document.getElementById('vt-video-' + peerId);
-        if (v && v.srcObject) { v.srcObject = null; v.style.display = 'none'; }
+        // 只有摄像头格子里挂的正是这条屏幕流时才清：说明是 ontrack 早到时被误渲染过去的
+        if (v && v.srcObject === screenStream) {
+          v.srcObject = null;
+          v.style.display = 'none';
+          this._log('已把误渲染到摄像头格子的屏幕流收回');
+        }
       } catch (e) {}
+    },
+
+    /** 共享链路统一日志前缀：console 里过滤 [SS] 即可看清「发出 → 信令 → 接到 → 挂载」 */
+    _log: function () {
+      try {
+        var args = Array.prototype.slice.call(arguments);
+        args[0] = '[SS] ' + args[0];
+        console.log.apply(console, args);
+      } catch (e) { /* console 不可用时忽略，不影响课堂 */ }
+    },
+
+    /** 观看窗内的进度提示：不用开 console 也能看出卡在「信令」还是「画面」 */
+    _setStageHint: function (text) {
+      var p = document.querySelector('#ss-stage-empty p');
+      if (p) p.textContent = text;
     },
 
     // ------------------------------------------------------------------
@@ -571,11 +970,34 @@
       var v = document.getElementById('ss-stage-video');
       var empty = document.getElementById('ss-stage-empty');
       if (!v) return;
-      try { v.srcObject = stream; } catch (e) { return; }
-      v.style.display = '';
+      // 幂等：同一条流重复 ontrack（重协商常见）不要再挂一次，否则事件监听会叠加
+      if (v.srcObject === stream && v.readyState >= 2) return;
+      try { v.srcObject = stream; } catch (e) {
+        this._log('✗ 挂载屏幕流失败', (e && e.message) || e);
+        return;
+      }
+      // 必须写成 'block'，不能写成 ''：样式表里 `#ss-stage-video { display:none }`，
+      // 置空只会清掉内联样式，随后又退回样式表的 none —— 流挂上了却完全看不见。
+      v.style.display = 'block';
       v.removeAttribute('data-play-pending');
+      // 静音是自动播放的前提：带音轨的非静音流会被 Chrome 的自动播放策略拦下，
+      // 表现为「流已挂上、画面一直是黑的」。共享画面优先，声音不影响观看。
+      try { v.muted = true; v.setAttribute('muted', 'muted'); } catch (e) {}
       if (empty) empty.classList.add('hidden');
       this._play(v);
+      this._startDiag();             // 共享期间显示实时诊断条，定位断点不用开 console
+      this._clearResyncTimer();      // 画面已挂上，撤销「重发」定时器
+      this._log('已把屏幕流挂到观看窗 video，等待首帧…');
+      // 元数据到达＝真的解出了画面，用来区分「流到了但没帧」与「根本没流」
+      if (typeof v.addEventListener === 'function') {
+        v.addEventListener('loadedmetadata', function () {
+          self._log('✓ 屏幕视频元数据就绪', v.videoWidth + 'x' + v.videoHeight);
+          if (empty) empty.classList.add('hidden');
+        });
+        v.addEventListener('resize', function () {
+          self._log('✓ 屏幕视频尺寸', v.videoWidth + 'x' + v.videoHeight);
+        });
+      }
       // 老师在系统 picker 里点「停止共享」时轨会 ended：不等信令先回到占位态
       (stream.getTracks ? stream.getTracks() : []).forEach(function (t) {
         if (t && typeof t.addEventListener === 'function') {
@@ -584,6 +1006,141 @@
           });
         }
       });
+    },
+
+    /**
+     * 共享窗口内的实时诊断条。
+     *
+     * <p>把「信令 → 视频轨 → 挂载 → 首帧」每一环的真实值直接画在窗口上，
+     * 不需要开 console 就能看出卡在哪：</p>
+     * <ul>
+     *   <li>{@code owner=无} → screen-state 没到</li>
+     *   <li>{@code 视频轨=0} → 媒体没到；{@code 视频轨=教师:2} → 两条都到了</li>
+     *   <li>{@code src=空} → 没挂上；{@code src=有 size=0x0} → 挂上了但没出帧</li>
+     *   <li>{@code paused=true} → 被自动播放策略拦了</li>
+     * </ul>
+     */
+    _startDiag: function () {
+      var self = this;
+      if (this._diagTimer) return;
+      this._diagTimer = setInterval(function () { self._renderDiag(); }, 1000);
+      this._renderDiag();
+    },
+
+    _stopDiag: function () {
+      if (this._diagTimer) {
+        clearInterval(this._diagTimer);
+        this._diagTimer = null;
+      }
+      var box = document.getElementById('ss-stage-diag');
+      if (box && box.parentNode) box.parentNode.removeChild(box);
+    },
+
+    _renderDiag: function () {
+      var stage = this._stage();
+      if (!stage) return;
+      var box = document.getElementById('ss-stage-diag');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'ss-stage-diag';
+        // 只作诊断用：绝对定位在底部、不拦截鼠标事件、限高避免挡住画面
+        box.style.cssText = 'position:absolute;left:6px;right:6px;bottom:6px;z-index:9;'
+          + 'font:11px/1.45 ui-monospace,Consolas,monospace;color:#ffe08a;'
+          + 'background:rgba(0,0,0,.8);padding:3px 6px;border-radius:4px;'
+          + 'white-space:pre-wrap;word-break:break-all;max-height:7em;overflow:hidden;'
+          + 'pointer-events:none;';
+        stage.appendChild(box);
+      }
+      var v = document.getElementById('ss-stage-video');
+      var cnt = this._rxVideoCount || {};
+      var keys = Object.keys(cnt);
+      var tracks = keys.length ? (keys[0].slice(0, 6) + ':' + cnt[keys[0]]) : '无';
+      // 连接层信息：区分「压根没连上」和「连上了但没轨」——两者修法完全不同
+      var eng = this.engine || (window.ClassroomRTC && window.ClassroomRTC.engine) || null;
+      var peerIds = (eng && eng.peers) ? Object.keys(eng.peers) : [];
+      var pst = '-';
+      if (eng && this.screenOwner && eng.peers && eng.peers[this.screenOwner]) {
+        var pc = eng.peers[this.screenOwner];
+        pst = pc.connectionState || pc.iceConnectionState || '-';
+      }
+      var owner = this.screenOwner ? this.screenOwner.slice(0, 6) : '无';
+      var src = (v && v.srcObject) ? '有' : '空';
+      var size = v ? ((v.videoWidth || 0) + 'x' + (v.videoHeight || 0)) : '-';
+      var rs = v ? v.readyState : '-';
+      var paused = v ? (v.paused ? '是' : '否') : '-';
+      // 元素实际渲染尺寸：区分「有画面但元素 0 尺寸（CSS/布局问题）」与「挂错流」
+      var el = v ? (v.clientWidth + 'x' + v.clientHeight) : '-';
+      // 挂载的是哪条轨：label + 流内轨数，用来判断挂到的是屏幕轨还是摄像头黑帧
+      var trackInfo = '-';
+      try {
+        var gv = (v && v.srcObject && v.srcObject.getVideoTracks) ? v.srcObject.getVideoTracks() : [];
+        var gtrack = gv[0];
+        trackInfo = (gtrack ? ('label=' + String(gtrack.label || '').slice(0, 14)
+          + ' en=' + (gtrack.enabled ? '1' : '0')
+          + ' rs=' + (typeof gtrack.readyState === 'string' ? gtrack.readyState : '?')) : '无视频轨')
+          + ' /流内' + gv.length + '轨';
+      } catch (e7) { trackInfo = '读取失败'; }
+      // 当前挂的流是否等于发送端 screenStream 的 msid：这是判断「挂对没挂对」的直接依据
+      var match = '-';
+      if (this.publisherStreamId && v && v.srcObject) {
+        try { match = (v.srcObject.id === this.publisherStreamId) ? '是' : '否'; } catch (e8) { match = '?'; }
+      }
+      box.textContent = 'owner=' + owner + '  peers=' + peerIds.length + '  连接=' + pst
+        + '  mode=' + (this.shareMode || 'add') + '  视频轨=' + tracks + '\n'
+        + 'src=' + src + '  size=' + size + '  rs=' + rs + '  paused=' + paused
+        + '  resync=' + (this._resyncCount || 0) + '\n'
+        + '元素=' + el + '  流匹配=' + match + '  亮度=' + this._sampleBrightness(v);
+      this._autoHealIfBlack(v);
+    },
+
+    /**
+     * 挂在窗口里的画面全黑时自动改挂另一条视频轨。
+     *
+     * <p>触发场景：结构判定把「教师摄像头（已关闭＝黑帧）」当成了屏幕轨。
+     * 黑帧与真画面的区别只在像素内容，分辨率 / readyState / paused 全都一样，
+     * 所以只能靠采样亮度判断。每轮共享只纠正一次，避免反复横跳。</p>
+     */
+    _autoHealIfBlack: function (v) {
+      if (this._autoHealed || !this.screenOwner || !v || !v.srcObject) return;
+      var br = Number(this._sampleBrightness(v));
+      if (!isFinite(br) || br >= 8) return;          // 有内容，不用管
+      var list = this._rxStreams[this.screenOwner] || [];
+      if (list.length < 2) return;                   // 只有一条流，没得换
+      var other = null;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i] !== v.srcObject) { other = list[i]; break; }
+      }
+      if (!other) return;
+      this._autoHealed = true;
+      this._screenStreamId = other.id || '';
+      this._log('⚠ 画面全黑（亮度 ' + br + '），自动改挂另一条视频轨');
+      this._attachStream(this.screenOwner, other);
+    },
+
+    /**
+     * 采样 video 当前帧的平均亮度（0~255）。
+     *
+     * <p>这是区分「挂到教师摄像头的黑帧」和「真的收到屏幕画面」的唯一可靠手段：
+     * 摄像头被关闭时分辨率照旧、readyState 照旧、paused 也是 false，唯一区别就是画面全黑。</p>
+     *
+     * @returns {string} 亮度值；无法采样时返回 '-' 或 'err'
+     */
+    _sampleBrightness: function (v) {
+      if (!v || !v.videoWidth || v.readyState < 2) return '-';
+      try {
+        var c = this._diagCanvas;
+        if (!c) {
+          c = this._diagCanvas = document.createElement('canvas');
+          c.width = 8; c.height = 8;
+        }
+        var ctx = c.getContext('2d');
+        if (!ctx) return '-';
+        ctx.drawImage(v, 0, 0, 8, 8);
+        var d = ctx.getImageData(0, 0, 8, 8).data;
+        var sum = 0;
+        for (var i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+        return String(Math.round(sum / (8 * 8 * 3)));
+      } catch (e) { return 'err'; }
     },
 
     _play: function (v) {
@@ -604,6 +1161,7 @@
       var empty = document.getElementById('ss-stage-empty');
       if (v) { try { v.srcObject = null; } catch (e) {} v.style.display = 'none'; }
       if (empty) empty.classList.remove('hidden');
+      this._setStageHint('等待老师共享…');
     },
 
     _dropStage: function (peerId) {
@@ -678,6 +1236,8 @@
         stage.style.bottom = ''; stage.style.width = ''; stage.style.height = '';
       });
       if (closeBtn) closeBtn.addEventListener('click', function () {
+        // 关闭 = 本次共享不再自动弹（教师重新开始共享时由 onSignal 重置）
+        self._dismissed = true;
         self.viewerVisible = false;
         self._showStage(false);
         self._setViewButtonActive(false, !!self.screenOwner);

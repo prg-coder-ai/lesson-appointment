@@ -185,8 +185,10 @@ public class ClassroomLiveState {
     // 屏幕共享（仅教师发布，服务端权威当前共享者）
     // ------------------------------------------------------------------
 
-    public void setScreenShare(String scheduleId, String userId, String displayName, boolean withAudio, String trackId) {
-        screenShare.put(scheduleId, new ScreenShareState(userId, displayName, withAudio, trackId));
+    public void setScreenShare(String scheduleId, String userId, String displayName,
+                               boolean withAudio, String trackId, String streamId, String mode) {
+        screenShare.put(scheduleId,
+                new ScreenShareState(userId, displayName, withAudio, trackId, streamId, mode));
     }
 
     public ScreenShareState screenShare(String scheduleId) {
@@ -202,20 +204,31 @@ public class ClassroomLiveState {
         private final String userId;
         private final String displayName;
         private final boolean withAudio;
-        // 屏幕视频轨的原生 id：随 SDP msid 原样到达对端，是重协商/重建 PC 后唯一稳定的标识。
+        // 屏幕视频轨的原生 id：随 SDP msid 的 track 部分到达对端。部分浏览器接收端会重生成，
+        // 所以只作为第一重标识，不能单独依赖。
         private final String trackId;
+        // 发送端 screenStream.id：随 SDP msid 的 stream 部分到达对端，接收端 MediaStream.id
+        // 与之一致，是跨端最稳定的一重标识。
+        private final String streamId;
+        // 下发方式：replace = 复用摄像头 m-line（接收端不会收到新 ontrack，直接搬画面即可）；
+        //           add = 新增视频轨（接收端需要在多条轨里识别）。
+        private final String mode;
 
-        private ScreenShareState(String userId, String displayName, boolean withAudio, String trackId) {
+        private ScreenShareState(String userId, String displayName, boolean withAudio,
+                                 String trackId, String streamId, String mode) {
             this.userId = userId;
             this.displayName = displayName;
             this.withAudio = withAudio;
             this.trackId = trackId == null ? "" : trackId;
+            this.streamId = streamId == null ? "" : streamId;
+            this.mode = (mode == null || mode.isEmpty()) ? "add" : mode;
         }
 
-        public String getUserId() { return userId; }
-        public String getDisplayName() { return displayName; }
+        public String getUserId() { return userId; }        public String getDisplayName() { return displayName; }
         public boolean isWithAudio() { return withAudio; }
         public String getTrackId() { return trackId; }
+        public String getStreamId() { return streamId; }
+        public String getMode() { return mode; }
     }
 
     // ------------------------------------------------------------------
