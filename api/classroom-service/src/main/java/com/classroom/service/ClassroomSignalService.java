@@ -200,9 +200,12 @@ public class ClassroomSignalService {
         boolean on = node.path("on").asBoolean(false);
         boolean withAudio = node.path("withAudio").asBoolean(false);
         String displayName = node.path("displayName").asText(userId);
+        // 屏幕视频轨的原生 id 随 SDP msid 原样到达对端：重协商/重建 PC 后 stream.id 全变，
+        // 只有 track.id 仍与发送端一致，接收端据此精确区分屏幕流与摄像头流。
+        String trackId = node.path("trackId").asText("");
         if (on) {
-            liveState.setScreenShare(scheduleId, userId, displayName, withAudio);
-            registry.broadcastSignal(scheduleId, screenStateMsg(userId, displayName, true, withAudio));
+            liveState.setScreenShare(scheduleId, userId, displayName, withAudio, trackId);
+            registry.broadcastSignal(scheduleId, screenStateMsg(userId, displayName, true, withAudio, trackId));
             teachingSession.appendEvent(scheduleId, "screen:state",
                     Map.of("userId", userId, "on", true, "withAudio", withAudio));
             return;
@@ -211,7 +214,7 @@ public class ClassroomSignalService {
         if (current == null || !userId.equals(current.getUserId())) return;
         liveState.clearScreenShare(scheduleId);
         registry.broadcastSignal(scheduleId,
-                screenStateMsg(userId, current.getDisplayName(), false, false));
+                screenStateMsg(userId, current.getDisplayName(), false, false, ""));
         teachingSession.appendEvent(scheduleId, "screen:state", Map.of("userId", userId, "on", false));
     }
 
@@ -238,11 +241,12 @@ public class ClassroomSignalService {
     }
 
     /** 服务端权威屏幕共享状态：带 role，客户端按成员表复核，不信任前端自带 role。 */
-    private String screenStateMsg(String userId, String displayName, boolean on, boolean withAudio) {
+    private String screenStateMsg(String userId, String displayName, boolean on, boolean withAudio, String trackId) {
         return "{\"type\":\"screen-state\",\"on\":" + on
                 + ",\"userId\":" + q(userId)
                 + ",\"displayName\":" + q(displayName == null ? userId : displayName)
                 + ",\"withAudio\":" + withAudio
+                + ",\"trackId\":" + q(trackId == null ? "" : trackId)
                 + ",\"role\":\"teacher\"}";
     }
 
@@ -290,7 +294,8 @@ public class ClassroomSignalService {
         ClassroomLiveState.ScreenShareState screen = liveState.screenShare(scheduleId);
         if (screen != null) {
             registry.sendSignalToUser(scheduleId, userId,
-                    screenStateMsg(screen.getUserId(), screen.getDisplayName(), true, screen.isWithAudio()));
+                    screenStateMsg(screen.getUserId(), screen.getDisplayName(), true,
+                            screen.isWithAudio(), screen.getTrackId()));
         }
     }
 

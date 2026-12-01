@@ -40,6 +40,8 @@
     screenStream: null,       // 本端正在共享的流（null = 未共享）
     screenPeers: {},          // peerId -> true：教师正在共享屏幕（由服务端 screen-state 维护）
     screenOwner: null,        // 当前唯一共享者 userId；只认教师
+    screenTrackId: null,      // 服务端权威下发的屏幕视频轨 id（跨端稳定，重建 PC 后仍有效）
+    _screenTrackId: null,     // 教师端本次共享的视频轨原生 id，随 screen-state 上报
     viewerVisible: false,     // 学生只读查看态（与讲稿 visible 同语义）
     cameraStreamIds: {},      // peerId -> 已确认的摄像头流 id，避免共享期间把摄像头误判为屏幕
     pendingScreenStreams: {},  // peerId -> MediaStream：owner 未确认前缓存，信令到达补挂
@@ -304,6 +306,8 @@
 
       // 用户停止共享（浏览器原生「停止共享」按钮）→ 自动收尾
       var vt = tagged.getVideoTracks()[0];
+      // 屏幕视频轨的原生 id 随 SDP msid 原样到对端，是跨端唯一稳定标识，随 screen-state 上报。
+      this._screenTrackId = vt ? vt.id : null;
       if (vt && typeof vt.addEventListener === 'function') {
         vt.addEventListener('ended', function () {
           if (self.sharing) self.stop(true);
@@ -379,6 +383,7 @@
       this.screenStream = null;
       this.sharing = false;
       this.sendingAudio = false;
+      this._screenTrackId = null;
       // 恢复因 maxPeers 让路而临时关闭的摄像头轨（仍需遵守用户原本的摄像头开关）
       if (this._camYielded && eng && eng.localStream && eng.localStream.getVideoTracks) {
         var shouldCamOn = !!(window.ClassroomRTC && window.ClassroomRTC.camEnabled);
@@ -402,6 +407,7 @@
         type: 'screen-state', on: !!on, userId: this.ctx.userId,
         displayName: this.ctx.userName || this.ctx.userId,
         withAudio: !!this.sendingAudio,
+        trackId: on ? (this._screenTrackId || '') : '',
         role: 'teacher'
       });
     },
@@ -423,20 +429,26 @@
         this.screenOwner = msg.userId;
         this.screenPeers[msg.userId] = true;
         this._screenStreamId = null;
+        this.screenTrackId = msg.trackId || null;
         this._ensureStage(msg.displayName);
-        // ontrack 早于信令：那条流已被 mesh 当成普通轨渲染到摄像头格子，
-        // 这里补挂到独立窗口，并把摄像头格子里被覆盖的那一帧收掉。
+        // ontrack 早于信令：那条流已被 mesh 当成普通轨渲染到摄像头格子。
+        // 用权威 trackId 复核后再补挂，避免把摄像头黑帧当成屏幕流塞进窗口。
         var cached = this.pendingScreenStreams[msg.userId];
         if (cached) {
           delete this.pendingScreenStreams[msg.userId];
-          this._screenStreamId = cached.id || '';
-          this._attachStream(msg.userId, cached);
-          this._hideFromCameraTile(msg.userId);
+          var cachedTrackId = '';
+          try { cachedTrackId = (cached.getVideoTracks()[0] || {}).id || ''; } catch (e) {}
+          if (!this.screenTrackId || cachedTrackId === this.screenTrackId) {
+            this._screenStreamId = cached.id || '';
+            this._attachStream(msg.userId, cached);
+            this._hideFromCameraTile(msg.userId);
+          }
         }
         this._applyViewerVisibility(msg.userId);
       } else {
         if (this.screenOwner === msg.userId) this.screenOwner = null;
         this._screenStreamId = null;
+        this.screenTrackId = null;
         delete this.screenPeers[msg.userId];
         delete this.pendingScreenStreams[msg.userId];
         this._dropStage(msg.userId);
@@ -446,30 +458,46 @@
 
     /**
      * mesh 的 pc.ontrack 会把每条远端流先问一次这里。
-     * 识别以「服务端确认的当前共享者」为准，'screen-' 前缀只作兜底（跨端不一定保留）：
-     *   1. 已登记的摄像头流 → 直接放行给 mesh；
-     *   2. peerId === screenOwner → 屏幕流，接管；
-     *   3. stream.id / track.label 带 screen- 前缀 → 疑似屏幕流；
-     *   4. screenPeers 已置位且该流不是摄像头流 → 屏幕流（信令先到但前缀丢了）。
-     * 只要 owner 还没确认，就先缓存并返回 false，让 mesh 暂时按普通轨渲染，
-     * 等 onSignal 确认教师身份后再搬到独立窗口，避免伪造轨被当成教师画面。
+     *
+     * 第一优先是服务端 screen-state 权威下发的 trackId（= SDP msid 里的 track id，
+     * 与发送端 MediaStreamTrack.id 一致）。rejoin / 重建 PC 后所有 stream.id 都会变，
+     * 只有 trackId 稳定；不按它匹配就会把教师默认关闭的摄像头黑帧当屏幕流挂进窗口，
+     * 而真正的屏幕流反而被当摄像头流——「窗口没画面 + 教师视频不更新」同时出现。
+     *
+     * 旧服务端/旧教师端没下发 trackId 时，退回前缀 + peerId 归属兜底。
+     * 只要 owner 还没确认就先缓存并返回 false，让 mesh 暂时按普通轨渲染，
+     * 等权威 screen-state 到达再复核搬运。
      */
-    onTrack: function (stream, peerId) {
+    onTrack: function (stream, peerId, trackId) {
       if (!stream || !peerId) return false;
       var knownRole = this._peerRole(peerId);
       if (knownRole && knownRole !== 'teacher') return false;
       var streamId = '';
       try { streamId = stream.id || ''; } catch (e0) { /* 老浏览器无 id */ }
       var camMap = this.cameraStreamIds[peerId] || {};
+
+      // 权威 trackId 已在手：非屏幕轨一律放行给摄像头格子，绝不塞进共享窗口
+      if (this.screenTrackId && peerId === this.screenOwner) {
+        if ((trackId || '') === this.screenTrackId) {
+          this._screenStreamId = streamId;
+          this._ensureStage(null);
+          this._attachStream(peerId, stream);
+          this._applyViewerVisibility(peerId);
+          return true;
+        }
+        this.cameraStreamIds[peerId] = camMap;
+        camMap[streamId] = true;
+        return false;
+      }
+
+      // ---- 以下为无 trackId 时的旧兜底 ----
       if (camMap[streamId]) return false;   // 已确认是摄像头流
-      // 共享期间重建连接产生的新摄像头流，不再塞进共享窗口
       if (this._screenStreamId && streamId !== this._screenStreamId
           && this.screenOwner === peerId) {
         this.cameraStreamIds[peerId] = camMap;
         camMap[streamId] = true;
         return false;
       }
-
       var isScreen = (this.screenOwner === peerId);
       if (!isScreen) {
         try { isScreen = /^screen-/.test(streamId); } catch (e) {}
@@ -483,7 +511,6 @@
         } catch (e2) { /* label 不可读 */ }
       }
       if (!isScreen && this.screenPeers[peerId]) isScreen = !camMap[streamId];
-
       if (!isScreen) {
         try {
           this.cameraStreamIds[peerId] = camMap;

@@ -185,8 +185,8 @@ public class ClassroomLiveState {
     // 屏幕共享（仅教师发布，服务端权威当前共享者）
     // ------------------------------------------------------------------
 
-    public void setScreenShare(String scheduleId, String userId, String displayName, boolean withAudio) {
-        screenShare.put(scheduleId, new ScreenShareState(userId, displayName, withAudio));
+    public void setScreenShare(String scheduleId, String userId, String displayName, boolean withAudio, String trackId) {
+        screenShare.put(scheduleId, new ScreenShareState(userId, displayName, withAudio, trackId));
     }
 
     public ScreenShareState screenShare(String scheduleId) {
@@ -202,16 +202,20 @@ public class ClassroomLiveState {
         private final String userId;
         private final String displayName;
         private final boolean withAudio;
+        // 屏幕视频轨的原生 id：随 SDP msid 原样到达对端，是重协商/重建 PC 后唯一稳定的标识。
+        private final String trackId;
 
-        private ScreenShareState(String userId, String displayName, boolean withAudio) {
+        private ScreenShareState(String userId, String displayName, boolean withAudio, String trackId) {
             this.userId = userId;
             this.displayName = displayName;
             this.withAudio = withAudio;
+            this.trackId = trackId == null ? "" : trackId;
         }
 
         public String getUserId() { return userId; }
         public String getDisplayName() { return displayName; }
         public boolean isWithAudio() { return withAudio; }
+        public String getTrackId() { return trackId; }
     }
 
     // ------------------------------------------------------------------

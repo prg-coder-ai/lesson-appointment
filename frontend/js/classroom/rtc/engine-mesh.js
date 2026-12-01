@@ -238,13 +238,19 @@
     };
     pc.ontrack = function (e) {
       var stream = (e.streams && e.streams[0]) ? e.streams[0] : null;
+      // 某些重协商 / 老浏览器路径下 e.streams 为空，只给 track。
+      // 之前这里直接 return，整路画面被丢掉——表现为「教师视频有时不更新」。
+      // 用触发本次回调的轨现组一份流，保证摄像头与共享屏都能继续渲染。
+      if (!stream && e.track) {
+        try { stream = new MediaStream(); stream.addTrack(e.track); } catch (e3) { stream = null; }
+      }
       if (!stream) return;
-      // 屏幕共享流走独立格子，不与摄像头画面互相覆盖。
-      // 每条流都先问模块一次；模块返回 true=已按屏幕流接管（本分支结束），
-      // false=普通摄像头流，模块会顺手记下其 stream.id 作为后续识别的排除项。
+      // 屏幕共享流走独立观看窗，不与摄像头画面互相覆盖。
+      // 第三个参数 e.track.id 来自 SDP msid，与发送端 track.id 一致；
+      // 重建 PC 后 stream.id 全变，它是唯一稳定的屏幕流标识。
       if (window.ClassroomScreenShare && typeof window.ClassroomScreenShare.onTrack === 'function') {
         try {
-          if (window.ClassroomScreenShare.onTrack(stream, peerId)) return;
+          if (window.ClassroomScreenShare.onTrack(stream, peerId, (e.track && e.track.id) || '')) return;
         } catch (e2) { console.warn('[RTC] screen ontrack failed', e2); }
       }
       self.remoteStreams[peerId] = stream;
