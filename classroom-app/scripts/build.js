@@ -31,7 +31,14 @@ function run(label, script, args) {
 }
 
 // ---- 1) 同步静态资源 ----
-run('[1/7] 同步前端资源...', 'sync.js');
+// SKIP_SYNC=1：www/ 已由外部同步好时跳过这一步。
+// 沙箱里 fs.rmSync(WWW) + 大批量 copyFileSync 偶发被安全删除钩子中断，
+// 允许跳过同步可以在不改动产物内容的前提下继续跑后面的补丁 / 配置 / 收口步骤。
+if (!process.env.SKIP_SYNC) {
+  run('[1/7] 同步前端资源...', 'sync.js');
+} else {
+  console.log('[1/7] 跳过同步（SKIP_SYNC=1），使用现有 www/');
+}
 if (!fs.existsSync(WWW)) {
   console.error('www/ 未生成，构建终止');
   process.exit(1);

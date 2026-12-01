@@ -272,9 +272,32 @@
       if (window.ClassroomScreenShare && typeof window.ClassroomScreenShare.onTrack === 'function') {
         try {
           // 第四个参数是 transceiver.mid：SDP 协商产物，收发两端一致，是双流分流的权威依据。
+          // 第五个参数传 transceiver 本体：mid 在个别重协商路径下会晚于 ontrack 才就绪，
+          // 接收端需要回读它做按 mid 复核，不能只用 ontrack 当时的快照。
           if (window.ClassroomScreenShare.onTrack(stream, peerId,
-              (e.track && e.track.id) || '', (e.transceiver && e.transceiver.mid) || '')) return;
+              (e.track && e.track.id) || '', (e.transceiver && e.transceiver.mid) || '',
+              e.transceiver || null)) return;
         } catch (e2) { console.warn('[RTC] screen ontrack failed', e2); }
+      }
+      // 音频轨（或 audio-only 的兜底流）绝不能写进 <video>：后来的音频 ontrack
+      // 会把刚设置好的摄像头画面覆盖成空白，表现为「教师摄像头也没图像」。
+      var hasVideo = false;
+      try {
+        hasVideo = !!(stream.getVideoTracks && stream.getVideoTracks().length);
+      } catch (e4) { hasVideo = false; }
+      if (!hasVideo) {
+        self.remoteStreams[peerId] = stream;
+        window.RtcTiles.remote(peerId, name, role);
+        return;   // 只建格子占位，不碰 vt-video-<peerId> 的 srcObject
+      }
+      // 屏幕候选（还没拿到 mid / 已在观看窗）不能写进摄像头格子：
+      // 写进去会覆盖教师画面，等 bind 到达再清格子，摄像头就永久黑了。
+      if (window.ClassroomScreenShare
+          && typeof window.ClassroomScreenShare.shouldRenderInCameraTile === 'function'
+          && !window.ClassroomScreenShare.shouldRenderInCameraTile(peerId, stream)) {
+        self.remoteStreams[peerId] = stream;
+        window.RtcTiles.remote(peerId, name, role);
+        return;
       }
       self.remoteStreams[peerId] = stream;
       window.RtcTiles.remote(peerId, name, role);

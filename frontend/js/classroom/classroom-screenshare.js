@@ -57,6 +57,7 @@
     _rxStreams: {},           // peerId -> 收到的全部视频流引用（画面全黑时改挂另一条用）
     _rxMeta: {},              // peerId -> [{stream, mid, trackId}]，mid 是 SDP 协商值、两端一致
     _midMap: {},              // 共享者 userId -> {camera:mid, screen:mid}（从权威 bindings 取自己那条）
+    _midStale: {},            // peerId -> true：PC 重建后旧 mid 映射不可再用，等新 screen:bind 洗白
     pendingByMid: {},         // peerId -> {mid: MediaStream}：mid 映射早于媒体/信令时的暂存
     epoch: null,              // 本轮共享的应用层唯一 id，替代 trackId 判定「新一轮」
     seq: 0,                   // 同一 epoch 内 mid 映射的单调递增版本
@@ -64,6 +65,7 @@
     _screenTx: {},            // peerId -> 本端屏幕轨所在的 RTCRtpTransceiver
     _midRetryTimer: null,     // mid 未就绪时的定时重试（新建 transceiver 的 mid 要等协商完成）
     _midRetryCount: 0,        // 已重试次数，上限 10（500ms × 10 = 5 秒）
+    _bindDirty: {},           // peerId -> true：该 peer 的 PC 重建过，bind 必须重发（即使 mid 没变）
     _autoHealed: false,       // 本轮共享是否已做过「黑帧自动改挂」
     _resyncTimer: null,       // 收到共享通知后迟迟没画面的重发定时器
     _resyncCount: 0,          // 本轮共享已请求重发次数（上限 2，防止和无画面互相放大）
@@ -104,6 +106,7 @@
       // 旧 PC 的 transceiver 引用已失效，清掉后重新上报新的 mid 映射
       this._screenTx = {};
       this._bindingsList = [];
+      this._bindDirty = {};
       this.seq = 1;
       this._clearMidRetry();
       setTimeout(function () {
@@ -374,9 +377,11 @@
       this.epoch = (this.ctx.userId || 'local') + '-' + Date.now();
       this.seq = 1;
       this._bindingsList = [];
+      this._bindDirty = {};
       this._clearMidRetry();
       this._screenTx = {};
       this._midMap = {};
+      this._midStale = {};
       this.pendingByMid = {};
       this._broadcastState(true);
       this._publishToPeers();
@@ -467,7 +472,8 @@
       pc.__ssMidBound = true;
       try {
         pc.addEventListener('signalingstatechange', function () {
-          if (pc.signalingState === 'stable' && self.sharing) self._syncBindings();
+          if (pc.signalingState !== 'stable' || !self.sharing) return;
+          self._syncBindings();
         });
       } catch (e) { /* 老浏览器无 addEventListener：_forceRenegotiate 后会主动调一次 */ }
     },
@@ -479,7 +485,7 @@
      * <p>不要再把整份 bindings 塞进 screen-state 广播：那会让无关学生跟着复核 / 重挂，
      * 表现为「一个学生刷新，其他学生的画面也闪一下」。</p>
      */
-    _syncBindings: function () {
+    _syncBindings: function (force) {
       if (!this.sharing || this.shareMode !== 'dual') return;
       var eng = this.engine;
       if (!eng || !eng.peers) return;
@@ -516,12 +522,23 @@
         return;
       }
       this._clearMidRetry();
-      var next = JSON.stringify(list);
-      if (next === JSON.stringify(this._bindingsList)) return;
+      // per-peer 增量：只发给「映射变了」或「PC 重建过（_bindDirty）」的 peer。
+      // 不能整份列表按 JSON 去重：学生刷新后映射通常不变，去重会导致它永远
+      // 收不到 bind，stale 永远洗不白，表现就是共享区一直没有画面。
+      var oldMap = {};
+      (this._bindingsList || []).forEach(function (b) { oldMap[b.peerId] = JSON.stringify(b); });
+      var sendList = list.filter(function (b) {
+        return force || self._bindDirty[b.peerId]
+          || JSON.stringify(b) !== (oldMap[b.peerId] || '');
+      });
       this._bindingsList = list;
+      if (!sendList.length) return;
       this.seq++;
-      this._log('✓ mid 映射已确定，按 peerId 单播 screen:bind', 'seq=' + this.seq, next);
-      this._sendBindings(list);
+      sendList.forEach(function (b) { delete self._bindDirty[b.peerId]; });
+      this._log('✓ mid 映射已确定，按 peerId 单播 screen:bind',
+        'seq=' + this.seq, '发送=' + sendList.length + '/' + list.length,
+        JSON.stringify(sendList));
+      this._sendBindings(sendList);
     },
 
     /**
@@ -653,6 +670,8 @@
         return;
       }
       this._log('重建与', peerId, '的连接以重发屏幕轨（双方同步重建）');
+      // 学生端重建 PC 时会清掉本地 _midMap；onPeerClosed() 已把该 peer 标进
+      // _bindDirty，协商回 stable 后 _syncBindings() 会单独重发它那一条 bind。
       try {
         if (typeof eng._closePeer === 'function') eng._closePeer(peerId);
       } catch (e) { /* 连接已关闭 */ }
@@ -714,9 +733,11 @@
       this.epoch = null;
       this.seq = 0;
       this._bindingsList = [];
+      this._bindDirty = {};
       this._clearMidRetry();
       this._screenTx = {};
       this._midMap = {};
+      this._midStale = {};
       this.pendingByMid = {};
       this._rxMeta = {};
       this._clearResyncTimer();
@@ -798,9 +819,16 @@
           camera: msg.camera || '', screen: msg.screen || '', seq: bindSeq
         };
         if (!nextBind.screen) return;
-        if (nextBind.camera === oldBind.camera && nextBind.screen === oldBind.screen
-            && bindSeq === (oldBind.seq || 0)) return;
+        var bindUnchanged = nextBind.camera === oldBind.camera
+          && nextBind.screen === oldBind.screen && bindSeq === (oldBind.seq || 0);
         this._midMap[bindFrom] = nextBind;
+        // 即使映射值与上一轮相同，也要洗白 stale：这正是 rejoin 后旧 PC 映射被
+        // 标记失效、教师又原样重发 bind 的场景，先 return 会让 stale 永远留着。
+        delete this._midStale[bindFrom];
+        if (bindUnchanged) {
+          if (this.screenOwner === bindFrom) this._recheckByMid(bindFrom);
+          return;
+        }
         this._log('✓ 收到 screen:bind 单播', 'from=' + bindFrom.slice(0, 6),
           'camera=' + (nextBind.camera || '(无)'), 'screen=' + nextBind.screen,
           'seq=' + bindSeq, 'epoch=' + (msg.epoch || '(无)'));
@@ -826,7 +854,7 @@
           || (!sigEpoch && (msg.trackId || '') !== (this.screenTrackId || ''));
         if (isNewShare) {
           this._dismissed = false; this._resyncCount = 0; this._autoHealed = false;
-          this._midMap = {}; this.pendingByMid = {}; this._rxMeta = {};
+          this._midMap = {}; this._midStale = {}; this.pendingByMid = {}; this._rxMeta = {};
         }
         this.epoch = sigEpoch || this.epoch;
         this.seq = msg.seq || this.seq;
@@ -860,14 +888,22 @@
             delete this.pendingScreenStreams[msg.userId];
             var cachedStreamId = '';
             try { cachedStreamId = cached.id || ''; } catch (e) {}
-            // 唯一要排除的是已登记过的摄像头流；绝不能拿发送端 ID 比接收端 ID
-            if (!this._isCam(cachedStreamId)) {
+            // dual 路径：暂存流必须经权威 mid 复核。之前只看 _isCam 且登记路径漏标摄像头，
+            // 结果「先共享后开摄像头」时把摄像头挂进观看窗。mid 命中优先于 _isCam。
+            var mapForCheck = this._midMap[msg.userId] || {};
+            var midHit = !!(mapForCheck.screen
+              && this._streamHasMid(msg.userId, cached, mapForCheck.screen));
+            var midReject = this.shareMode === 'dual' && mapForCheck.screen && !midHit;
+            if (!midReject && (midHit || !this._isCam(cachedStreamId))) {
               this._screenStreamId = cachedStreamId;
               this._attachStream(msg.userId, cached);
               this._hideFromCameraTile(msg.userId, cached);
-              this._log('✓ 用暂存的屏幕流补挂到观看窗', 'streamId=' + cachedStreamId);
+              this._log('✓ 用暂存的屏幕流补挂到观看窗',
+                'streamId=' + cachedStreamId, 'midHit=' + midHit);
             } else {
-              this._log('✗ 暂存的流其实是摄像头流，丢弃', 'streamId=' + cachedStreamId);
+              this._log('✗ 暂存流未通过 dual mid 校验，丢弃',
+                'streamId=' + cachedStreamId, 'screenMid=' + (mapForCheck.screen || '(无)'),
+                'midReject=' + midReject, 'isCam=' + this._isCam(cachedStreamId));
             }
           }
           if (this.shareMode !== 'replace') this._pickByPublisherStream(msg.userId);
@@ -885,6 +921,7 @@
         this.epoch = null;
         this.seq = 0;
         this._midMap = {};
+        this._midStale = {};
         this.pendingByMid = {};
         this._rxMeta = {};
         this._dismissed = false;      // 本轮结束：下次教师共享重新自动弹
@@ -920,6 +957,7 @@
           this._midMap[owner] = {
             camera: b.camera || '', screen: b.screen || '', seq: msg.seq || 0
           };
+          delete this._midStale[owner];
           this._log('✓ 权威 mid 映射', 'camera=' + (b.camera || '(无)'),
             'screen=' + (b.screen || '(无)'), 'seq=' + (msg.seq || 0));
         }
@@ -928,23 +966,66 @@
       }
     },
 
+    /**
+     * 读取某条已收流当前真实的 transceiver.mid。
+     *
+     * <p>ontrack 触发那一刻 mid 可能还没分配完（已在若干重协商路径实测），
+     * 如果只用当时保存的快照，权威 bind 到了也永远匹配不上。复核时回读 transceiver，
+     * 并顺手把快照更新成最新值。</p>
+     */
+    _midOfStream: function (peerId, stream, videoTrack) {
+      if (!peerId || !stream) return '';
+      var list = this._rxMeta[peerId] || [];
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        if (!it || it.stream !== stream) continue;
+        // 同一 remote stream 里可能有摄像头 / 屏幕两条轨：用 videoTrack 区分，
+        // 否则按 stream 取第一条会把屏幕轨的 mid 读成摄像头 mid。
+        if (videoTrack && it.videoTrack && it.videoTrack !== videoTrack) continue;
+        var live = '';
+        try { live = (it.transceiver && it.transceiver.mid) || ''; } catch (e) {}
+        if (live) it.mid = live;
+        return live || it.mid || '';
+      }
+      return '';
+    },
+
+    /** 该 stream 是否至少有一条轨的当前 mid 等于 wanted（用于兜底路径的准入校验） */
+    _streamHasMid: function (peerId, stream, wanted) {
+      if (!peerId || !stream || !wanted) return false;
+      if (this._midStale[peerId]) return false;
+      var list = this._rxMeta[peerId] || [];
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        if (!it || it.stream !== stream) continue;
+        var live = '';
+        try { live = (it.transceiver && it.transceiver.mid) || ''; } catch (e) {}
+        if ((live || it.mid || '') === wanted) return true;
+      }
+      return false;
+    },
+
     /** 在已收到的所有视频轨里，按权威 mid 精确找出屏幕流并挂到观看窗 */
     _recheckByMid: function (ownerId) {
+      if (this._midStale[ownerId]) return false;   // 旧 PC 的映射不可用于新 PC
       var map = this._midMap[ownerId];
       if (!map || !map.screen) return false;
       var list = this._rxMeta[ownerId] || [];
       for (var i = 0; i < list.length; i++) {
         var it = list[i];
-        if (!it || !it.mid || it.mid !== map.screen) continue;
-        if (!it.stream || !it.stream.getVideoTracks
+        if (!it || !it.stream || !it.stream.getVideoTracks
             || !it.stream.getVideoTracks().length) continue;
+        // 关键：用当前 mid，不用 ontrack 时的快照（快照可能还是 ''）。
+        var liveMid = this._midOfStream(ownerId, it.stream, it.videoTrack);
+        if (!liveMid || liveMid !== map.screen) continue;
         var v = document.getElementById('ss-stage-video');
         if (v && v.srcObject === it.stream) return true;
         this._screenStreamId = it.stream.id || '';
         this._ensureStage(null);
-        this._attachStream(ownerId, it.stream);
+        this._attachStream(ownerId, it.stream, it.videoTrack);
         this._hideFromCameraTile(ownerId, it.stream);
-        this._log('✓ 按权威 mid 挂上屏幕流', 'mid=' + it.mid);
+        this._log('✓ 按权威 mid 挂上屏幕流', 'mid=' + liveMid,
+          '快照mid=' + (it.mid || '(空)'), 'seq=' + (map.seq || 0));
         return true;
       }
       return false;
@@ -1018,6 +1099,15 @@
           }).join(','));
         return false;
       }
+      // 即使发送端 streamId 碰巧命中，也必须用权威 mid 再验一次：
+      // 实测接收端 stream.id 会重生成，单靠它改挂仍可能把摄像头塞进观看窗。
+      var map = this._midMap[peerId] || {};
+      if (this.shareMode === 'dual' && map.screen
+          && !this._streamHasMid(peerId, picked, map.screen)) {
+        this._log('✗ streamId 命中但 mid 不符，拒绝改挂',
+          'screenMid=' + map.screen, 'streamId=' + (picked.id || ''));
+        return false;
+      }
       var v = document.getElementById('ss-stage-video');
       if (v && v.srcObject === picked) return true;   // 已经是它，不用动
       this._screenStreamId = picked.id || '';
@@ -1078,8 +1168,14 @@
      * 只要 owner 还没确认就先缓存并返回 false，让 mesh 暂时按普通轨渲染，
      * 等权威 screen-state 到达再复核搬运。
      */
-    onTrack: function (stream, peerId, trackId, mid) {
+    onTrack: function (stream, peerId, trackId, mid, transceiver) {
       if (!stream || !peerId) return false;
+      // 音频轨不参与视频分流，也不能计入「第几条视频轨」。
+      // 之前这里没拦住音频：教师麦克风轨一到就把 _rxVideoCount 顶到 2，
+      // 结构判定立刻把摄像头当屏幕；同时 mesh 会把 audio-only 流塞进 <video>，
+      // 表现就是「共享区空、教师摄像头也空」。这是本次回归的直接成因之一。
+      var vt0 = (stream.getVideoTracks && stream.getVideoTracks()[0]) || null;
+      if (!vt0) return false;
       var knownRole = this._peerRole(peerId);
       mid = mid || '';
       // 每来一条远端视频轨先计数。发送端发布顺序固定：先摄像头 localStream、后屏幕
@@ -1094,11 +1190,23 @@
       // 同步保存 mid 元数据：mid 是 SDP 协商值，收发两端一致；bindings 到达后
       // 可据此在已收到的所有流里精确重挑，不受 ontrack / 信令先后顺序影响。
       this._rxMeta[peerId] = this._rxMeta[peerId] || [];
+      // 去重键必须是「流 + 轨」，不能只按 stream：两条视频轨共用同一个 remote stream
+      // 对象时，按 stream 去重会把第二条（往往是屏幕轨）连同它的 mid 一起丢掉。
       var seenMid = false;
       for (var mi = 0; mi < this._rxMeta[peerId].length; mi++) {
-        if (this._rxMeta[peerId][mi].stream === stream) { seenMid = true; break; }
+        var meta = this._rxMeta[peerId][mi];
+        if (!meta || meta.stream !== stream) continue;
+        if (meta.videoTrack === vt0
+            || (!meta.videoTrack && !vt0 && meta.trackId === (trackId || ''))) {
+          seenMid = true; break;
+        }
       }
-      if (!seenMid) this._rxMeta[peerId].push({ stream: stream, mid: mid, trackId: trackId || '' });
+      if (!seenMid) {
+        this._rxMeta[peerId].push({
+          stream: stream, mid: mid, trackId: trackId || '', idx: vidx,
+          videoTrack: vt0, transceiver: transceiver || null
+        });
+      }
       var streamId = '';
       try { streamId = stream.id || ''; } catch (e0) { /* 老浏览器无 id */ }
       var camMap = this.cameraStreamIds[peerId] || {};
@@ -1111,21 +1219,27 @@
 
       // ① 权威 mid 判定（dual 模式首选）：mid 是 SDP 协商产物，两端读到同一个值，
       //    不依赖 track.id / stream.id / 发布顺序，两条 m-line 的顺序颠倒也不影响。
-      var binding = this._midMap[peerId];
+      // PC 重建后旧 mid 可能已互换，stale 期间一律当「没有权威映射」处理：
+      // 先让摄像头正常进格子，等新的 screen:bind 到了再按新 mid 挂屏幕。
+      var binding = this._midStale[peerId] ? null : this._midMap[peerId];
+      // 用当前 mid 而不是 ontrack 快照：个别路径下 transceiver.mid 是稍后才分配的。
+      var liveMid = mid || this._midOfStream(peerId, stream, vt0);
       var isScreen = false;
       var why = '';
-      if (binding && mid && binding.screen && mid === binding.screen) {
+      if (binding && liveMid && binding.screen && liveMid === binding.screen) {
         isScreen = true; why = 'mid=screen(权威)';
-      } else if (binding && mid && binding.camera && mid === binding.camera) {
-        this._log('ontrack#' + vidx, 'peer=' + peerId, 'mid=' + mid,
+      } else if (binding && liveMid && binding.camera && liveMid === binding.camera) {
+        this._log('ontrack#' + vidx, 'peer=' + peerId, 'mid=' + liveMid,
           '→ mid=camera，放行给视频格子');
         try { this.cameraStreamIds[peerId] = camMap; camMap[streamId] = true; } catch (e4) {}
         return false;
       }
 
-      // ② 旧兼容判据：仅在 dual 映射不存在（旧服务端/旧教师端）或无 mid 时启用。
-      //    trackId / streamId 跨端实测不可靠，结构判定只在「本次还没挂上任何流」时兜底。
-      if (!isScreen && !(binding && mid)) {
+      // ② 旧兼容判据：dual 且有 mid 时**禁止**结构兜底。之前「第 2 条轨就是屏幕」
+      //    会把「先共享后开摄像头」的摄像头挂进观看窗；mid 已存在却不用，属于倒退。
+      //    只有真正拿不到 mid（无 mid 浏览器 / 旧端）才退回结构判定。
+      var allowStructural = (this.shareMode !== 'dual') || (!liveMid && !binding);
+      if (!isScreen && !(binding && liveMid) && allowStructural) {
         if (this.screenTrackId && trackId && trackId === this.screenTrackId) {
           isScreen = true; why = 'trackId';
         }
@@ -1137,7 +1251,8 @@
         }
       }
       this._log('ontrack#' + vidx, 'peer=' + peerId,
-        'mid=' + (mid || '(空)'), '映射=' + (binding ? (binding.camera + '/' + binding.screen) : '(无)'),
+        'mid=' + (liveMid || '(空)') + (liveMid !== mid ? '(回读)' : ''),
+        '映射=' + (binding ? (binding.camera + '/' + binding.screen) : '(无)'),
         'trackId=' + (trackId || '(空)'), '期望=' + (this.screenTrackId || '(无)'),
         'streamId=' + (streamId || '(空)'),
         'owner=' + (isOwner ? '是' : (this.screenOwner || '(未定)')),
@@ -1145,16 +1260,19 @@
 
       if (!isScreen) {
         // dual 模式下 mid 映射还没到：按 mid 暂存，bindings 到达后精确重挑。
-        if (this.shareMode === 'dual' && mid && !binding) {
+        if (this.shareMode === 'dual' && liveMid && !binding) {
           this.pendingByMid[peerId] = this.pendingByMid[peerId] || {};
-          this.pendingByMid[peerId][mid] = stream;
-          this._log('→ mid 映射未到达，按 mid 暂存', 'mid=' + mid);
+          this.pendingByMid[peerId][liveMid] = stream;
+          this._log('→ mid 映射未到达，按 mid 暂存', 'mid=' + liveMid);
           return false;
         }
-        // 旧路径：结构上已像屏幕轨但 screen-state 还没到，先记账待复核
+        // 旧路径：结构上已像屏幕轨但 screen-state 还没到，先记账待复核。
+        // 这里必须同时登记为摄像头候选：原来漏登记，后面 screen-state 的 _isCam()
+        // 会放行这条其实是摄像头的流，把它挂进共享窗。
         if (vidx >= 2 && !this.screenOwner) {
+          try { this.cameraStreamIds[peerId] = camMap; camMap[streamId] = true; } catch (e5) {}
           this.pendingScreenStreams[peerId] = stream;
-          this._log('→ 疑似屏幕轨但共享者未定，暂存待信令复核');
+          this._log('→ 疑似屏幕轨但共享者未定，暂存待信令复核（已登记候选）');
           return false;
         }
         try {
@@ -1172,6 +1290,36 @@
       return true;
     },
 
+    /**
+     * mesh 是否应把这条流渲染到摄像头格子。
+     *
+     * <p>ontrack 返回 false 只代表「不是屏幕」，但共享模块可能只是「还没拿到 mid、
+     * 先按 mid 暂存」。这类流若被 mesh 当摄像头渲染，会把教师摄像头格子覆盖成屏幕；
+     * 等 bind 到达再把屏幕搬进观看窗、清掉格子，摄像头就永久空了。</p>
+     */
+    shouldRenderInCameraTile: function (peerId, stream) {
+      if (!stream) return false;
+      try {
+        if (!stream.getVideoTracks || !stream.getVideoTracks().length) return false;
+      } catch (e) { return false; }
+      if (this.pendingScreenStreams[peerId] === stream) return false;
+      var pending = this.pendingByMid[peerId] || {};
+      var keys = Object.keys(pending);
+      for (var i = 0; i < keys.length; i++) {
+        if (pending[keys[i]] !== stream) continue;
+        // 没有 bind 时无法百分百区分：按发送顺序，第 1 条视频轨当摄像头放行，
+        // 第 2 条起按屏幕候选拦下，避免把摄像头格子也一起清空（两边全黑）。
+        var metas = this._rxMeta[peerId] || [];
+        for (var j = 0; j < metas.length; j++) {
+          if (metas[j] && metas[j].stream === stream) return (metas[j].idx || 1) <= 1;
+        }
+        return true;
+      }
+      var map = this._midStale[peerId] ? null : this._midMap[peerId];
+      if (map && map.screen && this._streamHasMid(peerId, stream, map.screen)) return false;
+      return true;
+    },
+
     /** peer connection 重建时复位该 peer 的接收计数与已挂流，避免结构判定错位 */
     onPeerClosed: function (peerId) {
       if (!peerId) return;
@@ -1180,7 +1328,16 @@
       delete this._rxMeta[peerId];
       delete this.pendingByMid[peerId];
       delete this._screenTx[peerId];
-      delete this._midMap[peerId];
+      // 注意：_midMap[peerId] 不能在这里删。它是服务端 screen:bind 下发、按整轮共享
+      // 生效的权威语义映射，不属于某一条 PC。PC 重建后 mid 往往不变，教师端
+      // _syncBindings() 会因去重不再重发；本地一删就再也拿不到映射，只能靠结构兜底，
+      // 结果把摄像头挂进共享窗。这里只清「随 PC 失效」的接收缓存。
+      // 但旧映射不能立刻拿来判新 PC：mid 编号可能在重建后互换，先标记 stale，
+      // 收到新的 screen:bind 再洗白，避免「摄像头 mid 恰好等于旧 screen mid」被误挂。
+      this._midStale[peerId] = true;
+      // 教师侧：该 peer 的 PC 被重建过 → 标记 dirty，协商回 stable 后单独重发它那一条
+      // bind。即使 mid 没变也要发，否则学生端 stale 永远洗不白。
+      if (this.sharing && this.shareMode === 'dual') this._bindDirty[peerId] = true;
       delete this.cameraStreamIds[peerId];
       delete this.pendingScreenStreams[peerId];
       if (this._screenStreamId && this.screenOwner === peerId) {
@@ -1256,16 +1413,39 @@
       }
     },
 
-    _attachStream: function (peerId, stream) {
+    _attachStream: function (peerId, stream, videoTrack) {
+      // 只有带视频轨的流才允许进观看窗：audio-only 流挂进 <video> 会表现为「窗口空白」，
+      // 同时还会被误当成屏幕流去清摄像头格子。
+      var stageStream = stream;
+      var only = videoTrack || null;
+      // 两条视频轨共用同一个 remote MediaStream 时，<video srcObject=stream> 只会渲染
+      // 流里的第一条轨（通常是摄像头）。这种情况必须只取屏幕那条轨重组一个流，
+      // 否则「共享窗显示摄像头」会一直复现。
+      if (only && stream && stream.getVideoTracks
+          && stream.getVideoTracks().length > 1) {
+        try { stageStream = new MediaStream([only]); } catch (eMix) { stageStream = stream; }
+      }
+      var hasVideo = false;
+      try {
+        hasVideo = !!(stageStream && stageStream.getVideoTracks
+          && stageStream.getVideoTracks().length);
+      } catch (e) {}
+      if (!hasVideo) {
+        this._log('✗ 拒绝把无视频轨的流挂到观看窗', 'peer=' + (peerId || '-'));
+        return;
+      }
       var self = this;
       var stage = this._ensureStage(null);
       if (!stage) return;
       var v = document.getElementById('ss-stage-video');
       var empty = document.getElementById('ss-stage-empty');
       if (!v) return;
-      // 幂等：同一条流重复 ontrack（重协商常见）不要再挂一次，否则事件监听会叠加
-      if (v.srcObject === stream && v.readyState >= 2) return;
-      try { v.srcObject = stream; } catch (e) {
+      // 幂等：同一条流 / 同一条轨重复 ontrack（重协商常见）不要再挂一次，否则事件监听会叠加
+      if (v.srcObject === stageStream && v.readyState >= 2) return;
+      if (only && v.srcObject && v.srcObject.getVideoTracks
+          && v.srcObject.getVideoTracks().length === 1
+          && v.srcObject.getVideoTracks()[0] === only) return;
+      try { v.srcObject = stageStream; } catch (e) {
         this._log('✗ 挂载屏幕流失败', (e && e.message) || e);
         return;
       }
@@ -1292,7 +1472,7 @@
         });
       }
       // 老师在系统 picker 里点「停止共享」时轨会 ended：不等信令先回到占位态
-      (stream.getTracks ? stream.getTracks() : []).forEach(function (t) {
+      (stageStream.getTracks ? stageStream.getTracks() : []).forEach(function (t) {
         if (t && typeof t.addEventListener === 'function') {
           t.addEventListener('ended', function () {
             if (self.screenOwner === peerId) self._detachStream();
@@ -1381,10 +1561,8 @@
       var bind = this._midMap[this.screenOwner] || {};
       var curMid = '-';
       if (v && v.srcObject) {
-        var metas = this._rxMeta[this.screenOwner] || [];
-        for (var mq = 0; mq < metas.length; mq++) {
-          if (metas[mq].stream === v.srcObject) { curMid = metas[mq].mid || '(空)'; break; }
-        }
+        // 回读 transceiver.mid：诊断条必须显示「当前真实 mid」，不能是 ontrack 时的旧快照
+        curMid = this._midOfStream(this.screenOwner, v.srcObject) || '(空)';
       }
       box.textContent = 'owner=' + owner + '  peers=' + peerIds.length + '  连接=' + pst
         + '  mode=' + (this.shareMode || 'add')
@@ -1412,13 +1590,27 @@
       var list = this._rxStreams[this.screenOwner] || [];
       if (list.length < 2) return;                   // 只有一条流，没得换
       var other = null;
+      var map = this._midMap[this.screenOwner] || {};
+      // 优先挑 mid 权威指定的屏幕流；没有映射时才退回「另一条」。
+      // 之前盲选另一条，在「先共享后开摄像头」时会从摄像头黑帧换到另一条摄像头，
+      // 看起来像自愈没生效，实际是换错了对象。
       for (var i = 0; i < list.length; i++) {
-        if (list[i] && list[i] !== v.srcObject) { other = list[i]; break; }
+        var s = list[i];
+        if (!s || s === v.srcObject) continue;
+        if (map.screen && this._streamHasMid(this.screenOwner, s, map.screen)) {
+          other = s; break;
+        }
+      }
+      if (!other) {
+        for (var j = 0; j < list.length; j++) {
+          if (list[j] && list[j] !== v.srcObject) { other = list[j]; break; }
+        }
       }
       if (!other) return;
       this._autoHealed = true;
       this._screenStreamId = other.id || '';
-      this._log('⚠ 画面全黑（亮度 ' + br + '），自动改挂另一条视频轨');
+      this._log('⚠ 画面全黑（亮度 ' + br + '），自动改挂视频轨',
+        map.screen ? ('mid=' + map.screen) : '(无权威 mid，回退另一条)');
       this._attachStream(this.screenOwner, other);
     },
 
