@@ -896,7 +896,14 @@
             var midReject = this.shareMode === 'dual' && mapForCheck.screen && !midHit;
             if (!midReject && (midHit || !this._isCam(cachedStreamId))) {
               this._screenStreamId = cachedStreamId;
-              this._attachStream(msg.userId, cached);
+              var cachedTrack = null;
+              var cachedMetas = this._rxMeta[msg.userId] || [];
+              for (var cm = 0; cm < cachedMetas.length; cm++) {
+                if (cachedMetas[cm] && cachedMetas[cm].stream === cached) {
+                  cachedTrack = cachedMetas[cm].videoTrack || null; break;
+                }
+              }
+              this._attachStream(msg.userId, cached, cachedTrack);
               this._hideFromCameraTile(msg.userId, cached);
               this._log('✓ 用暂存的屏幕流补挂到观看窗',
                 'streamId=' + cachedStreamId, 'midHit=' + midHit);
@@ -1020,6 +1027,9 @@
         if (!liveMid || liveMid !== map.screen) continue;
         var v = document.getElementById('ss-stage-video');
         if (v && v.srcObject === it.stream) return true;
+        if (v && it.videoTrack && v.srcObject && v.srcObject.getVideoTracks
+            && v.srcObject.getVideoTracks().length === 1
+            && v.srcObject.getVideoTracks()[0] === it.videoTrack) return true;
         this._screenStreamId = it.stream.id || '';
         this._ensureStage(null);
         this._attachStream(ownerId, it.stream, it.videoTrack);
@@ -1111,7 +1121,8 @@
       var v = document.getElementById('ss-stage-video');
       if (v && v.srcObject === picked) return true;   // 已经是它，不用动
       this._screenStreamId = picked.id || '';
-      this._attachStream(peerId, picked);
+      var pickedTrack = (picked.getVideoTracks && picked.getVideoTracks()[0]) || null;
+      this._attachStream(peerId, picked, pickedTrack);
       this._hideFromCameraTile(peerId, picked);
       this._log('✓ 复核命中：按权威 streamId 改挂屏幕流', 'streamId=' + (picked.id || ''));
       return true;
@@ -1285,7 +1296,7 @@
       // 确认是屏幕轨：挂到独立观看窗（不进视频格子）
       this._screenStreamId = streamId;
       this._ensureStage(null);
-      this._attachStream(peerId, stream);
+      this._attachStream(peerId, stream, vt0);
       this._applyViewerVisibility(peerId);
       return true;
     },
@@ -1561,8 +1572,19 @@
       var bind = this._midMap[this.screenOwner] || {};
       var curMid = '-';
       if (v && v.srcObject) {
-        // 回读 transceiver.mid：诊断条必须显示「当前真实 mid」，不能是 ontrack 时的旧快照
-        curMid = this._midOfStream(this.screenOwner, v.srcObject) || '(空)';
+        // 回读 transceiver.mid：诊断条必须显示「当前真实 mid」，不能是 ontrack 时的旧快照。
+        // 观看窗可能挂的是「只含屏幕轨」的重组流，所以要按 videoTrack 反查 meta。
+        var stageTrack = (v.srcObject.getVideoTracks && v.srcObject.getVideoTracks()[0]) || null;
+        var dmetas = this._rxMeta[this.screenOwner] || [];
+        for (var dm = 0; dm < dmetas.length; dm++) {
+          if (dmetas[dm] && stageTrack && dmetas[dm].videoTrack === stageTrack) {
+            curMid = this._midOfStream(this.screenOwner, dmetas[dm].stream, stageTrack) || '(空)';
+            break;
+          }
+        }
+        if (curMid === '-') {
+          curMid = this._midOfStream(this.screenOwner, v.srcObject) || '(空)';
+        }
       }
       box.textContent = 'owner=' + owner + '  peers=' + peerIds.length + '  连接=' + pst
         + '  mode=' + (this.shareMode || 'add')
@@ -1611,7 +1633,8 @@
       this._screenStreamId = other.id || '';
       this._log('⚠ 画面全黑（亮度 ' + br + '），自动改挂视频轨',
         map.screen ? ('mid=' + map.screen) : '(无权威 mid，回退另一条)');
-      this._attachStream(this.screenOwner, other);
+      var otherTrack = (other.getVideoTracks && other.getVideoTracks()[0]) || null;
+      this._attachStream(this.screenOwner, other, otherTrack);
     },
 
     /**
