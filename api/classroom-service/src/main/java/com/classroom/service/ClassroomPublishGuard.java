@@ -20,8 +20,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <tr><td>SCHEDULED / READY / CLOSED / CANCELLED</td><td>禁</td><td>可发布</td></tr>
  * </table>
  *
- * <p><b>屏幕共享例外（2026-11-30）</b>：{@code screen-state} 是教师单向教学投屏，
- * 即使课堂 LIVE 也只允许 teacher 发布，管理员/学生一律拒绝；PAUSED 时同样禁止。</p>
+ * <p><b>屏幕共享例外（2026-11-30 / 2026-12-01）</b>：{@code screen-state} 是教师单向教学投屏，
+ * {@code screen:bind} 是它的 per-peer mid 映射单播。两者即使课堂 LIVE 也只允许 teacher
+ * 发布，管理员/学生一律拒绝；PAUSED 时同样禁止。</p>
  *
  * <p><b>控制类消息例外</b>：开课/暂停/恢复/下课、全员禁言、举手批准、白板授权与保存、
  * 移出成员、点名等属于「课堂控制」而非课堂内容信息，且只认教师/管理员/system 身份。
@@ -46,7 +47,7 @@ public class ClassroomPublishGuard {
     );
 
     /** 仅教师可发布的媒体状态消息：学生/管理员伪造也拦在信令入口。 */
-    private static final Set<String> TEACHER_ONLY_TYPES = Set.of("screen-state");
+    private static final Set<String> TEACHER_ONLY_TYPES = Set.of("screen-state", "screen:bind");
 
     private final ClassroomMapper classroomMapper;
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
@@ -87,7 +88,8 @@ public class ClassroomPublishGuard {
         boolean staff = isStaff(role);
         if (CONTROL_TYPES.contains(t)) return staff;
         String status = statusOf(scheduleId);
-        // 屏幕共享是教师单向教学投屏：即使课堂 LIVE，学生/管理员也不得发布 screen-state。
+        // 屏幕共享是教师单向教学投屏：即使课堂 LIVE，学生/管理员也不得发布
+        // screen-state / screen:bind。
         if (TEACHER_ONLY_TYPES.contains(t)) {
             return RoleConst.isTeacher(role) && !"PAUSED".equals(status);
         }

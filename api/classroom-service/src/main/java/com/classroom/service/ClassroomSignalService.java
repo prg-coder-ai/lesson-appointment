@@ -23,7 +23,8 @@ import java.util.Map;
  * </ol>
  *
  * <p>已知类型：hand（举手）/ hand:approve（批准开麦）/ mute-all（全员禁言）/ cam-state（摄像头状态）/
- * chat（聊天，服务端强制禁言拦截）/ wb:grant（白板协作授权）/ screen-state（屏幕共享，仅教师发布）。
+ * chat（聊天，服务端强制禁言拦截）/ wb:grant（白板协作授权）/ screen-state（屏幕共享，仅教师发布）/
+ * screen:bind（per-peer mid 映射，仅教师发布、只单播目标学生）/ screen:resync（请教师重发）。
  * 未知类型由 handler 兜底转发。</p>
  */
 @Slf4j
@@ -61,7 +62,7 @@ public class ClassroomSignalService {
 
     private static final java.util.Set<String> KNOWN = java.util.Set.of(
             "hand", "hand:approve", "mute-all", "cam-state", "chat", "wb:grant", "screen-state",
-            "screen:resync");
+            "screen:bind", "screen:resync");
 
     public void handleIncoming(String scheduleId, String userId, String role, String payload, String sessionId) {
         try {
@@ -77,6 +78,7 @@ public class ClassroomSignalService {
                 case "chat" -> handleChat(scheduleId, userId, role, node);
                 case "wb:grant" -> handleWbGrant(scheduleId, role, node);
                 case "screen-state" -> handleScreenState(scheduleId, userId, role, node);
+                case "screen:bind" -> handleScreenBind(scheduleId, userId, role, node);
                 case "screen:resync" -> handleScreenResync(scheduleId, userId, node);
                 default -> registry.broadcastSignalExcept(scheduleId, payload, sessionId);
             }
@@ -245,6 +247,78 @@ public class ClassroomSignalService {
         teachingSession.appendEvent(scheduleId, "screen:state", Map.of("userId", userId, "on", false));
     }
 
+    /**
+     * 教师把某个 peer 的 mid 映射单播给它。
+     *
+     * <p>以前 bindings 随 screen-state 全房广播，一个学生刷新引发的重协商会让所有学生
+     * 都去复核 / 重挂流，表现为「一端刷新，其他端的画面也跟着闪」。现在只做三件事：
+     * 教师身份复核、合并进权威 bindings（供迟到/刷新者补发）、只发给 to 指定的人。</p>
+     */
+    private void handleScreenBind(String scheduleId, String userId, String role, JsonNode node) {
+        if (!RoleConst.isTeacher(role)) {
+            log.warn("screen:bind 被拒（非教师）: scheduleId={}, userId={}, role={}", scheduleId, userId, role);
+            return;
+        }
+        String to = node.path("to").asText("");
+        if (to.isEmpty() || to.equals(userId)) return;
+        ClassroomLiveState.ScreenShareState current = liveState.screenShare(scheduleId);
+        if (current == null || !userId.equals(current.getUserId())) return;   // 不是当前共享者
+        String epoch = node.path("epoch").asText("");
+        if (!epoch.isEmpty() && !epoch.equals(current.getEpoch())) return;   // 上一轮的迟到映射
+        int seq = node.path("seq").asInt(0);
+        if (seq <= 0 || seq < current.getSeq()) return;                      // 旧版本不能覆盖
+        String camera = node.path("camera").asText("");
+        String screen = node.path("screen").asText("");
+        if (screen.isEmpty()) return;                                        // 没有屏幕 m-line
+        String bindings = mergeBinding(current.getBindings(), to, camera, screen);
+        liveState.updateScreenBindings(scheduleId, seq, bindings);
+        String msg = screenBindMsg(userId, to, epoch.isEmpty() ? current.getEpoch() : epoch,
+                seq, camera, screen);
+        registry.sendSignalToUser(scheduleId, to, msg);
+        log.info("screen:bind: scheduleId={}, from={}, to={}, camera={}, screen={}, seq={}",
+                scheduleId, userId, to, camera, screen, seq);
+    }
+
+    /** 合并单个 peer 的 mid 映射进权威数组；新项覆盖同 peerId 的旧项。 */
+    private String mergeBinding(String raw, String peerId, String camera, String screen) {
+        com.fasterxml.jackson.databind.node.ArrayNode arr = objectMapper.createArrayNode();
+        try {
+            JsonNode parsed = objectMapper.readTree(raw == null ? "" : raw);
+            if (parsed != null && parsed.isArray()) {
+                for (JsonNode item : parsed) {
+                    if (item != null && item.isObject()
+                            && !peerId.equals(item.path("peerId").asText(""))) arr.add(item);
+                }
+            }
+        } catch (Exception e) {
+            // 权威态里的 bindings 损坏：以本次单播为起点重建，不让坏数据阻断共享
+        }
+        com.fasterxml.jackson.databind.node.ObjectNode item = arr.addObject();
+        item.put("peerId", peerId);
+        item.put("camera", camera);
+        item.put("screen", screen);
+        try {
+            return objectMapper.writeValueAsString(arr);
+        } catch (Exception e) {
+            return "[]";
+        }
+    }
+
+    /** 从权威 bindings 里取指定用户的那一条；没有 mid 时返回 null。 */
+    private JsonNode bindingFor(String raw, String peerId) {
+        try {
+            JsonNode parsed = objectMapper.readTree(raw == null ? "" : raw);
+            if (parsed == null || !parsed.isArray()) return null;
+            for (JsonNode item : parsed) {
+                if (item != null && item.isObject()
+                        && peerId.equals(item.path("peerId").asText(""))) return item;
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        return null;
+    }
+
     /** 规范化 per-peer mid 映射：只接受数组，重序列化后再拼进下行 JSON，避免注入。 */
     private String normalizeBindings(String raw) {
         if (raw == null || raw.isEmpty()) return "[]";
@@ -313,6 +387,18 @@ public class ClassroomSignalService {
                 + ",\"role\":\"teacher\"}";
     }
 
+    /** per-peer mid 映射：服务端权威单播，客户端按 to 过滤且不弹窗。 */
+    private String screenBindMsg(String from, String to, String epoch, int seq,
+                                 String camera, String screen) {
+        return "{\"type\":\"screen:bind\",\"from\":" + q(from)
+                + ",\"to\":" + q(to)
+                + ",\"epoch\":" + q(epoch == null ? "" : epoch)
+                + ",\"seq\":" + seq
+                + ",\"camera\":" + q(camera == null ? "" : camera)
+                + ",\"screen\":" + q(screen == null ? "" : screen)
+                + ",\"role\":\"teacher\"}";
+    }
+
     /**
      * 开麦授权/撤销的权威消息。
      * {@code reason} 让客户端能给对文案（教师撤回 / 全员静音 / 自己放下手），不必靠猜。
@@ -361,6 +447,14 @@ public class ClassroomSignalService {
                             screen.isWithAudio(), screen.getTrackId(), screen.getStreamId(),
                             screen.getMode(), screen.getEpoch(), screen.getSeq(),
                             screen.getBindings()));
+            // 迟到 / 刷新的学生只补自己那一条 mid 映射，不广播给房间里的其他人。
+            JsonNode bind = bindingFor(screen.getBindings(), userId);
+            if (bind != null && !bind.path("screen").asText("").isEmpty()) {
+                registry.sendSignalToUser(scheduleId, userId,
+                        screenBindMsg(screen.getUserId(), userId, screen.getEpoch(), screen.getSeq(),
+                                bind.path("camera").asText(""), bind.path("screen").asText("")));
+                log.info("screen:bind 补发: scheduleId={}, to={}, seq={}", scheduleId, userId, screen.getSeq());
+            }
         }
     }
 

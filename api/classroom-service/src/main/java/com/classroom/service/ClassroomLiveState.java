@@ -197,6 +197,19 @@ public class ClassroomLiveState {
         return screenShare.get(scheduleId);
     }
 
+    /**
+     * 用教师单播的 {@code screen:bind} 更新权威 mid 映射。
+     *
+     * <p>bindings 是 per-peer 数据，不能随 screen-state 全房广播；服务端保存合并后的
+     * 整份映射，只为「刷新 / 迟到的那个学生」补发他自己的那一条。</p>
+     */
+    public void updateScreenBindings(String scheduleId, int seq, String bindings) {
+        screenShare.computeIfPresent(scheduleId, (key, cur) -> new ScreenShareState(
+                cur.getUserId(), cur.getDisplayName(), cur.isWithAudio(),
+                cur.getTrackId(), cur.getStreamId(), cur.getMode(),
+                cur.getEpoch(), seq, bindings));
+    }
+
     public void clearScreenShare(String scheduleId) {
         screenShare.remove(scheduleId);
     }

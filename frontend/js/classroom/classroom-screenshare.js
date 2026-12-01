@@ -22,6 +22,11 @@
  * 教师先广播 screen-state 再发布媒体，接收端按 peerId 归属把新到的非摄像头流
  * 挂到独立观看窗；ontrack 早于信令时先缓存，信令到达后补挂。
  *
+ * mid 映射的下发（2026-12-01 再修正）：bindings 是 **per-peer** 数据，不能随 screen-state
+ * 全 room 广播——否则一个学生刷新引发的重协商，会让所有学生都去复核映射、重挂流。
+ * 现在 screen-state 只广播「谁在共享 / mode / epoch / seq」，mid 映射走 `screen:bind`
+ * 由教师按 peerId 单播给对应学生；服务端仅向目标用户转发，并在其刷新重进时补发。
+ *
  * 重协商照抄 engine-mesh.js 的 _restorePublishing：
  *   加轨后必须 createOffer 才让对端收到新轨；字典序大的一方发 offer，小的一方
  *   发 rtc-peer-join(rejoin:true) 让对方重建后再发，避免两边同时 offer 造成 glare。
@@ -469,7 +474,10 @@
 
     /**
      * 从每个 PC 的 getTransceivers() 读出摄像头 / 屏幕两条 m-line 的 mid，
-     * 组成 per-peer 映射上报。每个 PC 的 mid 独立编号，学生只取 peerId 等于自己的那项。
+     * 组成 per-peer 映射单播。每个 PC 的 mid 独立编号，学生只收 peerId 等于自己的那项。
+     *
+     * <p>不要再把整份 bindings 塞进 screen-state 广播：那会让无关学生跟着复核 / 重挂，
+     * 表现为「一个学生刷新，其他学生的画面也闪一下」。</p>
      */
     _syncBindings: function () {
       if (!this.sharing || this.shareMode !== 'dual') return;
@@ -512,8 +520,32 @@
       if (next === JSON.stringify(this._bindingsList)) return;
       this._bindingsList = list;
       this.seq++;
-      this._log('✓ mid 映射已确定，上报权威 bindings', 'seq=' + this.seq, next);
-      this._broadcastState(true);
+      this._log('✓ mid 映射已确定，按 peerId 单播 screen:bind', 'seq=' + this.seq, next);
+      this._sendBindings(list);
+    },
+
+    /**
+     * 把每个 peer 自己的 mid 映射单播给它（服务端也只转发给 to 指定的人）。
+     *
+     * <p>seq / epoch 与 screen-state 同源：服务端用它做权威态版本校验，迟到学生由
+     * pushInitialState 补发自己那一条。这里不广播 screen-state，避免无关端重跑
+     * _applyBindings / _recheckByMid，也避免重置别人的 _dismissed。</p>
+     */
+    _sendBindings: function (list) {
+      if (!window.ClassroomWS || !this.ctx || !this.ctx.scheduleId) return;
+      var self = this;
+      var seq = this.seq;
+      var epoch = this.epoch || '';
+      (list || []).forEach(function (b) {
+        if (!b || !b.peerId || !b.screen) return;
+        window.ClassroomWS.sendSignal(self.ctx.scheduleId, {
+          type: 'screen:bind', from: self.ctx.userId, to: b.peerId,
+          epoch: epoch, seq: seq,
+          camera: b.camera || '', screen: b.screen || '', role: 'teacher'
+        });
+        self._log('→ screen:bind 单播', 'to=' + b.peerId.slice(0, 6),
+          'camera=' + (b.camera || '(无)'), 'screen=' + b.screen, 'seq=' + seq);
+      });
     },
 
     /** mid 要等 SDP 协商完成才分配：新建 transceiver 后按 500ms 重试，最多 10 次 */
@@ -711,11 +743,13 @@
         return;
       }
       this._screenStreamIdPub = (this.screenStream && this.screenStream.id) || '';
-      var bindings = on ? JSON.stringify(this._bindingsList || []) : '[]';
+      // bindings 是 per-peer 数据：screen-state 只发布「谁在共享」这一房间级事实，
+      // 具体的 mid 映射由 _sendBindings() 走 screen:bind 单播（字段保留为 [] 兼容旧端）。
+      var bindings = '[]';
       this._log('发送 screen-state', on ? 'on' : 'off',
         'mode=', this.shareMode || 'add',
         'epoch=', this.epoch || '(无)', 'seq=', this.seq,
-        'bindings=', bindings);
+        'bindings=单播(screen:bind)');
       window.ClassroomWS.sendSignal(this.ctx.scheduleId, {
         type: 'screen-state', on: !!on, userId: this.ctx.userId,
         displayName: this.ctx.userName || this.ctx.userId,
@@ -746,6 +780,33 @@
         if (!this._isTeacher() || !this.sharing) return;
         this._log('收到 screen:resync', 'from=' + (msg.from || '(空)'));
         this._republishToPeer(msg.from);
+        return;
+      }
+      // per-peer mid 映射：服务端只单播给 to 指定的人。学生端只更新映射 + 复核已收流，
+      // 不弹窗、不改 _dismissed / viewerVisible，避免一个学生刷新牵连其他人。
+      if (msg.type === 'screen:bind') {
+        var myId = this.ctx && this.ctx.userId;
+        if (!msg.to || msg.to !== myId) return;
+        var bindFrom = msg.from || msg.userId || '';
+        if (!bindFrom || bindFrom === myId) return;
+        if (this._peerRole(bindFrom, msg.role) !== 'teacher') return;
+        if (this.epoch && msg.epoch && msg.epoch !== this.epoch) return;   // 上一轮共享的迟到映射
+        var bindSeq = Number(msg.seq || 0);
+        var oldBind = this._midMap[bindFrom] || {};
+        if (bindSeq < (oldBind.seq || 0)) return;
+        var nextBind = {
+          camera: msg.camera || '', screen: msg.screen || '', seq: bindSeq
+        };
+        if (!nextBind.screen) return;
+        if (nextBind.camera === oldBind.camera && nextBind.screen === oldBind.screen
+            && bindSeq === (oldBind.seq || 0)) return;
+        this._midMap[bindFrom] = nextBind;
+        this._log('✓ 收到 screen:bind 单播', 'from=' + bindFrom.slice(0, 6),
+          'camera=' + (nextBind.camera || '(无)'), 'screen=' + nextBind.screen,
+          'seq=' + bindSeq, 'epoch=' + (msg.epoch || '(无)'));
+        // 只有共享者已确认时才复核；bind 早于 screen-state 时先存映射，
+        // 等 screen-state 到达后由它自己的 _recheckByMid 命中。
+        if (this.screenOwner === bindFrom) this._recheckByMid(bindFrom);
         return;
       }
       if (msg.type !== 'screen-state' || !msg.userId) return;
@@ -840,8 +901,9 @@
     },
 
     /**
-     * 解析服务端下发的 per-peer mid 映射：每个 PC 的 mid 独立编号，
-     * 学生只取 peerId 等于自己 userId 的那一项。seq 更大的覆盖旧的。
+     * 解析旧服务端 / 旧教师端随 screen-state 广播的 per-peer mid 映射（兼容路径）。
+     * 新路径是 screen:bind 单播、在 onSignal 里直接写 _midMap；每个 PC 的 mid
+     * 独立编号，学生只取 peerId 等于自己 userId 的那一项，seq 更大的覆盖旧的。
      */
     _applyBindings: function (msg) {
       if (!msg.bindings) return;
