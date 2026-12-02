@@ -486,6 +486,7 @@
      * 表现为「一个学生刷新，其他学生的画面也闪一下」。</p>
      */
     _syncBindings: function (force) {
+      this._log('syncBindings', force);
       if (!this.sharing || this.shareMode !== 'dual') return;
       var eng = this.engine;
       if (!eng || !eng.peers) return;
@@ -497,6 +498,8 @@
         if (!pc) return;
         var camMid = '', screenMid = '';
         var txs = [];
+        // 读取所有 transceiver，包括旧模式的 replace/add, 新模式的 dual-line, 以及可能的其他 m-line, 例如屏幕轨
+        //getTransceivers() 会返回所有 transceiver，包括 replace/add, 以及 dual-line
         try { txs = pc.getTransceivers ? pc.getTransceivers() : []; } catch (e) { return; }
         var detail = [];
         txs.forEach(function (tx) {
@@ -512,11 +515,13 @@
         probe.push(pid.slice(0, 6) + '{' + detail.join(' | ') + '}');
         if (!screenMid) return;
         list.push({ peerId: pid, camera: camMid, screen: screenMid });
+
       });
       // 诊断：每次读 mid 都打印 transceiver 详情，日志能直接区分
       // 「没有 transceiver」/「有但 mid 还是 null」/「mid 已就绪但没识别为屏幕轨」。
       this._log('读 mid', 'sharing=' + this.sharing, 'mode=' + this.shareMode,
         '重试=' + this._midRetryCount, '有效=' + list.length, probe.join(' ; '));
+        this._log('读 mid', list);
       if (!list.length) {
         this._scheduleMidRetry();
         return;
@@ -578,7 +583,10 @@
       this._midRetryTimer = setTimeout(function () {
         self._midRetryTimer = null;
         self._midRetryCount++;
-        if (!self.sharing || self.shareMode !== 'dual') return;
+        if (!self.sharing || self.shareMode !== 'dual') 
+        { 
+          return;
+        }
         self._syncBindings();
       }, 500);
     },
@@ -1286,7 +1294,12 @@
         'streamId=' + (streamId || '(空)'),
         'owner=' + (isOwner ? '是' : (this.screenOwner || '(未定)')),
         '→ ' + (isScreen ? '屏幕轨(' + why + ')' : '摄像头轨'));
+/*
+[SS] 收到 screen-state on userId=c2e9f8382fdf4cd6a19d7bb199c1d8e0 mode=dual epoch=c2e9f8382fdf4cd6a19d7bb199c1d8e0-1796225087073 seq=1 bindings= trackId=37f6ff61-8546-410c-8c1e-017a227bfce8 streamId=8125d92c-f9a9-4b1d-8b8a-822716b0f89b 新共享=true
+classroom-screenshare.js:1442 [SS] 复核：没有流的 id 与发送端 streamId 一致 期望=8125d92c-f9a9-4b1d-8b8a-822716b0f89b 实际=a813a083
+TBD:ceshi 
 
+*/
       if (!isScreen) {
         // dual 模式下 mid 映射还没到：按 mid 暂存，bindings 到达后精确重挑。
         if (this.shareMode === 'dual' && liveMid && !binding) {
