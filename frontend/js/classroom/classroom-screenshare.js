@@ -718,7 +718,8 @@
           } else if (window.ClassroomWS) {
             window.ClassroomWS.sendSignal(self.ctx.scheduleId, {
               type: 'rtc-peer-join', from: self.ctx.userId,
-              displayName: self.ctx.userName, role: self.ctx.role, rejoin: true
+              displayName: self.ctx.userName, role: self.ctx.role, rejoin: true,
+              to: pid   // 停止共享时重建也只影响这一条 PC
             });
           }
         });
@@ -906,6 +907,7 @@
               }
               this._attachStream(msg.userId, cached, cachedTrack);
               this._hideFromCameraTile(msg.userId, cached);
+              this._restoreCameraTile(msg.userId, mapForCheck.camera, cached);
               this._log('✓ 用暂存的屏幕流补挂到观看窗',
                 'streamId=' + cachedStreamId, 'midHit=' + midHit);
             } else {
@@ -1126,6 +1128,7 @@
       var pickedTrack = (picked.getVideoTracks && picked.getVideoTracks()[0]) || null;
       this._attachStream(peerId, picked, pickedTrack);
       this._hideFromCameraTile(peerId, picked);
+      this._restoreCameraTile(peerId, map.camera, picked);
       this._log('✓ 复核命中：按权威 streamId 改挂屏幕流', 'streamId=' + (picked.id || ''));
       return true;
     },
