@@ -856,7 +856,10 @@
           || (!sigEpoch && (msg.trackId || '') !== (this.screenTrackId || ''));
         if (isNewShare) {
           this._dismissed = false; this._resyncCount = 0; this._autoHealed = false;
-          this._midMap = {}; this._midStale = {}; this.pendingByMid = {}; this._rxMeta = {};
+          // 只清语义映射/暂存，不清 _rxMeta：screen-state 可能晚于 ontrack 到达，
+          // 这里一清就把已经收到的摄像头/屏幕流连同 mid 一起丢掉，后面的
+          // screen:bind 到达时 _recheckByMid() 无 Meta 可查，两个区域都空。
+          this._midMap = {}; this._midStale = {}; this.pendingByMid = {};
         }
         this.epoch = sigEpoch || this.epoch;
         this.seq = msg.seq || this.seq;
@@ -906,6 +909,10 @@
                 }
               }
               this._attachStream(msg.userId, cached, cachedTrack);
+              // 兜底路径一：pendingScreenStreams。屏幕流可能与摄像头格子是同一个
+              // MediaStream 对象，_hideFromCameraTile() 会把 vt-video-* 清空；这里必须
+              // 按 mid=camera 把摄像头流写回，否则共享期间教师摄像头区域一直空白，
+              // 直到停止共享触发重建才恢复。
               this._hideFromCameraTile(msg.userId, cached);
               this._restoreCameraTile(msg.userId, mapForCheck.camera, cached);
               this._log('✓ 用暂存的屏幕流补挂到观看窗',
@@ -1127,6 +1134,9 @@
       this._screenStreamId = picked.id || '';
       var pickedTrack = (picked.getVideoTracks && picked.getVideoTracks()[0]) || null;
       this._attachStream(peerId, picked, pickedTrack);
+      // 兜底路径二：_pickByPublisherStream（发送端 streamId 复核）。同样会在
+      // _hideFromCameraTile() 里清掉摄像头格子，必须紧接着按 mid=camera 恢复；
+      // 只清不补会让「共享时摄像头空、停止共享后摄像头恢复」反复出现。
       this._hideFromCameraTile(peerId, picked);
       this._restoreCameraTile(peerId, map.camera, picked);
       this._log('✓ 复核命中：按权威 streamId 改挂屏幕流', 'streamId=' + (picked.id || ''));
@@ -1239,7 +1249,10 @@
       // 先让摄像头正常进格子，等新的 screen:bind 到了再按新 mid 挂屏幕。
       var binding = this._midStale[peerId] ? null : this._midMap[peerId];
       // 用当前 mid 而不是 ontrack 快照：个别路径下 transceiver.mid 是稍后才分配的。
-      var liveMid = mid || this._midOfStream(peerId, stream, vt0);
+      // 必须先回读 transceiver 的当前 mid，再退回 ontrack 事件快照。
+      // 之前写成 mid || re-read：事件快照可能是重协商前的值，明明 binding.screen
+      // 已是新 mid，却仍拿旧快照比对，导致屏幕轨判不出来、摄像头格子也被候选规则拦掉。
+      var liveMid = this._midOfStream(peerId, stream, vt0) || mid;
       var isScreen = false;
       var why = '';
       if (binding && liveMid && binding.screen && liveMid === binding.screen) {
