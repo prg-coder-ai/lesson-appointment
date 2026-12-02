@@ -678,7 +678,8 @@
       if (window.ClassroomWS) {
         window.ClassroomWS.sendSignal(this.ctx.scheduleId, {
           type: 'rtc-peer-join', from: this.ctx.userId,
-          displayName: this.ctx.userName, role: this.ctx.role, rejoin: true
+          displayName: this.ctx.userName, role: this.ctx.role, rejoin: true,
+          to: peerId   // 只重建目标学生那一条 PC，不能让全班都 stale 却拿不到新 bind
         });
       }
     },
@@ -1034,6 +1035,7 @@
         this._ensureStage(null);
         this._attachStream(ownerId, it.stream, it.videoTrack);
         this._hideFromCameraTile(ownerId, it.stream);
+        this._restoreCameraTile(ownerId, map.camera, it.stream);
         this._log('✓ 按权威 mid 挂上屏幕流', 'mid=' + liveMid,
           '快照mid=' + (it.mid || '(空)'), 'seq=' + (map.seq || 0));
         return true;
@@ -1297,6 +1299,8 @@
       this._screenStreamId = streamId;
       this._ensureStage(null);
       this._attachStream(peerId, stream, vt0);
+      this._hideFromCameraTile(peerId, stream);
+      if (binding) this._restoreCameraTile(peerId, binding.camera, stream);
       this._applyViewerVisibility(peerId);
       return true;
     },
@@ -1358,6 +1362,30 @@
         // 否则学生以为共享被取消了。
         this._setStageHint('连接重建中，正在重新接收画面…');
       }
+    },
+
+    /**
+     * 屏幕流搬进观看窗后，把摄像头格子恢复成 mid=camera 的那条流。
+     *
+     * <p>之前 _hideFromCameraTile() 只做「清掉屏幕流」，如果格子早先被屏幕候选占用，
+     * 清完就永久空了；表现为共享窗有画面但教师摄像头格子黑着。</p>
+     */
+    _restoreCameraTile: function (peerId, cameraMid, excludeStream) {
+      if (!peerId || !cameraMid) return;
+      var list = this._rxMeta[peerId] || [];
+      var cam = null;
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        if (!it || !it.stream || it.stream === excludeStream) continue;
+        var m = this._midOfStream(peerId, it.stream, it.videoTrack);
+        if (m === cameraMid) { cam = it.stream; break; }
+      }
+      if (!cam) return;
+      var v = document.getElementById('vt-video-' + peerId);
+      if (!v || v.srcObject === cam) return;
+      v.srcObject = cam;
+      v.style.display = '';
+      this._log('✓ 恢复教师摄像头格子（mid=' + cameraMid + '）');
     },
 
     /**

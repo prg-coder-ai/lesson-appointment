@@ -62,7 +62,7 @@ public class ClassroomSignalService {
 
     private static final java.util.Set<String> KNOWN = java.util.Set.of(
             "hand", "hand:approve", "mute-all", "cam-state", "chat", "wb:grant", "screen-state",
-            "screen:bind", "screen:resync");
+            "screen:bind", "screen:resync", "rtc-peer-join");
 
     public void handleIncoming(String scheduleId, String userId, String role, String payload, String sessionId) {
         try {
@@ -80,6 +80,7 @@ public class ClassroomSignalService {
                 case "screen-state" -> handleScreenState(scheduleId, userId, role, node);
                 case "screen:bind" -> handleScreenBind(scheduleId, userId, role, node);
                 case "screen:resync" -> handleScreenResync(scheduleId, userId, node);
+                case "rtc-peer-join" -> handlePeerJoin(scheduleId, payload, node, sessionId);
                 default -> registry.broadcastSignalExcept(scheduleId, payload, sessionId);
             }
         } catch (Exception e) {
@@ -317,6 +318,23 @@ public class ClassroomSignalService {
             return null;
         }
         return null;
+    }
+
+    /**
+     * WebRTC rejoin：带 {@code to} 时只单播给目标 peer，不带则维持原来的房间广播。
+     *
+     * <p>教师因为某一条 PC 卡住而重建时，必须只让那一个学生拆 PC。若广播 rejoin，
+     * 全班学生都会重建并清空本地 mid 状态，但教师只为一条连接标脏并重发 bind，
+     * 其余学生就会「共享区空、摄像头也可能被重建时序挡掉」。</p>
+     */
+    private void handlePeerJoin(String scheduleId, String payload, JsonNode node, String sessionId) {
+        String to = node.path("to").asText("");
+        if (!to.isEmpty()) {
+            registry.sendSignalToUser(scheduleId, to, payload);
+            log.info("rtc-peer-join 单播: scheduleId={}, to={}", scheduleId, to);
+        } else {
+            registry.broadcastSignalExcept(scheduleId, payload, sessionId);
+        }
     }
 
     /** 规范化 per-peer mid 映射：只接受数组，重序列化后再拼进下行 JSON，避免注入。 */

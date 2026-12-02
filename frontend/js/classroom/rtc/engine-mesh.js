@@ -417,7 +417,8 @@
         if (window.ClassroomWS) {
           window.ClassroomWS.sendSignal(self.ctx.scheduleId, {
             type: 'rtc-peer-join', from: self.ctx.userId,
-            displayName: self.ctx.userName, role: self.ctx.role, rejoin: true
+            displayName: self.ctx.userName, role: self.ctx.role, rejoin: true,
+            to: peerId   // 同上：自动重建也只影响这一条 PC
           });
         }
         return;
