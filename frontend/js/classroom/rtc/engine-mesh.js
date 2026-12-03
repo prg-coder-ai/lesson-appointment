@@ -247,7 +247,12 @@
             try { pc.addTrack(t, ss.screenStream); } catch (e) { /* 已加过或连接已关闭 */ }
           });
         }
-        console.log('[SS] 新 peer', peerId, '建连时下发屏幕画面');
+        // 与共享模块 _log() 同一时间格式（毫秒级）：这条是建连下发屏幕轨的关键时序点，
+        // 不带时间戳会和 [SS] 其余日志对不上，无法判断「轨先到还是信令先到」。
+        var _d = new Date();
+        var _ts = ('0' + _d.getHours()).slice(-2) + ':' + ('0' + _d.getMinutes()).slice(-2)
+          + ':' + ('0' + _d.getSeconds()).slice(-2) + '.' + ('000' + _d.getMilliseconds()).slice(-3);
+        console.log('[SS] ' + _ts + ' 新 peer', peerId, '建连时下发屏幕画面');
       }
     }
     pc.onicecandidate = function (e) {
@@ -292,9 +297,12 @@
       }
       // 屏幕候选（还没拿到 mid / 已在观看窗）不能写进摄像头格子：
       // 写进去会覆盖教师画面，等 bind 到达再清格子，摄像头就永久黑了。
+      // 2026-12-03：必须把 e.track 一并传下去。dual 模式两条 m-line 可能共用同一个
+      // remote MediaStream，只传 stream 的话接收端无法区分本次事件是摄像头还是屏幕，
+      // 会因为「这条流里有屏幕轨」把摄像头也拦在格子外，表现为共享后摄像头空白。
       if (window.ClassroomScreenShare
           && typeof window.ClassroomScreenShare.shouldRenderInCameraTile === 'function'
-          && !window.ClassroomScreenShare.shouldRenderInCameraTile(peerId, stream)) {
+          && !window.ClassroomScreenShare.shouldRenderInCameraTile(peerId, stream, e.track)) {
         self.remoteStreams[peerId] = stream;
         window.RtcTiles.remote(peerId, name, role);
         return;

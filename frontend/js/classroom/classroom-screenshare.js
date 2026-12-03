@@ -1178,10 +1178,17 @@
         if (sid && sid === want) { picked = list[i]; break; }
       }
       if (!picked) {
-        this._log('复核：没有流的 id 与发送端 streamId 一致',
+        // 文案修正：接收端 MediaStream.id 被重生成是 WebRTC 常态，dual 共用
+        // remote stream 时更必然对不上。这条不是错误，只表示「streamId 兜底
+        // 未命中」，权威 mid 路径仍在接管；旧文案让人误判为故障。
+        this._log('streamId 兜底未命中（接收端 id 重生成，属正常）→ 交权威 mid 接管',
           '期望=' + want, '实际=' + list.map(function (s) {
             try { return (s.id || '').slice(0, 8); } catch (e) { return '?'; }
           }).join(','));
+        // 2026-12-03 修正：这里曾注释掉 return false，picked 为 null 时继续往下
+        // 读 picked.id / _streamHasMid(peerId, null, ...) 会抛 TypeError，
+        // 使 screen-state 后续处理链（钳制面/自动重发/诊断）整段中断。
+        // 接收端 stream.id 重生成是常态，匹配不上就该走权威 mid 路径，不要硬挂。
         return false;
       }
       // 即使发送端 streamId 碰巧命中，也必须用权威 mid 再验一次：
@@ -1270,8 +1277,27 @@
       // 之前这里没拦住音频：教师麦克风轨一到就把 _rxVideoCount 顶到 2，
       // 结构判定立刻把摄像头当屏幕；同时 mesh 会把 audio-only 流塞进 <video>，
       // 表现就是「共享区空、教师摄像头也空」。这是本次回归的直接成因之一。
-      var vt0 = (stream.getVideoTracks && stream.getVideoTracks()[0]) || null;
-      if (!vt0) return false;
+      // 2026-12-03 修正：绝不能用 stream.getVideoTracks()[0] 当「本次事件的轨」。
+      // dual 模式两条 m-line 可能把摄像头/屏幕轨归到同一个 remote MediaStream，
+      // 那时 getVideoTracks()[0] 永远是第一条（摄像头）轨：屏幕轨会被误判成摄像头，
+      // _restoreCameraTile 按这个错误轨排除时又把摄像头 meta 一起跳过，
+      // 结果就是「共享后摄像头格子只清不补、停共享重协商后又恢复」。
+      // e.track 只以 id 传进来，这里优先从 transceiver.receiver.track 取回真实轨对象；
+      // 老浏览器没有 transceiver 时按 trackId 在 stream 里找，最后才退回第一条。
+      var vt0 = null;
+      try {
+        vt0 = (transceiver && transceiver.receiver && transceiver.receiver.track) || null;
+      } catch (eT) { vt0 = null; }
+      if (!vt0 && trackId && stream.getTracks) {
+        var allTracks = stream.getTracks();
+        for (var tk = 0; tk < allTracks.length; tk++) {
+          if ((allTracks[tk].id || '') === trackId) { vt0 = allTracks[tk]; break; }
+        }
+      }
+      if (!vt0) vt0 = (stream.getVideoTracks && stream.getVideoTracks()[0]) || null;
+      // 音频轨不参与视频分流：混合流里音频 ontrack 也会带同一个 stream，
+      // 用真实轨的 kind 拦住，避免它覆盖刚挂好的摄像头画面。
+      if (!vt0 || (vt0.kind && vt0.kind !== 'video')) return false;
       var knownRole = this._peerRole(peerId);
       mid = mid || '';
       // 每来一条远端视频轨先计数。发送端发布顺序固定：先摄像头 localStream、后屏幕
@@ -1337,7 +1363,12 @@
       // ② 旧兼容判据：dual 且有 mid 时**禁止**结构兜底。之前「第 2 条轨就是屏幕」
       //    会把「先共享后开摄像头」的摄像头挂进观看窗；mid 已存在却不用，属于倒退。
       //    只有真正拿不到 mid（无 mid 浏览器 / 旧端）才退回结构判定。
-      var allowStructural = (this.shareMode !== 'dual') || (!liveMid && !binding);
+      // 2026-12-03 修正：PC 重建后 _midStale 为真、binding 被当空，dual 模式下若仍
+      // 禁止结构兜底，摄像头轨会连同屏幕轨一起被 pendingByMid 暂存且 mesh 不渲染，
+      // 表现为「共享窗和摄像头格子同时空白」。stale 期间权威映射本就不可信，
+      // 必须按发布顺序（第 1 条摄像头、第 2 条起屏幕）兜底，先保住摄像头画面。
+      var allowStructural = (this.shareMode !== 'dual') || (!liveMid && !binding)
+        || !!this._midStale[peerId];
       if (!isScreen && !(binding && liveMid) && allowStructural) {
         if (this.screenTrackId && trackId && trackId === this.screenTrackId) {
           isScreen = true; why = 'trackId';
@@ -1364,7 +1395,13 @@ TBD:ceshi
 */
       if (!isScreen) {
         // dual 模式下 mid 映射还没到：按 mid 暂存，bindings 到达后精确重挑。
-        if (this.shareMode === 'dual' && liveMid && !binding) {
+        // 第 1 条视频轨按发送顺序一定是摄像头（dual 的屏幕是第 2 条 m-line），
+        // 绝不能进 pendingByMid：进去后 shouldRenderInCameraTile 会把它当屏幕候选
+        // 拦下，摄像头格子就空了。实测共享前 ontrack#1 mid=1 owner=(未定) 被误存即此因。
+        // 「先共享后开摄像头」时第 1 条确实是屏幕轨，但那时 owner 已定、权威 bind
+        // 会到，由 mid 判定兜底，不依赖这里的暂存。
+        if (this.shareMode === 'dual' && liveMid && !binding
+            && vidx >= 2) {
           this.pendingByMid[peerId] = this.pendingByMid[peerId] || {};
           this.pendingByMid[peerId][liveMid] = stream;
           this._log('→ mid 映射未到达，按 mid 暂存', 'mid=' + liveMid);
@@ -1393,7 +1430,11 @@ TBD:ceshi
       // 此处 liveMid 已确认等于 binding.screen，vt0 就是屏幕那条轨；按轨排除
       // 才能在两条 m-line 共用同一 remote MediaStream 时保住摄像头格子。
       this._hideFromCameraTile(peerId, stream, vt0);
-      if (binding) this._restoreCameraTile(peerId, binding.camera, stream, vt0);
+      // 2026-12-03 兜底：教师摄像头 mid 可能还没上报（binding.camera 为空），
+      // 此时若跳过恢复，共用 stream 的格子被清后要等下一次 ontrack 才补得回来，
+      // 表现就是「共享后摄像头空一会儿甚至一直空」。传空 cameraMid 让内部按
+      // 「非屏幕轨」挑一条恢复，bind 到达后带正确 mid 的复核会再纠正一次。
+      this._restoreCameraTile(peerId, (binding && binding.camera) || '', stream, vt0);
       this._applyViewerVisibility(peerId);
       return true;
     },
@@ -1405,25 +1446,62 @@ TBD:ceshi
      * 先按 mid 暂存」。这类流若被 mesh 当摄像头渲染，会把教师摄像头格子覆盖成屏幕；
      * 等 bind 到达再把屏幕搬进观看窗、清掉格子，摄像头就永久空了。</p>
      */
-    shouldRenderInCameraTile: function (peerId, stream) {
+    shouldRenderInCameraTile: function (peerId, stream, videoTrack) {
       if (!stream) return false;
       try {
         if (!stream.getVideoTracks || !stream.getVideoTracks().length) return false;
       } catch (e) { return false; }
+      // 2026-12-03 修正：判定必须落到「本次事件的轨」。两条 m-line 共用同一个
+      // remote MediaStream 时，摄像头轨和屏幕轨的 stream 是同一个对象，
+      // 只看 stream 会把摄像头也判成「这条流里有屏幕轨」而拦下 → 共享后摄像头空白。
+      // 第三个参数由 engine-mesh.js 的 ontrack 传入 e.track；老调用点没传时退回
+      // 原来的 stream 级判定，保持兼容。
+      var liveMid = '';
+      if (videoTrack) {
+        try { liveMid = this._midOfStream(peerId, stream, videoTrack); } catch (e0) { liveMid = ''; }
+      }
+      var stale = !!this._midStale[peerId];
+      var map = stale ? null : this._midMap[peerId];
+      // stale 期间没有权威 mid，pendingByMid 可能同时收了摄像头轨。按发布顺序
+      // （第 1 条摄像头、第 2 条起屏幕）放行摄像头，绝不能因为「在暂存表里」就拦掉。
+      if (stale) {
+        var smetas = this._rxMeta[peerId] || [];
+        for (var si = 0; si < smetas.length; si++) {
+          if (smetas[si] && smetas[si].stream === stream
+              && (!videoTrack || !smetas[si].videoTrack
+                  || smetas[si].videoTrack === videoTrack)) {
+            return (smetas[si].idx || 1) <= 1;
+          }
+        }
+        return true;
+      }
+      // 有权威 mid 时按轨精确判：只有本次轨就是屏幕 mid 才拦；摄像头 mid 必须放行。
+      if (videoTrack && liveMid && map && map.screen) {
+        if (liveMid === map.screen) return false;
+        if (map.camera && liveMid === map.camera) return true;
+        return true;   // 未知 mid 也放行，交给 ontrack 的 isScreen 结果兜底
+      }
       if (this.pendingScreenStreams[peerId] === stream) return false;
       var pending = this.pendingByMid[peerId] || {};
       var keys = Object.keys(pending);
       for (var i = 0; i < keys.length; i++) {
         if (pending[keys[i]] !== stream) continue;
-        // 没有 bind 时无法百分百区分：按发送顺序，第 1 条视频轨当摄像头放行，
-        // 第 2 条起按屏幕候选拦下，避免把摄像头格子也一起清空（两边全黑）。
+        // 先按发送顺序兜底：第 1 条视频轨是摄像头，必须放行。之前把这条判断放在
+        // mid 暂存判定之后，而 mid=1 恰好被 onTrack 误存进 pendingByMid，于是
+        // 摄像头被「在暂存表里」这条规则拦下 → 共享前/共享中摄像头格子全空。
         var metas = this._rxMeta[peerId] || [];
         for (var j = 0; j < metas.length; j++) {
-          if (metas[j] && metas[j].stream === stream) return (metas[j].idx || 1) <= 1;
+          if (metas[j] && metas[j].stream === stream
+              && (!videoTrack || !metas[j].videoTrack || metas[j].videoTrack === videoTrack)) {
+            if ((metas[j].idx || 1) <= 1) return true;
+            break;
+          }
         }
+        // 第 2 条起：mid 在暂存表里且不是摄像头 mid → 屏幕候选，拦下。
+        if (videoTrack && liveMid && keys.indexOf(liveMid) >= 0
+            && !(map && map.camera && liveMid === map.camera)) return false;
         return true;
       }
-      var map = this._midStale[peerId] ? null : this._midMap[peerId];
       if (map && map.screen && this._streamHasMid(peerId, stream, map.screen)) return false;
       return true;
     },
@@ -1487,7 +1565,7 @@ TBD:ceshi
      * cam 始终为 null → 格子只清不补。改为按 videoTrack 身份排除，只跳过屏幕那一条轨。</p>
      */
     _restoreCameraTile: function (peerId, cameraMid, excludeStream, excludeVideoTrack) {
-      if (!peerId || !cameraMid) return;
+      if (!peerId) return;
       var list = this._rxMeta[peerId] || [];
       var cam = null;
       var camTrack = null;
@@ -1499,7 +1577,10 @@ TBD:ceshi
         if (excludeVideoTrack && it.videoTrack === excludeVideoTrack) continue;
         if (!excludeVideoTrack && excludeStream && it.stream === excludeStream) continue;
         var m = this._midOfStream(peerId, it.stream, it.videoTrack);
-        if (m === cameraMid) { cam = it.stream; camTrack = it.videoTrack; break; }
+        // cameraMid 为空 = 教师还没上报摄像头 mid：按「排除掉屏幕轨后剩下的那条」
+        // 兜底恢复。不这么做时格子被清后只能等下次 ontrack，共享期间一直空。
+        var isCam = cameraMid ? (m === cameraMid) : !!it.videoTrack;
+        if (isCam) { cam = it.stream; camTrack = it.videoTrack; break; }
       }
       if (!cam) return;
       // 共用 stream 时原流里同时有摄像头和屏幕两条轨，<video> 只渲染第一条，
@@ -1552,7 +1633,14 @@ TBD:ceshi
     _log: function () {
       try {
         var args = Array.prototype.slice.call(arguments);
-        args[0] = '[SS] ' + args[0];
+        // 2026-12-03 补毫秒时间戳：ontrack / screen-state / screen:bind 的到达顺序
+        // 是「信令先到还是轨先到」这类时序竞争的直接证据。console 自带时间精度只到秒，
+        // 部分浏览器折叠日志时不显示时间，无法对齐教师端/学生端两条时间线。
+        // 保留 [SS] 在最前：现有诊断流程靠过滤 [SS] 看全链路，前缀不能破坏。
+        var d = new Date();
+        var ts = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2)
+          + ':' + ('0' + d.getSeconds()).slice(-2) + '.' + ('000' + d.getMilliseconds()).slice(-3);
+        args[0] = '[SS] ' + ts + ' ' + args[0];
         console.log.apply(console, args);
       } catch (e) { /* console 不可用时忽略，不影响课堂 */ }
     },
