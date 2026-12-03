@@ -193,6 +193,18 @@
       return false;   // 引擎未就绪/未进房，调用方按需退回 rejoin
     },
 
+    /**
+     * WS 重连后补发断线窗口丢失的 offer（2026-12-03）。
+     * 与 broadcastJoin 配套：join 只让对端知道我存在，卡在 have-local-offer 的 PC
+     * 还需要把那份 offer 重发一次，对端才会回 answer、协商才能回到 stable。
+     */
+    resendPendingOffers: function () {
+      if (this.engine && typeof this.engine.resendPendingOffers === 'function') {
+        return this.engine.resendPendingOffers();
+      }
+      return false;
+    },
+
     setMicEnabled: function (on) {
       on = !!on;
       // 学生开麦双闸：全员禁言 > 教师授权。授权态由服务端权威下发（mic:grant）。

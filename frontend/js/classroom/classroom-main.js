@@ -345,6 +345,19 @@
             if (window.ClassroomRTC && typeof window.ClassroomRTC.broadcastJoin === 'function') {
               window.ClassroomRTC.broadcastJoin();
             }
+            // 2026-12-03：只补 join 救不回「offer 已生成却在断线窗口被丢弃」的连接——
+            // 那种 PC 停在 have-local-offer，对端收到 join 后仍在等我发 offer。
+            // 把缓存的同一份 SDP 重发出去，对端回 answer 后协商才能回到 stable。
+            if (window.ClassroomRTC && typeof window.ClassroomRTC.resendPendingOffers === 'function') {
+              window.ClassroomRTC.resendPendingOffers();
+            }
+            // screen:bind 也是 signal 通道发的，断线窗口里同样会被静默丢弃。
+            // 教师端主动按权威态重发一次自己那条 bind（seq 递增过服务端版本校验）；
+            // 学生端则由上面的 resync 定时器兜底，两边都能恢复映射。
+            if (window.ClassroomScreenShare
+                && typeof window.ClassroomScreenShare.resendBindAfterReconnect === 'function') {
+              window.ClassroomScreenShare.resendBindAfterReconnect();
+            }
           },
           onError: function (ch) { console.warn('[ClassroomMain] WS 错误', ch); },
           onHeartbeat: function () { /* 心跳保活 */ },

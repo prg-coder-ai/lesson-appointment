@@ -435,6 +435,11 @@
           });
           this._screenTx[pid] = tx;
           this._bindMidListener(pc);
+          // 2026-12-03：主动读一次 + 启动定时重试，不把 mid 上报全押在
+          // signalingstatechange 上。该事件在 WS 断线/重协商路径里可能丢失或不达
+          // stable（见 _bindMidListener 注释），而 mid 早于 stable 就已分配。
+          // 读不到时 _syncBindings 内部会按 500ms×10 次重试，绝不无声放弃。
+          this._syncBindings();
           this._log('peer', pid, '→ dual 模式建立屏幕 m-line，mid 待协商');
         } catch (e2) {
           this._log('✗ peer', pid, 'addTransceiver 失败:', (e2 && e2.message) || e2);
@@ -470,17 +475,21 @@
       return false;
     },
 
-    /** 协商回到 stable 后读取 mid 并上报；同一 PC 只注册一次 */
+    /** 监听协商状态变化读取 mid 并上报；同一 PC 只注册一次 */
     _bindMidListener: function (pc) {
       var self = this;
       if (!pc || pc.__ssMidBound) return;
       pc.__ssMidBound = true;
       try {
         pc.addEventListener('signalingstatechange', function () {
-          if (pc.signalingState !== 'stable' || !self.sharing) return;
+          if (!self.sharing) return;
+          // 2026-12-03 修正：不再只在 stable 时才读 mid。日志实证 offer 在 WS 断线窗口
+          // 丢失后，PC 永久停在 have-local-offer，stable 永不到达；而 mid 其实在
+          // setLocalDescription 时就已经分配好了，读它根本不需要等协商完成。
+          // 死等 stable 导致整段教师端日志一次「读 mid」都没有、screen:bind 永不发出。
           self._syncBindings();
         });
-      } catch (e) { /* 老浏览器无 addEventListener：_forceRenegotiate 后会主动调一次 */ }
+      } catch (e) { /* 老浏览器无 addEventListener：addTransceiver 后主动读一次 + 定时重试 */ }
     },
 
     /**
@@ -552,6 +561,29 @@
     },
 
     /**
+     * WS 重连后补发屏幕共享的权威状态与 bind（2026-12-03）。
+     *
+     * <p>screen-state / screen:bind 都走 signal 通道，断线窗口里被静默丢弃后，
+     * 学生端只知道「有人在共享」却拿不到 mid 映射，共享窗一直空。重连成功后
+     * 教师端按当前权威态重广播一次 state，并把 bind 的 seq 递增（服务端按 seq
+     * 做版本校验，必须大于旧值才会放行），让所有 peer 重新拿到映射。</p>
+     */
+    resendBindAfterReconnect: function () {
+      if (!this.sharing || !this._isTeacher()) return;
+      var self = this;
+      this._broadcastState(true);
+      var list = this._bindingsList || [];
+      if (!list.length) {
+        this._log('重连补发 bind：本地还没有 mid 映射，等 _syncBindings 读出后再发');
+        return;
+      }
+      this.seq++;
+      list.forEach(function (b) { self._bindDirty[b.peerId] = true; });
+      this._log('✓ 重连后补发权威 state + bind', 'seq=' + this.seq, 'peers=' + list.length);
+      this._sendBindings(list);
+    },
+
+    /**
      * 把每个 peer 自己的 mid 映射单播给它（服务端也只转发给 to 指定的人）。
      *
      * <p>seq / epoch 与 screen-state 同源：服务端用它做权威态版本校验，迟到学生由
@@ -565,19 +597,33 @@
       var epoch = this.epoch || '';
       (list || []).forEach(function (b) {
         if (!b || !b.peerId || !b.screen) return;
-        window.ClassroomWS.sendSignal(self.ctx.scheduleId, {
+        var sent = window.ClassroomWS.sendSignal(self.ctx.scheduleId, {
           type: 'screen:bind', from: self.ctx.userId, to: b.peerId,
           epoch: epoch, seq: seq,
           traceId: self._traceId || '',
           camera: b.camera || '', screen: b.screen || '', role: 'teacher'
         });
+        // 2026-12-03：WS 断线窗口里 sendSignal 静默丢弃返回 false。原实现不看返回值
+        // 还照样打「✓ 单播」日志，让人误以为映射已送达；实际学生端永远收不到 bind。
+        // 这里如实打失败，并把该 peer 标脏，等下一次 mid 同步/重连时重发。
+        if (sent === false) {
+          self._bindDirty[b.peerId] = true;
+          self._log('✗ screen:bind 单播失败（WS 未就绪），待重发',
+            'to=' + b.peerId.slice(0, 6), 'seq=' + seq);
+          return;
+        }
         self._log('→ screen:bind 单播', 'to=' + b.peerId.slice(0, 6),
           'camera=' + (b.camera || '(无)'), 'screen=' + b.screen, 'seq=' + seq,
           'trace=' + (self._traceId || '(无)'));
       });
     },
 
-    /** mid 要等 SDP 协商完成才分配：新建 transceiver 后按 500ms 重试，最多 10 次 */
+    /**
+     * 新建 transceiver 后按 500ms 轮询读 mid，最多 10 次。
+     * 2026-12-03：原注释写「要等 SDP 协商完成」，但实测 mid 在 setLocalDescription
+     * 时就有值，且协商可能因 offer 丢失永远停在 have-local-offer。轮询读本地 mid
+     * 不依赖协商结果，是断线场景下仍能发出 bind 的关键。
+     */
     _scheduleMidRetry: function () {
       if (this._midRetryTimer || this._midRetryCount >= 10) {
         if (this._midRetryCount >= 10) {

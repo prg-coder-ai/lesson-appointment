@@ -187,6 +187,35 @@
     return this._broadcastJoin();
   };
 
+  /**
+   * WS 重连后补发断线窗口里被丢弃的 offer（2026-12-03）。
+   *
+   * <p>只补 join 不够：对端收到 join 后按字典序判断，若我是发 offer 的一方，
+   * 它会等我发 offer；而我那份 offer 已经在断线时被丢弃，双方就一直僵着。
+   * 这里重发的是 createOffer 时已生成的 localDescription（同一份 SDP），
+   * 不能重新 createOffer——否则本地已在 have-local-offer，会抛 InvalidStateError。</p>
+   *
+   * <p>PC 已被重建（peers[pid] 不是缓存时的那个）时丢弃旧缓存：新 PC 会由
+   * rejoin → onPeerJoin 正常重新协商，补发旧 SDP 反而会套错会话。</p>
+   */
+  MeshRtcEngine.prototype.resendPendingOffers = function () {
+    var self = this;
+    var pending = this._unsentOffers || {};
+    Object.keys(pending).forEach(function (peerId) {
+      var item = pending[peerId];
+      var pc = self.peers[peerId];
+      if (!item || !pc || item.pc !== pc) { delete pending[peerId]; return; }
+      var sdp = null;
+      try { sdp = pc.localDescription; } catch (e) { /* 已关闭 */ }
+      if (!sdp) { delete pending[peerId]; return; }
+      window.ClassroomWS.sendSignal(self.ctx.scheduleId, {
+        type: 'rtc-offer', from: self.ctx.userId, to: peerId, sdp: sdp
+      });
+      delete pending[peerId];
+      console.log('[RTC] 重连后补发缓存的 offer', peerId);
+    });
+  };
+
   MeshRtcEngine.prototype.onSignal = function (msg) {
     if (!msg || !msg.type) return;
     switch (msg.type) {
@@ -379,9 +408,22 @@
     pc.createOffer()
       .then(function (offer) { return pc.setLocalDescription(offer); })
       .then(function () {
-        window.ClassroomWS.sendSignal(self.ctx.scheduleId, {
+        // 2026-12-03 修正：sendSignal 在 WS 非 OPEN 时静默丢弃并返回 false（ classroom-ws.js
+        // 的 sendSignal）。日志实证：教师 createOffer → setLocalDescription 成功后 WS 断开，
+        // offer 丢失、PC 卡在 have-local-offer，对端永远收不到屏幕 m-line；重连后
+        // broadcastJoin 只补 join 不补 offer，这条 PC 就永久卡死。
+        // 这里检查返回值，把已生成的 offer 缓存下来，WS 重连后原样重发（不是重新
+        // createOffer——本地描述已经在，重发同一份 SDP 即可让对端回 answer）。
+        var sent = window.ClassroomWS.sendSignal(self.ctx.scheduleId, {
           type: 'rtc-offer', from: self.ctx.userId, to: peerId, sdp: pc.localDescription
         });
+        if (sent === false) {
+          self._unsentOffers = self._unsentOffers || {};
+          self._unsentOffers[peerId] = { pc: pc, at: Date.now() };
+          console.warn('[RTC] offer 发送失败（WS 未就绪），已缓存待重连补发', peerId);
+        } else if (self._unsentOffers) {
+          delete self._unsentOffers[peerId];
+        }
       })
       .catch(function (e) { console.warn('[RTC] createOffer failed', e); })
       .then(function () { delete self._offering[peerId]; });
@@ -500,6 +542,9 @@
     // 协商中途被关闭时要清掉在途标记，否则该对端后续所有 _createOffer 都会被挡掉
     if (this._offering) delete this._offering[peerId];
     if (this._pendingOffer) delete this._pendingOffer[peerId];
+    // 2026-12-03：PC 都关了，缓存的 offer 属于旧会话，留着会在重连后补发出去
+    // 套到新会话上（SDP 的 ufrag/ice-pwd 对不上，answer 直接被拒）。
+    if (this._unsentOffers) delete this._unsentOffers[peerId];
     // 重建后接收轨会重新到达：让共享模块把该 peer 的视频轨计数与已挂流复位，
     // 否则「第 2 条视频轨 = 屏幕轨」的结构判定会因为计数不清零而错位。
     if (window.ClassroomScreenShare && typeof window.ClassroomScreenShare.onPeerClosed === 'function') {
