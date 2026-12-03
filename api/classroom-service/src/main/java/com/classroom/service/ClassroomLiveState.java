@@ -187,10 +187,10 @@ public class ClassroomLiveState {
 
     public void setScreenShare(String scheduleId, String userId, String displayName,
                                boolean withAudio, String trackId, String streamId, String mode,
-                               String epoch, int seq, String bindings) {
+                               String epoch, int seq, String bindings, String traceId) {
         screenShare.put(scheduleId,
                 new ScreenShareState(userId, displayName, withAudio, trackId, streamId, mode,
-                        epoch, seq, bindings));
+                        epoch, seq, bindings, traceId));
     }
 
     public ScreenShareState screenShare(String scheduleId) {
@@ -207,7 +207,7 @@ public class ClassroomLiveState {
         screenShare.computeIfPresent(scheduleId, (key, cur) -> new ScreenShareState(
                 cur.getUserId(), cur.getDisplayName(), cur.isWithAudio(),
                 cur.getTrackId(), cur.getStreamId(), cur.getMode(),
-                cur.getEpoch(), seq, bindings));
+                cur.getEpoch(), seq, bindings, cur.getTraceId()));
     }
 
     public void clearScreenShare(String scheduleId) {
@@ -233,10 +233,14 @@ public class ClassroomLiveState {
         // per-peer 的 mid 映射 JSON 数组字符串：[{peerId,camera,mid,screen,mid}]。
         // 每个 PC 的 mid 独立编号，学生只取 peerId 等于自己 userId 的那一项。
         private final String bindings;
+        // 2026-12-03：教师上报的 traceId 随权威态一起保存，迟到/刷新学生补发
+        // screen-state / screen:bind 时也带上，避免补发链路在日志里「断头」。
+        // 不参与任何业务判定，只用于可观测性。
+        private final String traceId;
 
         private ScreenShareState(String userId, String displayName, boolean withAudio,
                                  String trackId, String streamId, String mode,
-                                 String epoch, int seq, String bindings) {
+                                 String epoch, int seq, String bindings, String traceId) {
             this.userId = userId;
             this.displayName = displayName;
             this.withAudio = withAudio;
@@ -246,6 +250,7 @@ public class ClassroomLiveState {
             this.epoch = epoch == null ? "" : epoch;
             this.seq = seq;
             this.bindings = bindings == null ? "" : bindings;
+            this.traceId = traceId == null ? "" : traceId;
         }
 
         public String getUserId() { return userId; }        public String getDisplayName() { return displayName; }
@@ -256,6 +261,7 @@ public class ClassroomLiveState {
         public String getEpoch() { return epoch; }
         public int getSeq() { return seq; }
         public String getBindings() { return bindings; }
+        public String getTraceId() { return traceId; }
     }
 
     // ------------------------------------------------------------------

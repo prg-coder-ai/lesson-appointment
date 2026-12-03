@@ -56,8 +56,10 @@
     _rxVideoCount: {},        // peerId -> 已收到该 peer 的视频轨条数（结构判定用）
     _rxStreams: {},           // peerId -> 收到的全部视频流引用（画面全黑时改挂另一条用）
     _rxMeta: {},              // peerId -> [{stream, mid, trackId}]，mid 是 SDP 协商值、两端一致
-    _midMap: {},              // 共享者 userId -> {camera:mid, screen:mid}（从权威 bindings 取自己那条）
+    _midMap: {},              // 共享者 userId -> {camera:mid, screen:mid, epoch}（从权威 bind 取自己那条）
     _midStale: {},            // peerId -> true：PC 重建后旧 mid 映射不可再用，等新 screen:bind 洗白
+    _traceId: '',             // 本轮共享的跨端追踪 id：教师 bind/state → 服务端校验 → 学生接收共用一条，
+                              // 用来一次定位「发没发 / 服务端丢没丢 / 收没收」；旧端缺省为空，完全兼容
     pendingByMid: {},         // peerId -> {mid: MediaStream}：mid 映射早于媒体/信令时的暂存
     epoch: null,              // 本轮共享的应用层唯一 id，替代 trackId 判定「新一轮」
     seq: 0,                   // 同一 epoch 内 mid 映射的单调递增版本
@@ -375,6 +377,9 @@
       // 双流方案：epoch 是应用层的「本轮共享唯一 id」，服务端与接收端都用它判定新一轮，
       // 不再依赖跨端不可靠的 trackId。seq 随每次 mid 映射更新递增。
       this.epoch = (this.ctx.userId || 'local') + '-' + Date.now();
+      // traceId 带短随机后缀：同一 epoch 内会因 resync 多次重发 bind，靠它区分
+      // 「原始上报」和「重发」，服务端拒绝原因与学生端日志才能对上同一条链路。
+      this._traceId = this.epoch + '-' + Math.random().toString(36).slice(2, 8);
       this.seq = 1;
       this._bindingsList = [];
       this._bindDirty = {};
@@ -563,10 +568,12 @@
         window.ClassroomWS.sendSignal(self.ctx.scheduleId, {
           type: 'screen:bind', from: self.ctx.userId, to: b.peerId,
           epoch: epoch, seq: seq,
+          traceId: self._traceId || '',
           camera: b.camera || '', screen: b.screen || '', role: 'teacher'
         });
         self._log('→ screen:bind 单播', 'to=' + b.peerId.slice(0, 6),
-          'camera=' + (b.camera || '(无)'), 'screen=' + b.screen, 'seq=' + seq);
+          'camera=' + (b.camera || '(无)'), 'screen=' + b.screen, 'seq=' + seq,
+          'trace=' + (self._traceId || '(无)'));
       });
     },
 
@@ -780,6 +787,7 @@
       this._log('发送 screen-state', on ? 'on' : 'off',
         'mode=', this.shareMode || 'add',
         'epoch=', this.epoch || '(无)', 'seq=', this.seq,
+        'trace=' + (this._traceId || '(无)'),
         'bindings=单播(screen:bind)');
       window.ClassroomWS.sendSignal(this.ctx.scheduleId, {
         type: 'screen-state', on: !!on, userId: this.ctx.userId,
@@ -790,6 +798,9 @@
         mode: on ? (this.shareMode || 'add') : '',
         epoch: on ? (this.epoch || '') : '',
         seq: on ? this.seq : 0,
+        // traceId 随权威广播下行：学生端收到 state / bind 时打印同一个值，
+        // 与服务端日志同一条 trace，避免多处 seq/epoch 各自猜是哪一轮。
+        traceId: this._traceId || '',
         bindings: bindings,
         role: 'teacher'
       });
@@ -809,7 +820,26 @@
       if (msg.type === 'screen:resync') {
         if (msg.to && msg.to !== (this.ctx && this.ctx.userId)) return;
         if (!this._isTeacher() || !this.sharing) return;
-        this._log('收到 screen:resync', 'from=' + (msg.from || '(空)'));
+        this._log('收到 screen:resync', 'from=' + (msg.from || '(空)'),
+          'trace=' + (msg.traceId || '(无)'));
+        // 修复：旧逻辑只重建 PC，目标已不在 eng.peers 时 _republishToPeer 直接 return；
+        // 而共享中 mid 通常不变，教师按 peer 增量去重也不重发 bind，学生端 stale
+        // 永远洗不白 → 屏幕区空、摄像头格子也空。先无条件重发当前权威映射（不依赖
+        // PC 存在），seq 递增以通过服务端版本校验，再按原逻辑处理是否需要重建。
+        if (this.shareMode === 'dual') {
+          var mine = (this._bindingsList || []).filter(function (b) {
+            return b && b.peerId === msg.from && b.screen;
+          });
+          if (mine.length) {
+            this.seq++;
+            this._bindDirty[msg.from] = true;
+            this._sendBindings(mine);
+            this._log('✓ resync 直接重发当前 bind（不等 PC 重建）',
+              'to=' + String(msg.from).slice(0, 6), 'seq=' + this.seq);
+          } else {
+            this._log('resync 时还没有该 peer 的 mid 映射，等协商完成后由 _syncBindings 补发');
+          }
+        }
         this._republishToPeer(msg.from);
         return;
       }
@@ -826,7 +856,10 @@
         var oldBind = this._midMap[bindFrom] || {};
         if (bindSeq < (oldBind.seq || 0)) return;
         var nextBind = {
-          camera: msg.camera || '', screen: msg.screen || '', seq: bindSeq
+          camera: msg.camera || '', screen: msg.screen || '', seq: bindSeq,
+          // 记住 bind 所属 epoch：screen-state 新一轮到达时要靠它判断这条映射
+          // 是不是「早到、但仍属于本轮」，不能无条件清掉（清掉后教师去重不再重发）。
+          epoch: msg.epoch || '', traceId: msg.traceId || ''
         };
         if (!nextBind.screen) return;
         var bindUnchanged = nextBind.camera === oldBind.camera
@@ -841,7 +874,8 @@
         }
         this._log('✓ 收到 screen:bind 单播', 'from=' + bindFrom.slice(0, 6),
           'camera=' + (nextBind.camera || '(无)'), 'screen=' + nextBind.screen,
-          'seq=' + bindSeq, 'epoch=' + (msg.epoch || '(无)'));
+          'seq=' + bindSeq, 'epoch=' + (msg.epoch || '(无)'),
+          'trace=' + (msg.traceId || '(无)'));
         // 只有共享者已确认时才复核；bind 早于 screen-state 时先存映射，
         // 等 screen-state 到达后由它自己的 _recheckByMid 命中。
         if (this.screenOwner === bindFrom) this._recheckByMid(bindFrom);
@@ -864,10 +898,28 @@
           || (!sigEpoch && (msg.trackId || '') !== (this.screenTrackId || ''));
         if (isNewShare) {
           this._dismissed = false; this._resyncCount = 0; this._autoHealed = false;
+          // 修复「bind 早于 state 到达」的时序竞争：迟到补发 / WS 重连窗口里
+          // screen:bind 可能先写进 _midMap，随后 screen-state 判定为新共享就把
+          // 它无条件清掉；服务端 bindings 恒为 []、教师又按 peer 增量去重不再
+          // 重发，学生永久拿不到映射，屏幕区与摄像头格子同时空。
+          // 只有「明确同 epoch」的映射才保留，epoch 缺失/不一致仍照旧清，
+          // 避免把上一轮 mid 当成新一轮权威语义（mid 可能在重建后互换）。
+          var savedBind = this._midMap[msg.userId];
+          var keepBind = !!(sigEpoch && savedBind && savedBind.epoch === sigEpoch);
+          this._midMap = {};
+          if (keepBind) {
+            this._midMap[msg.userId] = savedBind;
+            // 同轮 bind 已被服务端接受，说明 mid 是按当前 PC 算出来的，
+            // 这里顺手洗白 stale；否则 onTrack 仍把 binding 当 null，继续两侧空。
+            delete this._midStale[msg.userId];
+            this._log('保留早到的权威 mid 映射（同 epoch）',
+              'screen=' + savedBind.screen, 'seq=' + savedBind.seq,
+              'trace=' + (savedBind.traceId || '(无)'));
+          }
           // 只清语义映射/暂存，不清 _rxMeta：screen-state 可能晚于 ontrack 到达，
           // 这里一清就把已经收到的摄像头/屏幕流连同 mid 一起丢掉，后面的
           // screen:bind 到达时 _recheckByMid() 无 Meta 可查，两个区域都空。
-          this._midMap = {}; this._midStale = {}; this.pendingByMid = {};
+          this._midStale = {}; this.pendingByMid = {};
         }
         this.epoch = sigEpoch || this.epoch;
         this.seq = msg.seq || this.seq;
@@ -885,6 +937,7 @@
         this._log('收到 screen-state on', 'userId=' + msg.userId,
           'mode=' + this.shareMode, 'epoch=' + (this.epoch || '(无)'),
           'seq=' + this.seq,
+          'trace=' + (msg.traceId || '(无)'),
           'bindings=' + (msg.bindings || '(无)'),
           'trackId=' + (msg.trackId || '(无)'),
           'streamId=' + (msg.streamId || '(无)'),
@@ -921,8 +974,11 @@
               // MediaStream 对象，_hideFromCameraTile() 会把 vt-video-* 清空；这里必须
               // 按 mid=camera 把摄像头流写回，否则共享期间教师摄像头区域一直空白，
               // 直到停止共享触发重建才恢复。
-              this._hideFromCameraTile(msg.userId, cached);
-              this._restoreCameraTile(msg.userId, mapForCheck.camera, cached);
+              // 按权威 mid 取屏幕轨再排除：共用 stream 时不能用 stream.id 当排除条件，
+              // 否则摄像头 meta 会被一起跳过，格子只清不补。
+              var cachedScreenTrack = this._screenTrackOf(msg.userId, cached);
+              this._hideFromCameraTile(msg.userId, cached, cachedScreenTrack);
+              this._restoreCameraTile(msg.userId, mapForCheck.camera, cached, cachedScreenTrack);
               this._log('✓ 用暂存的屏幕流补挂到观看窗',
                 'streamId=' + cachedStreamId, 'midHit=' + midHit);
             } else {
@@ -1051,8 +1107,8 @@
         this._screenStreamId = it.stream.id || '';
         this._ensureStage(null);
         this._attachStream(ownerId, it.stream, it.videoTrack);
-        this._hideFromCameraTile(ownerId, it.stream);
-        this._restoreCameraTile(ownerId, map.camera, it.stream);
+        this._hideFromCameraTile(ownerId, it.stream, it.videoTrack);
+        this._restoreCameraTile(ownerId, map.camera, it.stream, it.videoTrack);
         this._log('✓ 按权威 mid 挂上屏幕流', 'mid=' + liveMid,
           '快照mid=' + (it.mid || '(空)'), 'seq=' + (map.seq || 0));
         return true;
@@ -1145,8 +1201,11 @@
       // 兜底路径二：_pickByPublisherStream（发送端 streamId 复核）。同样会在
       // _hideFromCameraTile() 里清掉摄像头格子，必须紧接着按 mid=camera 恢复；
       // 只清不补会让「共享时摄像头空、停止共享后摄像头恢复」反复出现。
-      this._hideFromCameraTile(peerId, picked);
-      this._restoreCameraTile(peerId, map.camera, picked);
+      // 这里 picked 可能同时含摄像头/屏幕两条轨，必须按权威 screen mid 取轨排除，
+      // 否则 _restoreCameraTile 会把摄像头 meta 当屏幕一起跳过。
+      var pickedScreenTrack = this._screenTrackOf(peerId, picked);
+      this._hideFromCameraTile(peerId, picked, pickedScreenTrack);
+      this._restoreCameraTile(peerId, map.camera, picked, pickedScreenTrack);
       this._log('✓ 复核命中：按权威 streamId 改挂屏幕流', 'streamId=' + (picked.id || ''));
       return true;
     },
@@ -1178,7 +1237,10 @@
         self._setStageHint('还没收到画面（已收到视频轨 ' + got + ' 条），正在请求老师重发…');
         if (!window.ClassroomWS || !self.ctx || !self.ctx.scheduleId) return;
         window.ClassroomWS.sendSignal(self.ctx.scheduleId, {
-          type: 'screen:resync', from: self.ctx.userId, to: ownerId
+          type: 'screen:resync', from: self.ctx.userId, to: ownerId,
+          // 带上本轮 bind 的 traceId：服务端转发给教师、教师重发 bind 时沿用，
+          // 这样「请求重发 → 重发 → 重新收到」三段日志能串成一条。
+          traceId: (self._midMap[ownerId] && self._midMap[ownerId].traceId) || ''
         });
       }, 8000);
     },
@@ -1328,8 +1390,10 @@ TBD:ceshi
       this._screenStreamId = streamId;
       this._ensureStage(null);
       this._attachStream(peerId, stream, vt0);
-      this._hideFromCameraTile(peerId, stream);
-      if (binding) this._restoreCameraTile(peerId, binding.camera, stream);
+      // 此处 liveMid 已确认等于 binding.screen，vt0 就是屏幕那条轨；按轨排除
+      // 才能在两条 m-line 共用同一 remote MediaStream 时保住摄像头格子。
+      this._hideFromCameraTile(peerId, stream, vt0);
+      if (binding) this._restoreCameraTile(peerId, binding.camera, stream, vt0);
       this._applyViewerVisibility(peerId);
       return true;
     },
@@ -1394,22 +1458,55 @@ TBD:ceshi
     },
 
     /**
+     * 取某条 stream 上「权威 screen mid 对应的那条轨」。
+     *
+     * <p>两条 m-line 可能把摄像头/屏幕轨归到同一个 remote MediaStream；此时
+     * 必须按 mid 找到屏幕轨本身，才能从摄像头候选里精确排除它。找不到时返回
+     * null，调用方退回老的「按 stream 整体排除」行为，避免把正常路径改坏。</p>
+     */
+    _screenTrackOf: function (peerId, stream) {
+      var map = this._midMap[peerId];
+      if (!stream || !map || !map.screen) return null;
+      var list = this._rxMeta[peerId] || [];
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        if (!it || it.stream !== stream || !it.videoTrack) continue;
+        if (this._midOfStream(peerId, stream, it.videoTrack) === map.screen) return it.videoTrack;
+      }
+      return null;
+    },
+
+    /**
      * 屏幕流搬进观看窗后，把摄像头格子恢复成 mid=camera 的那条流。
      *
      * <p>之前 _hideFromCameraTile() 只做「清掉屏幕流」，如果格子早先被屏幕候选占用，
      * 清完就永久空了；表现为共享窗有画面但教师摄像头格子黑着。</p>
+     *
+     * <p>2026-12-03 修正：排除条件原来是 it.stream === excludeStream，但两条 m-line
+     * 共用同一个 remote MediaStream 时摄像头 meta 的 stream 也等于它，会被一起跳过，
+     * cam 始终为 null → 格子只清不补。改为按 videoTrack 身份排除，只跳过屏幕那一条轨。</p>
      */
-    _restoreCameraTile: function (peerId, cameraMid, excludeStream) {
+    _restoreCameraTile: function (peerId, cameraMid, excludeStream, excludeVideoTrack) {
       if (!peerId || !cameraMid) return;
       var list = this._rxMeta[peerId] || [];
       var cam = null;
+      var camTrack = null;
       for (var i = 0; i < list.length; i++) {
         var it = list[i];
-        if (!it || !it.stream || it.stream === excludeStream) continue;
+        if (!it || !it.stream) continue;
+        // 按轨排除优先：共用 stream 时只有屏幕轨该被跳过，摄像头必须留下来恢复格子。
+        // 没有可靠轨对象时才退回按 stream 排除（旧端/旧路径行为不变）。
+        if (excludeVideoTrack && it.videoTrack === excludeVideoTrack) continue;
+        if (!excludeVideoTrack && excludeStream && it.stream === excludeStream) continue;
         var m = this._midOfStream(peerId, it.stream, it.videoTrack);
-        if (m === cameraMid) { cam = it.stream; break; }
+        if (m === cameraMid) { cam = it.stream; camTrack = it.videoTrack; break; }
       }
       if (!cam) return;
+      // 共用 stream 时原流里同时有摄像头和屏幕两条轨，<video> 只渲染第一条，
+      // 可能是屏幕轨。只取摄像头轨重组，保证恢复出来的格子仍是教师本人画面。
+      if (camTrack && cam.getVideoTracks && cam.getVideoTracks().length > 1) {
+        try { cam = new MediaStream([camTrack]); } catch (eMix) { /* 老浏览器不支持则保留原流 */ }
+      }
       var v = document.getElementById('vt-video-' + peerId);
       if (!v || v.srcObject === cam) return;
       v.srcObject = cam;
@@ -1425,13 +1522,25 @@ TBD:ceshi
      *
      * @param {string} peerId 对端 id
      * @param {MediaStream} screenStream 当前挂到观看窗的屏幕流
+     * @param {MediaStreamTrack} [screenTrack] 屏幕轨；共用 stream 时用它识别「只含屏幕轨的重组流」
      */
-    _hideFromCameraTile: function (peerId, screenStream) {
+    _hideFromCameraTile: function (peerId, screenStream, screenTrack) {
       if (!screenStream) return;
       try {
         var v = document.getElementById('vt-video-' + peerId);
+        if (!v || !v.srcObject) return;
+        var attached = v.srcObject;
+        // 修复：只按 stream 相等判定会漏掉 _attachStream() 为观看窗重组出的
+        // 「只含屏幕轨」的流，格子里的屏幕画面清不掉；补一条按轨识别。
+        // 共用原 stream（含摄像头+屏幕两条轨）时仍照旧清空，紧随其后的
+        // _restoreCameraTile() 会按 cameraMid 重挂只含摄像头轨的流，不会留空格子。
+        var attachedIsScreenOnly = false;
+        if (screenTrack && attached.getVideoTracks) {
+          var ts = attached.getVideoTracks();
+          attachedIsScreenOnly = ts.length === 1 && ts[0] === screenTrack;
+        }
         // 只有摄像头格子里挂的正是这条屏幕流时才清：说明是 ontrack 早到时被误渲染过去的
-        if (v && v.srcObject === screenStream) {
+        if (attached === screenStream || attachedIsScreenOnly) {
           v.srcObject = null;
           v.style.display = 'none';
           this._log('已把误渲染到摄像头格子的屏幕流收回');

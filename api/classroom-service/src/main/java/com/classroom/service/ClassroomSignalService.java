@@ -221,21 +221,28 @@ public class ClassroomSignalService {
         String epoch = node.path("epoch").asText("");
         int seq = node.path("seq").asInt(0);
         String bindings = normalizeBindings(node.path("bindings").asText(""));
-        log.info("screen-state: scheduleId={}, userId={}, on={}, mode={}, epoch={}, seq={}, bindings={}, withAudio={}",
-                scheduleId, userId, on, mode, epoch, seq, bindings, withAudio);
+        // 2026-12-03：教师发的 state / bind / 学生发的 resync 共用同一 traceId。
+        // 之前服务端只打 seq/epoch，学生端「没收到」时无法判断是没发、被 seq 校验
+        // 丢掉，还是根本没到客户端；统一 trace 后一次日志即可定位断点。
+        String traceId = node.path("traceId").asText("");
+        log.info("screen-state: scheduleId={}, userId={}, on={}, mode={}, epoch={}, seq={}, trace={}, bindings={}, withAudio={}",
+                scheduleId, userId, on, mode, epoch, seq, traceId, bindings, withAudio);
         ClassroomLiveState.ScreenShareState current = liveState.screenShare(scheduleId);
         if (on) {
             // 同一轮共享里，旧 seq 的重协商结果不能覆盖新的 mid 映射
             if (current != null && !epoch.isEmpty() && epoch.equals(current.getEpoch())
                     && seq < current.getSeq()) {
-                log.info("screen-state 丢弃过期 seq: current={}, got={}", current.getSeq(), seq);
+                // 这条丢弃会让权威 state 停在旧值、学生端 screenOwner 也可能定不下来；
+                // 必须把 trace 和双方 seq 打出来，否则只见「学生没画面」查不到根因。
+                log.warn("screen-state 丢弃过期 seq: scheduleId={}, trace={}, current={}, got={}",
+                        scheduleId, traceId, current.getSeq(), seq);
                 return;
             }
             liveState.setScreenShare(scheduleId, userId, displayName, withAudio,
-                    trackId, streamId, mode, epoch, seq, bindings);
+                    trackId, streamId, mode, epoch, seq, bindings, traceId);
             registry.broadcastSignal(scheduleId,
                     screenStateMsg(userId, displayName, true, withAudio,
-                            trackId, streamId, mode, epoch, seq, bindings));
+                            trackId, streamId, mode, epoch, seq, bindings, traceId));
             teachingSession.appendEvent(scheduleId, "screen:state",
                     Map.of("userId", userId, "on", true, "withAudio", withAudio, "mode", mode));
             return;
@@ -244,7 +251,7 @@ public class ClassroomSignalService {
         liveState.clearScreenShare(scheduleId);
         registry.broadcastSignal(scheduleId,
                 screenStateMsg(userId, current.getDisplayName(), false, false, "", "", "",
-                        current.getEpoch(), current.getSeq(), "[]"));
+                        current.getEpoch(), current.getSeq(), "[]", traceId));
         teachingSession.appendEvent(scheduleId, "screen:state", Map.of("userId", userId, "on", false));
     }
 
@@ -256,28 +263,57 @@ public class ClassroomSignalService {
      * 教师身份复核、合并进权威 bindings（供迟到/刷新者补发）、只发给 to 指定的人。</p>
      */
     private void handleScreenBind(String scheduleId, String userId, String role, JsonNode node) {
+        // 2026-12-03：这几道校验过去都是静默 return，学生端只看到「没有权威映射」，
+        // 无法分辨是教师没发、被 seq 拦下，还是发了但客户端没收到。统一打 trace
+        // 和具体原因，和教师端 [SS] 日志、学生端 [SS] 日志用同一个 id 对齐。
+        String traceId = node.path("traceId").asText("");
+        String epoch = node.path("epoch").asText("");
+        int seq = node.path("seq").asInt(0);
+        String to = node.path("to").asText("");
         if (!RoleConst.isTeacher(role)) {
-            log.warn("screen:bind 被拒（非教师）: scheduleId={}, userId={}, role={}", scheduleId, userId, role);
+            rejectBind("非教师", scheduleId, traceId, userId, to, seq, epoch);
             return;
         }
-        String to = node.path("to").asText("");
-        if (to.isEmpty() || to.equals(userId)) return;
+        if (to.isEmpty() || to.equals(userId)) {
+            rejectBind("to 为空或发给自己", scheduleId, traceId, userId, to, seq, epoch);
+            return;
+        }
         ClassroomLiveState.ScreenShareState current = liveState.screenShare(scheduleId);
-        if (current == null || !userId.equals(current.getUserId())) return;   // 不是当前共享者
-        String epoch = node.path("epoch").asText("");
-        if (!epoch.isEmpty() && !epoch.equals(current.getEpoch())) return;   // 上一轮的迟到映射
-        int seq = node.path("seq").asInt(0);
-        if (seq <= 0 || seq < current.getSeq()) return;                      // 旧版本不能覆盖
+        if (current == null || !userId.equals(current.getUserId())) {
+            rejectBind("不是当前共享者", scheduleId, traceId, userId, to, seq, epoch);
+            return;
+        }
+        if (!epoch.isEmpty() && !epoch.equals(current.getEpoch())) {
+            rejectBind("上一轮迟到映射", scheduleId, traceId, userId, to, seq, epoch);
+            return;
+        }
+        // resync 重发时教师端会递增 seq，正是靠这条校验放行；旧 seq 不能覆盖新映射。
+        if (seq <= 0 || seq < current.getSeq()) {
+            log.warn("screen:bind 丢弃过期 seq: reason=旧版本不能覆盖, scheduleId={}, trace={}, "
+                            + "from={}, to={}, seq={}, current={}",
+                    scheduleId, traceId, userId, to, seq, current.getSeq());
+            return;
+        }
         String camera = node.path("camera").asText("");
         String screen = node.path("screen").asText("");
-        if (screen.isEmpty()) return;                                        // 没有屏幕 m-line
+        if (screen.isEmpty()) {
+            rejectBind("没有屏幕 m-line", scheduleId, traceId, userId, to, seq, epoch);
+            return;
+        }
         String bindings = mergeBinding(current.getBindings(), to, camera, screen);
         liveState.updateScreenBindings(scheduleId, seq, bindings);
         String msg = screenBindMsg(userId, to, epoch.isEmpty() ? current.getEpoch() : epoch,
-                seq, camera, screen);
+                seq, camera, screen, traceId);
         registry.sendSignalToUser(scheduleId, to, msg);
-        log.info("screen:bind: scheduleId={}, from={}, to={}, camera={}, screen={}, seq={}",
-                scheduleId, userId, to, camera, screen, seq);
+        log.info("screen:bind: scheduleId={}, from={}, to={}, camera={}, screen={}, seq={}, trace={}",
+                scheduleId, userId, to, camera, screen, seq, traceId);
+    }
+
+    /** screen:bind 拒绝原因统一出口：便于按 trace 一次串起教师重发与学生未收到。 */
+    private void rejectBind(String reason, String scheduleId, String traceId,
+                            String userId, String to, int seq, String epoch) {
+        log.warn("screen:bind 丢弃: reason={}, scheduleId={}, trace={}, from={}, to={}, seq={}, epoch={}",
+                reason, scheduleId, traceId, userId, to, seq, epoch);
     }
 
     /** 合并单个 peer 的 mid 映射进权威数组；新项覆盖同 peerId 的旧项。 */
@@ -362,12 +398,16 @@ public class ClassroomSignalService {
      */
     private void handleScreenResync(String scheduleId, String userId, JsonNode node) {
         String to = node.path("to").asText("");
+        // 学生请求重发时带上本轮 bind 的 traceId，服务端原样转给教师；
+        // 教师重发的 bind 沿用同一 id，三段日志才能证明「请求 → 重发 → 收到」。
+        String traceId = node.path("traceId").asText("");
         if (to.isEmpty() || to.equals(userId)) return;
         ClassroomLiveState.ScreenShareState current = liveState.screenShare(scheduleId);
         if (current == null || !to.equals(current.getUserId())) return;   // 目标不是当前共享者
         registry.sendSignalToUser(scheduleId, to,
-                "{\"type\":\"screen:resync\",\"from\":" + q(userId) + ",\"to\":" + q(to) + "}");
-        log.info("screen:resync: scheduleId={}, from={}, to={}", scheduleId, userId, to);
+                "{\"type\":\"screen:resync\",\"from\":" + q(userId) + ",\"to\":" + q(to)
+                        + ",\"traceId\":" + q(traceId) + "}");
+        log.info("screen:resync: scheduleId={}, from={}, to={}, trace={}", scheduleId, userId, to, traceId);
     }
 
     private boolean isTeacherOrManager(String role) {
@@ -391,7 +431,7 @@ public class ClassroomSignalService {
     /** 服务端权威屏幕共享状态：带 role，客户端按成员表复核，不信任前端自带 role。 */
     private String screenStateMsg(String userId, String displayName, boolean on,
                                   boolean withAudio, String trackId, String streamId, String mode,
-                                  String epoch, int seq, String bindings) {
+                                  String epoch, int seq, String bindings, String traceId) {
         return "{\"type\":\"screen-state\",\"on\":" + on
                 + ",\"userId\":" + q(userId)
                 + ",\"displayName\":" + q(displayName == null ? userId : displayName)
@@ -401,17 +441,20 @@ public class ClassroomSignalService {
                 + ",\"mode\":" + q(mode == null ? "add" : mode)
                 + ",\"epoch\":" + q(epoch == null ? "" : epoch)
                 + ",\"seq\":" + seq
+                // 透传 trace 给学生端日志；老客户端忽略未知字段，不影响兼容。
+                + ",\"traceId\":" + q(traceId == null ? "" : traceId)
                 + ",\"bindings\":" + (bindings == null || bindings.isEmpty() ? "[]" : bindings)
                 + ",\"role\":\"teacher\"}";
     }
 
     /** per-peer mid 映射：服务端权威单播，客户端按 to 过滤且不弹窗。 */
     private String screenBindMsg(String from, String to, String epoch, int seq,
-                                 String camera, String screen) {
+                                 String camera, String screen, String traceId) {
         return "{\"type\":\"screen:bind\",\"from\":" + q(from)
                 + ",\"to\":" + q(to)
                 + ",\"epoch\":" + q(epoch == null ? "" : epoch)
                 + ",\"seq\":" + seq
+                + ",\"traceId\":" + q(traceId == null ? "" : traceId)
                 + ",\"camera\":" + q(camera == null ? "" : camera)
                 + ",\"screen\":" + q(screen == null ? "" : screen)
                 + ",\"role\":\"teacher\"}";
@@ -464,14 +507,16 @@ public class ClassroomSignalService {
                     screenStateMsg(screen.getUserId(), screen.getDisplayName(), true,
                             screen.isWithAudio(), screen.getTrackId(), screen.getStreamId(),
                             screen.getMode(), screen.getEpoch(), screen.getSeq(),
-                            screen.getBindings()));
+                            screen.getBindings(), screen.getTraceId()));
             // 迟到 / 刷新的学生只补自己那一条 mid 映射，不广播给房间里的其他人。
             JsonNode bind = bindingFor(screen.getBindings(), userId);
             if (bind != null && !bind.path("screen").asText("").isEmpty()) {
                 registry.sendSignalToUser(scheduleId, userId,
                         screenBindMsg(screen.getUserId(), userId, screen.getEpoch(), screen.getSeq(),
-                                bind.path("camera").asText(""), bind.path("screen").asText("")));
-                log.info("screen:bind 补发: scheduleId={}, to={}, seq={}", scheduleId, userId, screen.getSeq());
+                                bind.path("camera").asText(""), bind.path("screen").asText(""),
+                                screen.getTraceId()));
+                log.info("screen:bind 补发: scheduleId={}, to={}, seq={}, trace={}",
+                        scheduleId, userId, screen.getSeq(), screen.getTraceId());
             }
         }
     }
