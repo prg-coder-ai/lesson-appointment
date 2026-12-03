@@ -63,8 +63,11 @@
     pendingByMid: {},         // peerId -> {mid: MediaStream}：mid 映射早于媒体/信令时的暂存
     epoch: null,              // 本轮共享的应用层唯一 id，替代 trackId 判定「新一轮」
     seq: 0,                   // 同一 epoch 内 mid 映射的单调递增版本
-    _bindingsList: [],        // per-peer mid 映射：[{peerId, camera, screen}]
+    _bindingsList: [],        // per-peer mid 映射：[{peerId, camera, screen, audio}]
     _screenTx: {},            // peerId -> 本端屏幕轨所在的 RTCRtpTransceiver
+    _screenAudioTx: {},       // peerId -> 本端系统声音轨所在的 RTCRtpTransceiver（方案 A：独立 m-line）
+    _stageAudio: null,        // 接收端播放系统声音的隐藏 <audio> 元素（只建一次）
+    _pendingAudioByMid: {},   // peerId -> {mid: track}：音频 ontrack 早于 bind 时按 mid 暂存，等权威 audioMid 补挂
     _midRetryTimer: null,     // mid 未就绪时的定时重试（新建 transceiver 的 mid 要等协商完成）
     _midRetryCount: 0,        // 已重试次数，上限 10（500ms × 10 = 5 秒）
     _bindDirty: {},           // peerId -> true：该 peer 的 PC 重建过，bind 必须重发（即使 mid 没变）
@@ -107,6 +110,7 @@
       this._log('引擎重建：保留共享意图，向新引擎重新下发屏幕轨');
       // 旧 PC 的 transceiver 引用已失效，清掉后重新上报新的 mid 映射
       this._screenTx = {};
+      this._screenAudioTx = {};
       this._bindingsList = [];
       this._bindDirty = {};
       this.seq = 1;
@@ -415,40 +419,77 @@
       if (!pc || !this.screenStream) return false;
       var vt = this.screenStream.getVideoTracks()[0];
       if (!vt) return false;
+      // 方案 A（2026-12-03）：系统声音与屏幕视频分两条独立 m-line。
+      // getDisplayMedia 的 audio 轨已在 _onStream 里随 getTracks() 进了 screenStream，
+      // 之前 _publishToPc 只取视频轨，系统声音从未上 PC——不是没采集，是没推流。
+      var at = null;
+      try { at = this.screenStream.getAudioTracks()[0] || null; } catch (eA) { at = null; }
       var txs = [];
       try { txs = pc.getTransceivers ? pc.getTransceivers() : []; } catch (e) { txs = []; }
-      // 幂等：已存在承载本条屏幕轨的 m-line，不再重复添加
-      for (var i = 0; i < txs.length; i++) {
-        var sx = txs[i] && txs[i].sender;
-        if (sx && sx.track === vt) {
-          this._screenTx[pid] = txs[i];
-          return true;
-        }
-      }
 
       if (this.shareMode === 'dual') {
-        // 首选：显式建一条独立 m-line。mid 是 SDP 协商产物，收发两端读到同一个值，
-        // 接收端据此精确分流，不再依赖 track.id / stream.id / 发布顺序。
-        try {
-          var tx = pc.addTransceiver(vt, {
-            direction: 'sendonly', streams: [this.screenStream]
-          });
-          this._screenTx[pid] = tx;
-          this._bindMidListener(pc);
+        // 幂等：视频/音频各自找承载本条轨的 m-line，已存在就不重复添加。
+        // 不能只看视频就 return：若音频 m-line 后来才补建，会漏掉一路系统声音。
+        var videoTx = null, audioTx = null;
+        for (var i = 0; i < txs.length; i++) {
+          var sx = txs[i] && txs[i].sender;
+          if (!sx) continue;
+          if (sx.track === vt) videoTx = txs[i];
+          if (at && sx.track === at) audioTx = txs[i];
+        }
+        if (videoTx) this._screenTx[pid] = videoTx;
+        if (audioTx) this._screenAudioTx[pid] = audioTx;
+        var changed = false;
+        if (!videoTx) {
+          // 首选：显式建一条独立 m-line。mid 是 SDP 协商产物，收发两端读到同一个值，
+          // 接收端据此精确分流，不再依赖 track.id / stream.id / 发布顺序。
+          try {
+            videoTx = pc.addTransceiver(vt, {
+              direction: 'sendonly', streams: [this.screenStream]
+            });
+            this._screenTx[pid] = videoTx;
+            changed = true;
+          } catch (e2) {
+            this._log('✗ peer', pid, 'addTransceiver 失败:', (e2 && e2.message) || e2);
+            return false;
+          }
+        }
+        if (at && !audioTx) {
+          // 必须用只含音频轨的独立 MediaStream：若沿用 screenStream（含视频轨），
+          // 接收端 e.streams[0] 会同时含音视频，被 onTrack 当视频处理/播进 <video>，
+          // 重蹈前六轮「共用 stream 导致两条轨分不清」的覆辙。
+          // 音频 mid 与视频 mid 分别进 bindings.audio / bindings.screen，互不干扰。
+          try {
+            var audioOnly = new MediaStream([at]);
+            audioTx = pc.addTransceiver(at, {
+              direction: 'sendonly', streams: [audioOnly]
+            });
+            this._screenAudioTx[pid] = audioTx;
+            changed = true;
+          } catch (eA2) {
+            this._log('✗ peer', pid, '系统声音 addTransceiver 失败:', (eA2 && eA2.message) || eA2);
+          }
+        }
+        this._bindMidListener(pc);
+        if (changed) {
           // 2026-12-03：主动读一次 + 启动定时重试，不把 mid 上报全押在
           // signalingstatechange 上。该事件在 WS 断线/重协商路径里可能丢失或不达
           // stable（见 _bindMidListener 注释），而 mid 早于 stable 就已分配。
           // 读不到时 _syncBindings 内部会按 500ms×10 次重试，绝不无声放弃。
           this._syncBindings();
-          this._log('peer', pid, '→ dual 模式建立屏幕 m-line，mid 待协商');
-        } catch (e2) {
-          this._log('✗ peer', pid, 'addTransceiver 失败:', (e2 && e2.message) || e2);
-          return false;
+          this._log('peer', pid, '→ dual 模式屏幕 m-line 就绪',
+            '视频=' + !!videoTx, '系统声音=' + !!audioTx);
+          return false;   // 新增 m-line 必须重协商
         }
-        return false;   // 新增 m-line 必须重协商
+        return true;      // 视频与音频 m-line 都已就位，无需重协商
       }
 
       // ---- 旧客户端兼容路径：replace / add ----
+      // 幂等：已存在承载本条屏幕轨的 m-line，不再重复添加
+      for (var j = 0; j < txs.length; j++) {
+        var sxj = txs[j] && txs[j].sender;
+        if (sxj && sxj.track === vt) { this._screenTx[pid] = txs[j]; return true; }
+      }
       var list = [];
       try { list = pc.getSenders ? pc.getSenders() : []; } catch (e3) { list = []; }
       var sender = null;
@@ -510,25 +551,30 @@
       Object.keys(eng.peers).forEach(function (pid) {
         var pc = eng.peers[pid];
         if (!pc) return;
-        var camMid = '', screenMid = '';
+        var camMid = '', screenMid = '', audioMid = '';
         var txs = [];
         // 读取所有 transceiver，包括旧模式的 replace/add, 新模式的 dual-line, 以及可能的其他 m-line, 例如屏幕轨
         //getTransceivers() 会返回所有 transceiver，包括 replace/add, 以及 dual-line
         try { txs = pc.getTransceivers ? pc.getTransceivers() : []; } catch (e) { return; }
+        var audioTx = self._screenAudioTx[pid] || null;
         var detail = [];
         txs.forEach(function (tx) {
           var mid = tx.mid || '';
           var tr = tx.sender && tx.sender.track;
           var isScr = !!(tr && self._isScreenTrack(tr));
+          // 方案 A：系统音 mid 只认 _publishToPc 存的独立音频 transceiver，
+          // 绝不能把麦克风 audio 轨的 mid 当系统音——那会把教师说话误播成共享音。
+          var isSysAudio = !!(audioTx && tx === audioTx && tr && tr.kind === 'audio');
           detail.push('mid=' + (mid || '(空)') + ' kind=' + ((tr && tr.kind) || '-')
-            + (isScr ? '[屏幕]' : ''));
+            + (isScr ? '[屏幕]' : '') + (isSysAudio ? '[系统音]' : ''));
+          if (isSysAudio) { if (mid) audioMid = mid; return; }
           if (!mid || !tr || tr.kind !== 'video') return;
           if (isScr) screenMid = mid;
           else if (!camMid) camMid = mid;
         });
         probe.push(pid.slice(0, 6) + '{' + detail.join(' | ') + '}');
         if (!screenMid) return;
-        list.push({ peerId: pid, camera: camMid, screen: screenMid });
+        list.push({ peerId: pid, camera: camMid, screen: screenMid, audio: audioMid });
 
       });
       // 诊断：每次读 mid 都打印 transceiver 详情，日志能直接区分
@@ -601,7 +647,10 @@
           type: 'screen:bind', from: self.ctx.userId, to: b.peerId,
           epoch: epoch, seq: seq,
           traceId: self._traceId || '',
-          camera: b.camera || '', screen: b.screen || '', role: 'teacher'
+          camera: b.camera || '', screen: b.screen || '',
+          // 方案 A：系统音 mid 随 bind 单播，学生端据此把音频轨挂进独立 <audio>。
+          // 旧端忽略这个字段即可，画面链路完全不受影响。
+          audio: b.audio || '', role: 'teacher'
         });
         // 2026-12-03：WS 断线窗口里 sendSignal 静默丢弃返回 false。原实现不看返回值
         // 还照样打「✓ 单播」日志，让人误以为映射已送达；实际学生端永远收不到 bind。
@@ -613,7 +662,8 @@
           return;
         }
         self._log('→ screen:bind 单播', 'to=' + b.peerId.slice(0, 6),
-          'camera=' + (b.camera || '(无)'), 'screen=' + b.screen, 'seq=' + seq,
+          'camera=' + (b.camera || '(无)'), 'screen=' + b.screen,
+          'audio=' + (b.audio || '(无)'), 'seq=' + seq,
           'trace=' + (self._traceId || '(无)'));
       });
     },
@@ -788,6 +838,10 @@
       if (this.screenStream) {
         try { this.screenStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
       }
+      // 方案 A：停止共享时把接收端播放系统音的 <audio> 也清掉。
+      // 教师自己不播放系统音，但同一页面可能先当学生看过别人共享；残留 srcObject
+      // 会在下次共享时继续出声，且 audio 元素不会自动跟随 PC 关闭而静音。
+      this._stopStageAudio();
       this.screenStream = null;
       this.sharing = false;
       this.sendingAudio = false;
@@ -799,9 +853,11 @@
       this._bindDirty = {};
       this._clearMidRetry();
       this._screenTx = {};
+      this._screenAudioTx = {};
       this._midMap = {};
       this._midStale = {};
       this.pendingByMid = {};
+      this._pendingAudioByMid = {};
       this._rxMeta = {};
       this._clearResyncTimer();
       // 恢复因 maxPeers 让路而临时关闭的摄像头轨（仍需遵守用户原本的摄像头开关）
@@ -911,7 +967,9 @@
         var oldBind = this._midMap[bindFrom] || {};
         if (bindSeq < (oldBind.seq || 0)) return;
         var nextBind = {
-          camera: msg.camera || '', screen: msg.screen || '', seq: bindSeq,
+          camera: msg.camera || '', screen: msg.screen || '',
+          // 方案 A：系统音 mid 与摄像头/屏幕 mid 一并落权威映射，供音频 ontrack 比对。
+          audio: msg.audio || '',
           // 记住 bind 所属 epoch：screen-state 新一轮到达时要靠它判断这条映射
           // 是不是「早到、但仍属于本轮」，不能无条件清掉（清掉后教师去重不再重发）。
           epoch: msg.epoch || '', traceId: msg.traceId || ''
@@ -923,6 +981,8 @@
         // 即使映射值与上一轮相同，也要洗白 stale：这正是 rejoin 后旧 PC 映射被
         // 标记失效、教师又原样重发 bind 的场景，先 return 会让 stale 永远留着。
         delete this._midStale[bindFrom];
+        // 方案 A：bind 晚于系统音轨到达时，按新落定的 audioMid 补挂暂存轨。
+        this._recheckPendingAudio(bindFrom);
         if (bindUnchanged) {
           if (this.screenOwner === bindFrom) this._recheckByMid(bindFrom);
           return;
@@ -1050,6 +1110,9 @@
         this._startDiag();
       } else {
         if (this.screenOwner === msg.userId) this.screenOwner = null;
+        // 方案 A：教师停止共享 → 系统声音必须立即停止，否则音频轨虽已 stop，
+        // 最后一个采样缓冲仍会播几秒，学生误以为共享还在继续。
+        this._stopStageAudio();
         this._screenStreamId = null;
         this.screenTrackId = null;
         this.publisherStreamId = null;
@@ -1059,6 +1122,7 @@
         this._midMap = {};
         this._midStale = {};
         this.pendingByMid = {};
+        this._pendingAudioByMid = {};
         this._rxMeta = {};
         this._dismissed = false;      // 本轮结束：下次教师共享重新自动弹
         this.viewerVisible = false;   // 教师停止共享 → 窗口一并收起，不留空占位
@@ -1091,11 +1155,15 @@
           var old = this._midMap[owner] || {};
           if ((msg.seq || 0) < (old.seq || 0)) continue;
           this._midMap[owner] = {
-            camera: b.camera || '', screen: b.screen || '', seq: msg.seq || 0
+            camera: b.camera || '', screen: b.screen || '',
+            audio: b.audio || '', seq: msg.seq || 0
           };
           delete this._midStale[owner];
+          // 方案 A：兼容路径下同样补挂早到的系统音轨。
+          this._recheckPendingAudio(owner);
           this._log('✓ 权威 mid 映射', 'camera=' + (b.camera || '(无)'),
-            'screen=' + (b.screen || '(无)'), 'seq=' + (msg.seq || 0));
+            'screen=' + (b.screen || '(无)'), 'audio=' + (b.audio || '(无)'),
+            'seq=' + (msg.seq || 0));
         }
       } catch (e) {
         this._log('✗ bindings 解析失败', (e && e.message) || e);
@@ -1326,6 +1394,100 @@
      * 只要 owner 还没确认就先缓存并返回 false，让 mesh 暂时按普通轨渲染，
      * 等权威 screen-state 到达再复核搬运。
      */
+    /**
+     * 方案 A：系统声音独立 m-line 的接收处理（2026-12-03）。
+     *
+     * <p>系统音轨和视频轨走同一条 ontrack 通道，但绝不进 _rxMeta / 视频分流：
+     * 它单独挂到隐藏 <audio id="ss-stage-audio">，与教师 MIC（走 <video> 搭车）
+     * 完全隔离。两条声音互不覆盖，学生端才能「既听到教师说话、又听到共享音」。</p>
+     *
+     * <p>判据与视频一致：只认权威 audioMid。MAC 地址/轨 id/流 id 跨端都会变，
+     * 唯 SDP mid 两端一致；audioMid 由 screen:bind 的 audio 字段下发。</p>
+     *
+     * @returns {boolean} true 表示已消费该轨，mesh 不要再建视频格子
+     */
+    _onAudioTrack: function (stream, peerId, audioTrack, mid, trackId) {
+      mid = mid || '';
+      var owner = this.screenOwner || peerId;
+      var map = this._midMap[owner] || {};
+      var want = map.audio || '';
+      // 只有权威 audioMid 命中才播：否则把教师 MIC 当成系统音，学生端会
+      // 同时从 <video> 和 <audio> 听到两份教师说话，产生回声。
+      // 但 audioMid 尚未到达（bind 晚于 ontrack）时先按 mid 暂存，等 bind 补挂，
+      // 绝不能无条件 return false——那会让早到的系统音轨永久丢失。
+      if (!want || !mid || mid !== want) {
+        if (mid && !want) {
+          this._pendingAudioByMid[peerId] = this._pendingAudioByMid[peerId] || {};
+          this._pendingAudioByMid[peerId][mid] = audioTrack;
+          this._log('→ 系统音轨早于 bind，按 mid 暂存', 'peer=' + peerId, 'mid=' + mid);
+        }
+        return false;
+      }
+      this._attachStageAudio(audioTrack);
+      this._log('✓ 按权威 mid 挂上系统音', 'peer=' + peerId, 'audioMid=' + mid);
+      return true;
+    },
+
+    /** 隐藏 <audio> 只建一次：与观看窗同生命周期，但不属于 .ss-stage 显隐（声音不随窗口关闭而停）。 */
+    _ensureStageAudio: function () {
+      if (this._stageAudio && this._stageAudio.isConnected !== false) return this._stageAudio;
+      var a = document.getElementById('ss-stage-audio');
+      if (!a) {
+        a = document.createElement('audio');
+        a.id = 'ss-stage-audio';
+        a.autoplay = true;
+        a.style.display = 'none';
+        (document.body || document.documentElement).appendChild(a);
+      }
+      this._stageAudio = a;
+      return a;
+    },
+
+    /**
+     * 把系统音轨挂到独立 <audio> 并播放。
+     *
+     * <p>必须 new MediaStream([track]) 只装这一条轨：直接用 ontrack 的 stream 时，
+     * 若麦克风音轨也在同一 remote stream，<audio> 会播成两路混合；独立封装后才能
+     * 对系统音单独静音/停止，而不影响 MIC。</p>
+     */
+    _attachStageAudio: function (track) {
+      if (!track) return;
+      var a = this._ensureStageAudio();
+      if (!a) return;
+      var next = null;
+      try { next = new MediaStream([track]); } catch (e) { return; }
+      if (a.srcObject === next) return;
+      try { a.srcObject = next; } catch (e2) { return; }
+      this._play(a);
+    },
+
+    /** 停止共享 / 教师停止时清空系统音：srcObject 必须置 null，仅 pause 会残留尾音。 */
+    _stopStageAudio: function () {
+      var a = this._stageAudio || document.getElementById('ss-stage-audio');
+      if (!a) return;
+      try { a.pause(); } catch (e) {}
+      try { a.srcObject = null; } catch (e2) {}
+      this._log('已停止系统声音播放');
+    },
+
+    /**
+     * bind 晚于音频 ontrack 到达时按 audioMid 补挂（2026-12-03）。
+     *
+     * <p>与视频轨的按 mid 暂存同理：ontrack 与 bind 谁先到都不确定。
+     * 音频轨到达早于 bind 时存入 _pendingAudioByMid，这里在权威映射落定后补播。</p>
+     */
+    _recheckPendingAudio: function (ownerId) {
+      var map = this._midMap[ownerId] || {};
+      var want = map.audio || '';
+      if (!want) return;
+      var pending = this._pendingAudioByMid[ownerId] || {};
+      var track = pending[want];
+      if (!track) return;
+      delete pending[want];
+      this._attachStageAudio(track);
+      this._log('✓ bind 晚到，按 audioMid 补挂系统音', 'peer=' + ownerId, 'audioMid=' + want);
+    },
+
     onTrack: function (stream, peerId, trackId, mid, transceiver) {
       if (!stream || !peerId) return false;
       // 音频轨不参与视频分流，也不能计入「第几条视频轨」。
@@ -1350,6 +1512,12 @@
         }
       }
       if (!vt0) vt0 = (stream.getVideoTracks && stream.getVideoTracks()[0]) || null;
+      // 方案 A（2026-12-03）：系统声音走独立音频 m-line，必须赶在下面
+      // 「非 video 轨直接 return」之前处理，否则音频轨永远被拦掉、学生端听不到共享音。
+      // 教师 MIC 不命中 audioMid，仍走原路径，播放方式完全不变。
+      if (vt0 && vt0.kind === 'audio') {
+        return this._onAudioTrack(stream, peerId, vt0, mid, trackId);
+      }
       // 音频轨不参与视频分流：混合流里音频 ontrack 也会带同一个 stream，
       // 用真实轨的 kind 拦住，避免它覆盖刚挂好的摄像头画面。
       if (!vt0 || (vt0.kind && vt0.kind !== 'video')) return false;
@@ -1569,6 +1737,11 @@ TBD:ceshi
       delete this._rxMeta[peerId];
       delete this.pendingByMid[peerId];
       delete this._screenTx[peerId];
+      // 方案 A：PC 重建后旧音频轨对象失效，暂存必须清掉；否则新 PC 的 ontrack
+      // 还没到，bind 补挂时会把旧轨挂上，学生端听到的是断断续续的残留声音。
+      delete this._pendingAudioByMid[peerId];
+      delete this._screenAudioTx[peerId];
+      if (this.screenOwner === peerId) this._stopStageAudio();
       // 注意：_midMap[peerId] 不能在这里删。它是服务端 screen:bind 下发、按整轮共享
       // 生效的权威语义映射，不属于某一条 PC。PC 重建后 mid 往往不变，教师端
       // _syncBindings() 会因去重不再重发；本地一删就再也拿不到映射，只能靠结构兜底，

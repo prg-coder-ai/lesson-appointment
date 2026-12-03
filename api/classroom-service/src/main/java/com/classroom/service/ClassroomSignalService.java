@@ -300,13 +300,16 @@ public class ClassroomSignalService {
             rejectBind("没有屏幕 m-line", scheduleId, traceId, userId, to, seq, epoch);
             return;
         }
-        String bindings = mergeBinding(current.getBindings(), to, camera, screen);
+        // 方案 A（2026-12-03）：系统音 mid 随 bind 透传。audio 可为空（浏览器不支持/教师
+        // 未勾选系统音），空值时学生端不建播放链路，画面行为完全不变。
+        String audio = node.path("audio").asText("");
+        String bindings = mergeBinding(current.getBindings(), to, camera, screen, audio);
         liveState.updateScreenBindings(scheduleId, seq, bindings);
         String msg = screenBindMsg(userId, to, epoch.isEmpty() ? current.getEpoch() : epoch,
-                seq, camera, screen, traceId);
+                seq, camera, screen, audio, traceId);
         registry.sendSignalToUser(scheduleId, to, msg);
-        log.info("screen:bind: scheduleId={}, from={}, to={}, camera={}, screen={}, seq={}, trace={}",
-                scheduleId, userId, to, camera, screen, seq, traceId);
+        log.info("screen:bind: scheduleId={}, from={}, to={}, camera={}, screen={}, audio={}, seq={}, trace={}",
+                scheduleId, userId, to, camera, screen, audio, seq, traceId);
     }
 
     /** screen:bind 拒绝原因统一出口：便于按 trace 一次串起教师重发与学生未收到。 */
@@ -317,7 +320,7 @@ public class ClassroomSignalService {
     }
 
     /** 合并单个 peer 的 mid 映射进权威数组；新项覆盖同 peerId 的旧项。 */
-    private String mergeBinding(String raw, String peerId, String camera, String screen) {
+    private String mergeBinding(String raw, String peerId, String camera, String screen, String audio) {
         com.fasterxml.jackson.databind.node.ArrayNode arr = objectMapper.createArrayNode();
         try {
             JsonNode parsed = objectMapper.readTree(raw == null ? "" : raw);
@@ -334,6 +337,9 @@ public class ClassroomSignalService {
         item.put("peerId", peerId);
         item.put("camera", camera);
         item.put("screen", screen);
+        // 方案 A：audio mid 存进权威 bindings，迟到学生进入课堂时 bindingFor()
+        // 才能把它一并补发；否则只有实时 bind 带 audio，刷新后系统音永远丢失。
+        item.put("audio", audio == null ? "" : audio);
         try {
             return objectMapper.writeValueAsString(arr);
         } catch (Exception e) {
@@ -449,7 +455,7 @@ public class ClassroomSignalService {
 
     /** per-peer mid 映射：服务端权威单播，客户端按 to 过滤且不弹窗。 */
     private String screenBindMsg(String from, String to, String epoch, int seq,
-                                 String camera, String screen, String traceId) {
+                                 String camera, String screen, String audio, String traceId) {
         return "{\"type\":\"screen:bind\",\"from\":" + q(from)
                 + ",\"to\":" + q(to)
                 + ",\"epoch\":" + q(epoch == null ? "" : epoch)
@@ -457,6 +463,8 @@ public class ClassroomSignalService {
                 + ",\"traceId\":" + q(traceId == null ? "" : traceId)
                 + ",\"camera\":" + q(camera == null ? "" : camera)
                 + ",\"screen\":" + q(screen == null ? "" : screen)
+                // 方案 A：新增 audio 字段，老客户端忽略未知字段即可，兼容不受影响。
+                + ",\"audio\":" + q(audio == null ? "" : audio)
                 + ",\"role\":\"teacher\"}";
     }
 
@@ -514,7 +522,9 @@ public class ClassroomSignalService {
                 registry.sendSignalToUser(scheduleId, userId,
                         screenBindMsg(screen.getUserId(), userId, screen.getEpoch(), screen.getSeq(),
                                 bind.path("camera").asText(""), bind.path("screen").asText(""),
-                                screen.getTraceId()));
+                                // 方案 A：迟到补发也带上系统音 mid，否则刷新进课堂的学生
+                                // 只拿到画面、拿不到声音，且服务端权威态里明明存着。
+                                bind.path("audio").asText(""), screen.getTraceId()));
                 log.info("screen:bind 补发: scheduleId={}, to={}, seq={}, trace={}",
                         scheduleId, userId, screen.getSeq(), screen.getTraceId());
             }
