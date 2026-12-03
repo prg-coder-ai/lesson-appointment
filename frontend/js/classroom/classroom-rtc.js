@@ -194,13 +194,14 @@
     },
 
     /**
-     * WS 重连后补发断线窗口丢失的 offer（2026-12-03）。
-     * 与 broadcastJoin 配套：join 只让对端知道我存在，卡在 have-local-offer 的 PC
-     * 还需要把那份 offer 重发一次，对端才会回 answer、协商才能回到 stable。
+     * WS 重连/重协商卡住时补发本地 offer/answer（2026-12-03）。
+     * 引擎按 PC 的 signalingState 判定，不再依赖「发送失败缓存」——大 SDP 在服务端
+     * 抛异常关连接时 sendSignal 仍返回 true，缓存拿不到这种丢失。
+     * @param {string} [peerId] 只补一个对端；不传则扫描全部卡住的 PC
      */
-    resendPendingOffers: function () {
+    resendPendingOffers: function (peerId) {
       if (this.engine && typeof this.engine.resendPendingOffers === 'function') {
-        return this.engine.resendPendingOffers();
+        return this.engine.resendPendingOffers(peerId);
       }
       return false;
     },

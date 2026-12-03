@@ -868,25 +868,34 @@
         if (!this._isTeacher() || !this.sharing) return;
         this._log('收到 screen:resync', 'from=' + (msg.from || '(空)'),
           'trace=' + (msg.traceId || '(无)'));
-        // 修复：旧逻辑只重建 PC，目标已不在 eng.peers 时 _republishToPeer 直接 return；
-        // 而共享中 mid 通常不变，教师按 peer 增量去重也不重发 bind，学生端 stale
-        // 永远洗不白 → 屏幕区空、摄像头格子也空。先无条件重发当前权威映射（不依赖
-        // PC 存在），seq 递增以通过服务端版本校验，再按原逻辑处理是否需要重建。
-        if (this.shareMode === 'dual') {
-          var mine = (this._bindingsList || []).filter(function (b) {
-            return b && b.peerId === msg.from && b.screen;
-          });
-          if (mine.length) {
-            this.seq++;
-            this._bindDirty[msg.from] = true;
-            this._sendBindings(mine);
-            this._log('✓ resync 直接重发当前 bind（不等 PC 重建）',
-              'to=' + String(msg.from).slice(0, 6), 'seq=' + this.seq);
-          } else {
-            this._log('resync 时还没有该 peer 的 mid 映射，等协商完成后由 _syncBindings 补发');
+        // resync 必须是幂等补发，不能每次都重建 PC（2026-12-03 二次修正）。
+        // 日志实证：旧逻辑每收到一次 resync 就 _republishToPeer → 双方 closePeer + rejoin，
+        // 学生端 onPeerClosed 把接收轨计数清零；新 PC 若因 SDP 超限/offer 丢失没协商成功，
+        // 学生端就一条轨都收不到 → 8 秒后再发 resync → 再次重建 → 无限循环、轨数永远 0。
+        // 现在：已经有该 peer 的 mid 映射就只重发权威 bind（seq 递增过服务端版本校验），
+        // 让 stale 洗白、学生端复核已收到的流；只有确实没有映射/没有 PC 时才走重建兜底。
+        var eng = this.engine;
+        var hasPc = !!(eng && eng.peers && eng.peers[msg.from]);
+        var mine = (this._bindingsList || []).filter(function (b) {
+          return b && b.peerId === msg.from && b.screen;
+        });
+        if (mine.length && hasPc) {
+          this.seq++;
+          this._bindDirty[msg.from] = true;
+          this._sendBindings(mine);
+          this._log('✓ resync 幂等重发当前 bind，不重建 PC',
+            'to=' + String(msg.from).slice(0, 6), 'seq=' + this.seq);
+          // PC 还卡在 have-local-offer/answer 时，光补 bind 不够：对端收不到 SDP，
+          // 媒体轨永远不到。把卡住的本地描述重发一次（同一份 SDP，不重新 createOffer）。
+          if (eng && typeof eng.resendPendingOffers === 'function') {
+            eng.resendPendingOffers(msg.from);
           }
+        } else {
+          // 没有映射或 PC 已不在：重建是唯一能让屏幕轨重新进入 SDP 的路径。
+          this._log('resync 无映射/无 PC，走重建兜底',
+            'to=' + String(msg.from).slice(0, 6), '映射=' + mine.length, 'PC=' + hasPc);
+          this._republishToPeer(msg.from);
         }
-        this._republishToPeer(msg.from);
         return;
       }
       // per-peer mid 映射：服务端只单播给 to 指定的人。学生端只更新映射 + 复核已收流，

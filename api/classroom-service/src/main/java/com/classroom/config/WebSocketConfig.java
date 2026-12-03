@@ -4,10 +4,12 @@ import com.classroom.ws.ClassroomSignalHandler;
 import com.classroom.ws.HeartbeatHandler;
 import com.classroom.ws.WhiteboardHandler;
 import com.classroom.ws.WsHandshakeAuthInterceptor;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
+import org.springframework.web.socket.server.standard.ServletServerContainerFactoryBean;
 
 /**
  * WebSocket 端点注册：
@@ -36,6 +38,27 @@ public class WebSocketConfig implements WebSocketConfigurer {
         this.heartbeatHandler = heartbeatHandler;
         this.signalHandler = signalHandler;
         this.authInterceptor = authInterceptor;
+    }
+
+    /**
+     * 放大 WebSocket 单帧缓冲到 64KB（2026-12-03）。
+     *
+     * <p>根因：Spring WebSocket 默认 text/binary buffer 各 8192 字节。屏幕共享用 dual 模式时
+     * SDP 有 3 条 m-line（audio / camera / screen）+ trickle 之外的候选，单帧轻松超过 8KB。
+     * 超限后容器直接抛 TextMessage 过大异常并关闭连接——实测表现是「教师端一发 rtc-offer，
+     * signal 通道立刻断开、800ms 后重连」，对端永远收不到完整 SDP，PC 卡在 have-local-offer，
+     * 学生端一条轨都收不到。摄像头单轨时 SDP 小、不会触发，所以只在开共享后出问题。</p>
+     *
+     * <p>不放大到无限：64KB 足够容纳双流 SDP，又不会给单条连接开无上限内存。
+     * 这里必须返回 ServletServerContainerFactoryBean 而不是只在 handler 上调 buffer，
+     * 否则默认容器仍按 8KB 拦截；nginx 侧的 proxy_read_timeout 已是 3600s，无需再动。</p>
+     */
+    @Bean
+    public ServletServerContainerFactoryBean createWebSocketContainer() {
+        ServletServerContainerFactoryBean container = new ServletServerContainerFactoryBean();
+        container.setMaxTextMessageBufferSize(65536);
+        container.setMaxBinaryMessageBufferSize(65536);
+        return container;
     }
 
     @Override
