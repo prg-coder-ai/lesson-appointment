@@ -310,6 +310,14 @@
       if (window.ClassroomStudent) window.ClassroomStudent.init(ctx);
       if (window.ClassroomAdmin) window.ClassroomAdmin.init(ctx);
       if (window.ClassroomControls) window.ClassroomControls.init(ctx);
+      // 四宫格 TITLE 浮窗必须最后初始化：白板/讲稿/共享的 init 会写各自的默认显隐，
+      // 早于它们执行会被覆盖；这里统一改成 fixed 2x2 并清掉 hidden。
+      if (window.ClassroomPanels && typeof window.ClassroomPanels.initQuadTitleLayout === 'function') {
+        window.ClassroomPanels.initQuadTitleLayout();
+      }
+      // 三态交互（点标题聚焦/最大化/复位）必须在 2x2 布局落定后再绑定，
+      // 否则 bind 时 body 还没有 cl-quad-view，模块会直接跳过。
+      if (window.ClassroomQuadFocus) window.ClassroomQuadFocus.init();
     },
 
     _connectWS: function (ctx) {

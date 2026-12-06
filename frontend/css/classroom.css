@@ -984,3 +984,85 @@ body.cl-panel-dragging { user-select: none; -webkit-user-select: none; }
   #classroom-main { grid-template-columns: 1fr; }
   #participant-panel { display: none; }
 }
+
+/* 四宫格 TITLE 模式（2026-12-06）：
+   四块面板初始都是带标题栏的独立浮窗，即使没有讲稿/没有共享/白板未激活也要占位。
+   各业务模块在状态变化时会往节点上加 .hidden（screen-state off、material 无内容、
+   白板互斥），这里用 body 级开关兜底，保证 2x2 永远不缺角；业务状态仍在模块内部
+   正常流转，用户拖动/缩放/复位按钮全部照旧可用。 */
+body.cl-quad-view #video-panel.hidden,
+body.cl-quad-view #whiteboard-area.hidden,
+body.cl-quad-view #material-stage.hidden,
+body.cl-quad-view #screen-share-stage.hidden {
+  display: flex !important;
+  visibility: visible !important;
+}
+
+/* 四宫格里共享屏幕必须能拖到和其它三块一样大（2026-12-06）：
+   基础规则 #screen-share-stage 的 max-height:52vh / max-width:60vw 优先级高于
+   classroom-screenshare.js applyRect() 写的 inline height/width，浏览器会把实际尺寸
+   截在上限内——表现为拖右下角时鼠标在动、窗口却不再变大；若主区域比 52vh 高，
+   四宫格初始化时这一格还会比另外三格矮。
+   只在四宫格模式解除：非四宫格浮窗保留原上限，避免共享画面盖住整个课堂；
+   拖拽自身的 clamp() 已按 vh-16 / vw-16 守住视口边界，不会真的拖出屏幕。 */
+body.cl-quad-view #screen-share-stage {
+  max-height: none;
+  max-width: none;
+}
+
+/* 四宫格三态（2026-12-06）：标题聚焦 / 最大化 / 复位。
+   矩形由 classroom-quad-focus.js 算，这里只负责交互提示与状态外观，
+   不写任何 grid 规则——四块都是 fixed，CSS Grid 对它们无效。 */
+.cl-panel-max {
+  border: none; background: transparent; color: #9da7b3;
+  width: 26px; height: 26px; border-radius: 6px;
+  cursor: pointer; flex: 0 0 auto; font-size: 12px;
+  margin-left: auto;   /* 和复位一起靠右；白板例外见下 */
+}
+.cl-panel-max:hover { background: #30363d; color: #e8eaed; }
+/* 最大化在前、复位紧随其后，别让复位单独留 auto 把两个按钮拆到两端。
+   白板：工具按钮要跟在标题后面，所以最大化不加 auto，复位仍由 .cl-panel-reset-inline 推到最右。 */
+.cl-panel-max ~ .cl-panel-reset { margin-left: 0; }
+#whiteboard-toolbar .cl-panel-max { margin-left: 0; }
+
+/* 可点标题：hover 给个暗示，避免用户以为只能拖 */
+body.cl-quad-view [data-quad-focus] { cursor: pointer; }
+body.cl-quad-view [data-quad-focus]:hover { color: #58a6ff; }
+
+/* 焦点/最大化态：矩形被统一托管，缩放手柄必须藏起来，否则拖了就会脱离三态 */
+body.cl-quad-focus .cl-panel-resize,
+body.cl-quad-max .cl-panel-resize,
+body.cl-quad-focus .ss-stage-resize,
+body.cl-quad-max .ss-stage-resize { display: none !important; }
+/* 标题栏不再提示可拖（拖动已被 pointerdown 拦截） */
+body.cl-quad-focus [data-cl-drag],
+body.cl-quad-max [data-cl-drag] { cursor: default; }
+body.cl-quad-focus [data-cl-drag] .cl-panel-drag,
+body.cl-quad-max [data-cl-drag] .cl-panel-drag { opacity: .35; }
+
+/* 最大化：该块铺满视口并压住其余三块（8000 由 JS 写 inline，这里兜底），
+   其余三块直接隐藏，避免缩略图在边缘露出来。 */
+body.cl-quad-max .cl-quad-maximized {
+  position: fixed !important;
+  left: 4px !important; top: 4px !important;
+  width: calc(100vw - 8px) !important;
+  height: calc(100vh - 8px) !important;
+  z-index: 8000 !important;
+}
+body.cl-quad-max #video-panel:not(.cl-quad-maximized),
+body.cl-quad-max #whiteboard-area:not(.cl-quad-maximized),
+body.cl-quad-max #material-stage:not(.cl-quad-maximized),
+body.cl-quad-max #screen-share-stage:not(.cl-quad-maximized) {
+  display: none !important;
+}
+/* 最大化时按钮图标切成「还原」，并让标题文字停止响应聚焦（此时点标题无意义） */
+body.cl-quad-max .cl-quad-maximized [data-quad-focus] { cursor: default; }
+body.cl-quad-max .cl-quad-maximized [data-quad-max] i { transform: rotate(45deg); }
+
+/* 焦点态：侧栏三块只做缩略，降低内容噪声；主区那块描边提示当前焦点 */
+body.cl-quad-focus .cl-quad-focused { outline: 2px solid #58a6ff; outline-offset: -2px; }
+body.cl-quad-focus .cl-quad-thumb .cl-panel-bar,
+body.cl-quad-focus .cl-quad-thumb #whiteboard-toolbar,
+body.cl-quad-focus .cl-quad-thumb .ms-head,
+body.cl-quad-focus .cl-quad-thumb .ss-stage-head { min-height: 0; height: 28px; overflow: hidden; }
+body.cl-quad-focus .cl-quad-thumb .ms-bar { display: none !important; }

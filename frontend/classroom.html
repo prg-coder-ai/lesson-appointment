@@ -54,8 +54,10 @@
         <div id="video-panel" class="cl-panel" data-cl-panel="video">
           <div class="cl-panel-bar" data-cl-drag>
             <span class="cl-panel-drag" title="拖动移动；双击恢复默认位置"><i class="fas fa-up-down-left-right"></i></span>
-            <span class="cl-panel-name">视频</span>
-            <button class="cl-panel-reset" data-cl-reset type="button" title="恢复默认位置与大小"><i class="fas fa-rotate-left"></i></button>
+            <!-- 点标题聚焦：其余三块缩到侧栏；按钮由 classroom-quad-focus.js 委托，避开了工具按钮 -->
+            <span class="cl-panel-name" data-quad-focus title="点击放大此块，其余缩到侧栏">视频</span>
+            <button class="cl-panel-max" data-quad-max type="button" title="最大化到全屏"><i class="fas fa-expand"></i></button>
+            <button class="cl-panel-reset" data-cl-reset type="button" title="恢复 2x2 布局"><i class="fas fa-rotate-left"></i></button>
           </div>
           <div id="video-grid"></div>
           <span class="cl-panel-resize" data-cl-resize title="拖动缩放"></span>
@@ -63,6 +65,10 @@
         <div id="whiteboard-area" class="cl-panel hidden" data-cl-panel="whiteboard">
           <div id="whiteboard-toolbar" data-cl-drag>
             <span class="cl-panel-drag" title="拖动移动；双击恢复默认位置"><i class="fas fa-up-down-left-right"></i></span>
+            <!-- 与其它三块面板统一标题栏（四宫格 TITLE 模式）；工具栏已 flex-wrap，窄屏会自动换行。
+                 只给标题文字挂 data-quad-focus：工具按钮/取色/下拉不能误触发聚焦。 -->
+            <span class="cl-panel-name" data-quad-focus title="点击放大此块，其余缩到侧栏">白板</span>
+            <button class="cl-panel-max" data-quad-max type="button" title="最大化到全屏"><i class="fas fa-expand"></i></button>
             <button class="wb-tool active" data-tool="pen" title="画笔"><i class="fas fa-pen"></i></button>
             <button class="wb-tool" data-tool="eraser" title="橡皮"><i class="fas fa-eraser"></i></button>
             <button class="wb-tool" data-tool="rect" title="矩形"><i class="fas fa-vector-square"></i></button>
@@ -222,10 +228,11 @@
   <div id="material-stage" class="cl-panel hidden" data-cl-panel="material">
     <div class="ms-head" data-cl-drag>
       <span class="cl-panel-drag" title="拖动移动；双击恢复默认位置"><i class="fas fa-up-down-left-right"></i></span>
-      <span class="ms-title"><i class="fas fa-file-lines"></i> 讲稿</span>
+      <span class="ms-title" data-quad-focus title="点击放大此块，其余缩到侧栏"><i class="fas fa-file-lines"></i> 讲稿</span>
       <span id="ms-page" class="ms-page">第 1 页</span>
       <span id="ms-hint" class="ms-hint hidden">上传中…</span>
-      <button class="cl-panel-reset" data-cl-reset type="button" title="恢复默认位置与大小"><i class="fas fa-rotate-left"></i></button>
+      <button class="cl-panel-max" data-quad-max type="button" title="最大化到全屏"><i class="fas fa-expand"></i></button>
+      <button class="cl-panel-reset" data-cl-reset type="button" title="恢复 2x2 布局"><i class="fas fa-rotate-left"></i></button>
       <button id="ms-close" class="ms-close" type="button">×</button>
     </div>
     <div class="ms-body">
@@ -252,9 +259,10 @@
   <div id="screen-share-stage" class="ss-stage hidden" aria-label="教师共享屏幕">
     <div class="ss-stage-head" data-ss-drag>
       <span class="ss-stage-grip" title="按住拖动移动窗口"><i class="fas fa-up-down-left-right"></i></span>
-      <span class="ss-stage-title"><i class="fas fa-desktop"></i> 教师共享屏幕</span>
+      <span class="ss-stage-title" data-quad-focus title="点击放大此块，其余缩到侧栏"><i class="fas fa-desktop"></i> 教师共享屏幕</span>
       <span id="ss-stage-owner" class="ss-stage-owner"></span>
-      <button id="ss-stage-reset" class="ss-stage-btn" type="button" title="恢复默认位置与大小"><i class="fas fa-rotate-left"></i></button>
+      <button class="ss-stage-btn" data-quad-max type="button" title="最大化到全屏"><i class="fas fa-expand"></i></button>
+      <button id="ss-stage-reset" class="ss-stage-btn" type="button" title="恢复 2x2 布局"><i class="fas fa-rotate-left"></i></button>
       <button id="ss-stage-close" class="ss-stage-btn" type="button" title="隐藏窗口（不会停止老师共享）">×</button>
     </div>
     <div class="ss-stage-body">
@@ -301,6 +309,9 @@
   <script src="js/classroom/classroom-panels.js"></script>
   <!-- 视频焦点放大：点击画面放大、其余缩到一列；只改 #video-grid 内部，不影响面板拖动缩放 -->
   <script src="js/classroom/classroom-video-focus.js"></script>
+  <!-- 四宫格三态（标题聚焦/最大化/复位）：须早于 classroom-main.js 的 init 调用，
+       复位按钮由 panels.js / screenshare.js 在运行时通过 window.ClassroomQuadFocus 调用 -->
+  <script src="js/classroom/classroom-quad-focus.js"></script>
   <script src="js/classroom/classroom-chat.js"></script>
   <script src="js/classroom/classroom-controls.js"></script>
   <script src="js/classroom/classroom-teacher.js"></script>

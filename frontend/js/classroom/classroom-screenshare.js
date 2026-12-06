@@ -2210,6 +2210,10 @@ TBD:ceshi
         return { left: b.left, top: b.top, width: b.width, height: b.height };
       }
       function beginDrag(e, mode) {
+        // 四宫格焦点/最大化态：矩形由 classroom-quad-focus.js 统一算，
+        // 若这里还让浮窗自由拖，拖完就脱离三态管理、其余格子跟着错位。
+        if (document.body.classList.contains('cl-quad-focus')
+            || document.body.classList.contains('cl-quad-max')) return;
         if (e.button != null && e.button !== 0) return;
         if (isControl(e)) return;
         e.preventDefault();
@@ -2234,6 +2238,13 @@ TBD:ceshi
       if (head) head.addEventListener('pointerdown', function (e) { beginDrag(e, 'move'); });
       if (grip) grip.addEventListener('pointerdown', function (e) { e.stopPropagation(); beginDrag(e, 'resize'); });
       if (resetBtn) resetBtn.addEventListener('click', function () {
+        // 四宫格里「复位」= 回整屏 2x2，和另外三块共用一条路径；
+        // 非四宫格保留原来的清 inline 行为（交还 CSS 默认浮窗）。
+        if (document.body.classList.contains('cl-quad-view')
+            && window.ClassroomQuadFocus && typeof window.ClassroomQuadFocus.reset === 'function') {
+          window.ClassroomQuadFocus.reset();
+          return;
+        }
         stage.style.left = ''; stage.style.top = ''; stage.style.right = '';
         stage.style.bottom = ''; stage.style.width = ''; stage.style.height = '';
       });

@@ -101,6 +101,9 @@ const CLASSROOM_JS = [
   'js/classroom/classroom-material.js',
   'js/classroom/classroom-panels.js',
   'js/classroom/classroom-video-focus.js',
+  // 四宫格三态（标题聚焦/最大化/复位）：classroom.html 引用了它，漏了会静默失效
+  // （复位按钮判空跳过、标题点击没反应），必须进白名单。
+  'js/classroom/classroom-quad-focus.js',
   'js/classroom/classroom-chat.js',
   'js/classroom/classroom-controls.js',
   'js/classroom/classroom-teacher.js',
