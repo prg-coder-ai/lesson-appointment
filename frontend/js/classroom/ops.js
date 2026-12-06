@@ -329,6 +329,12 @@
       on('mem-add', function () { self._addMembers(); });
       // 发上课通知（C4，2026-11-19）
       on('ntc-send', function () { self._sendNotice(); });
+      // 音视频性能（2026-12-06）
+      on('pf-query', function () { self.performance.pageNum = 1; self.loadPerformance(); });
+      on('pf-prev', function () {
+        if (self.performance.pageNum > 1) { self.performance.pageNum--; self.loadPerformance(); }
+      });
+      on('pf-next', function () { self.performance.pageNum++; self.loadPerformance(); });
     },
 
     load: function (tab) {
@@ -337,6 +343,7 @@
       else if (tab === 'reconcile') this.loadReconcile();
       else if (tab === 'audit') { this.loadAudit(); this.loadAuditLogs(); }
       else if (tab === 'contract') this.loadContract();
+      else if (tab === 'performance') this.loadPerformance();
     },
 
     // ---------------- 渲染辅助 ----------------
@@ -1362,6 +1369,114 @@
           }
           self.toast(msg);
         });
+    },
+
+    // ---------------- 音视频性能（2026-12-06） ----------------
+    performance: { pageNum: 1, rows: [], total: 0, pageSize: 100 },
+
+    _pfValue: function (v) { return (v == null || v === '') ? '—' : String(v); },
+
+    _pfDefaultTimes: function () {
+      var s = document.getElementById('pf-start');
+      var e = document.getElementById('pf-end');
+      if (!s || !e || s.value || e.value) return;
+      var fmt = function (d) {
+        var p = function (n) { return n < 10 ? '0' + n : '' + n; };
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
+          + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+      };
+      // 默认最近 1 小时：全量拉历史会把 30 人课堂几个月的采样一次性灌进列表。
+      s.value = fmt(new Date(Date.now() - 3600000));
+      e.value = fmt(new Date());
+    },
+
+    loadPerformance: function () {
+      var self = this;
+      this._pfDefaultTimes();
+      var val = function (id) {
+        var el = document.getElementById(id);
+        return el ? String(el.value || '').trim() : '';
+      };
+      var start = val('pf-start'), end = val('pf-end');
+      var params = {
+        pageNum: this.performance.pageNum, pageSize: this.performance.pageSize,
+        scheduleId: val('pf-schedule'), observerId: val('pf-observer'), peerId: val('pf-peer'),
+        // datetime-local 只给到分钟，后端 LocalDateTime.parse 要秒。
+        start: start ? start + ':00' : '', end: end ? end + ':00' : ''
+      };
+      this.api(EP.CLASSROOM_ADMIN_MONITOR_AV_METRICS, 'get', params).then(function (data) {
+        var d = data || {};
+        self.performance.rows = d.rows || [];
+        self.performance.total = d.total || 0;
+        var totalEl = document.getElementById('pf-total');
+        if (totalEl) totalEl.textContent = '共 ' + self.performance.total + ' 条';
+        var pageEl = document.getElementById('pf-page');
+        if (pageEl) pageEl.textContent = '第 ' + self.performance.pageNum + ' 页';
+        var rows = self.performance.rows.map(function (m, i) {
+          // 后端 LocalDateTime 序列成 "yyyy-MM-ddTHH:mm:ssZ"，这里的 Z 是格式后缀不是 UTC，
+          // 用 new Date() 会被当 UTC 解析而偏移 8 小时；直接展示原串更安全。
+          var ts = String(m.createdAt || '').replace('T', ' ').replace('Z', '');
+          return '<tr data-pf="' + i + '" style="cursor:pointer">'
+            + '<td>' + self.esc(ts) + '</td>'
+            + '<td>' + self.esc(m.scheduleId) + '</td>'
+            + '<td>' + self.esc(m.observerId) + '</td>'
+            + '<td>' + self.esc(m.peerId) + '</td>'
+            + '<td>' + self._pfValue(m.e2eEst) + '</td>'
+            + '<td>' + self._pfValue(m.rtt) + '</td>'
+            + '<td>' + self._pfValue(m.jitter) + '</td>'
+            + '<td>' + self._pfValue(m.loss) + '/' + self._pfValue(m.repaired) + '</td>'
+            + '<td>' + self._pfValue(m.fps) + '</td>'
+            + '<td>' + self._pfValue(m.syncProxy) + '</td>'
+            + '</tr>';
+        });
+        self.table('pf-table', ['时间', '课次', '观察者', '远端', 'e2eEst(ms)', 'RTT(ms)',
+          '抖动(ms)', '丢/补包', 'FPS', '音画差(ms)'], rows);
+        Array.prototype.forEach.call(document.querySelectorAll('#pf-table [data-pf]'), function (tr) {
+          tr.addEventListener('click', function () {
+            self._showPfChart(parseInt(tr.getAttribute('data-pf'), 10));
+          });
+        });
+        var chart = document.getElementById('pf-chart-panel');
+        if (chart) chart.style.display = 'none';
+      }).catch(function (e) {
+        self.toast((e && e.message) || '性能数据查询失败');
+      });
+    },
+
+    /** 点行展开「观察者 → 远端」的走势；只画当前页，切页后点行即更新 */
+    _showPfChart: function (idx) {
+      var m = this.performance.rows[idx];
+      var panel = document.getElementById('pf-chart-panel');
+      var body = document.getElementById('pf-chart-body');
+      var title = document.getElementById('pf-chart-title');
+      if (!m || !panel || !body) return;
+      panel.style.display = '';
+      title.textContent = m.observerId + ' → ' + m.peerId + ' · e2eEst 走势';
+      var list = this.performance.rows.filter(function (x) {
+        return x.observerId === m.observerId && x.peerId === m.peerId;
+      }).sort(function (a, b) {
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      });
+      if (list.length < 2) {
+        body.innerHTML = '<div class="muted">当前结果只有 1 条，调小采样间隔或扩大时间范围再看走势。</div>';
+        return;
+      }
+      var W = 600, H = 160, P = 8, max = 0;
+      list.forEach(function (x) { if (x.e2eEst != null && x.e2eEst > max) max = x.e2eEst; });
+      max = Math.max(200, Math.ceil(max * 1.2 / 50) * 50);
+      var t0 = new Date(list[0].createdAt).getTime();
+      var span = Math.max(1, new Date(list[list.length - 1].createdAt).getTime() - t0);
+      var pts = list.filter(function (x) { return x.e2eEst != null; }).map(function (x) {
+        var px = P + (W - 2 * P) * (new Date(x.createdAt).getTime() - t0) / span;
+        var py = P + (H - 2 * P) * (1 - Math.min(1, x.e2eEst / max));
+        return px.toFixed(1) + ',' + py.toFixed(1);
+      });
+      body.innerHTML = '<div class="muted" style="margin-bottom:6px">纵轴 0–' + max + 'ms · '
+        + list.length + ' 个点</div>'
+        + '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:160px;background:#161b22;'
+        + 'border:1px solid #30363d;border-radius:6px">'
+        + '<polyline fill="none" stroke="#58a6ff" stroke-width="2" points="' + pts.join(' ') + '"/>'
+        + '</svg>';
     }
   };
 

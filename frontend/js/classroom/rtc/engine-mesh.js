@@ -728,7 +728,7 @@
     this._lastJoinAt = {};
     // [REFRESH-PROBE] 跟随其它宽限状态一起清，避免退出后残留样本串到下一次量测。
     this._probeLeaveAt = {};
-    // [AV-PROBE] 临时：离房前把探针替换掉的收发轨还原，否则 canvas 角标轨与脉冲轨
+    // 音视频诊断：离房前把精确层替换掉的收发轨还原，否则 canvas 角标轨与脉冲轨
     // 会残留到下一段会话（新引擎拿到的是旧 senders，对端会一直看到角标）。
     if (window.ClassroomAvProbe && window.ClassroomAvProbe.enabled && window.ClassroomAvProbe.clockOn) {
       try { window.ClassroomAvProbe._restoreSenders(); } catch (e) { /* 探针清理失败不影响离房 */ }

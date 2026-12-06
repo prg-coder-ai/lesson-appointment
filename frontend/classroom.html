@@ -18,6 +18,11 @@
       <div id="classroom-status" class="cl-status cl-status-connecting">
         <span class="cl-dot"></span><span id="classroom-status-text">连接中...</span>
       </div>
+      <!-- 音视频性能诊断（2026-12-06）：点开即采样+上报，再点关闭；
+           会改变对端画面/声音的精确层仍只走 URL ?avclock=1，不放在这个菜单里 -->
+      <button id="btn-av-probe" class="cl-btn cl-btn-ghost" title="打开性能诊断（采样并上报）">
+        <i class="fas fa-gauge-high"></i> 性能
+      </button>
       <!-- 课堂回放入口（F6-03：本课堂成员可看历史录制） -->
       <button id="btn-replay" class="cl-btn cl-btn-ghost" title="课堂回放">
         <i class="fas fa-history"></i> 回放
@@ -317,7 +322,7 @@
   <script src="js/classroom/classroom-teacher.js"></script>
   <script src="js/classroom/classroom-student.js"></script>
   <script src="js/classroom/classroom-admin.js"></script>
-  <!-- [AV-PROBE] 临时性能探针：不带 ?avprobe=1 时模块内部不启动，验证完连同行一起删 -->
+  <!-- 音视频性能诊断：不带 ?avprobe=1 时不自动启动，等用户点顶部「性能」菜单 -->
   <script src="js/classroom/classroom-av-probe.js"></script>
   <!-- 主逻辑（必须最后） -->
   <script src="js/classroom/classroom-main.js"></script>

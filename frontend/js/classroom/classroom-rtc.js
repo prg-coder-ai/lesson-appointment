@@ -113,7 +113,7 @@
         if (window.ClassroomMain && typeof window.ClassroomMain.canPublish === 'function') {
           self.applyGate(window.ClassroomMain.canPublish(), window.ClassroomMain.getStatus());
         }
-        // [AV-PROBE] 临时：引擎重建（首次/LIVE 恢复/SDK 回落）后 PC 全是新的一批，
+        // 音视频诊断：引擎重建（首次/LIVE 恢复/SDK 回落）后 PC 全是新的一批，
         // 精确层必须重新注入角标与脉冲；放在 join 成功之后，避免绑到采集未完成的首帧。
         if (window.ClassroomAvProbe && typeof window.ClassroomAvProbe.onEngineReady === 'function') {
           try { window.ClassroomAvProbe.onEngineReady(); } catch (e) { /* 探针失败不影响媒体链路 */ }

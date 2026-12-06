@@ -483,6 +483,10 @@ const ENDPOINTS = {
   CLASSROOM_ADMIN_MONITOR_OVERVIEW: '/api/v1/admin/monitor/overview',
   CLASSROOM_ADMIN_MONITOR_ALERTS: '/api/v1/admin/monitor/alerts',
   CLASSROOM_ADMIN_MONITOR_METRICS: '/api/v1/admin/monitor/metrics',
+  // 音视频性能采样（2026-12-06）：成员批量上报 + 管理员分页查询。
+  // 路径贴齐 /api/v1/classrooms/ 与 /api/v1/admin/monitor/ 两个既有反代前缀。
+  CLASSROOM_AV_METRIC_BATCH: '/api/v1/classrooms/av-metric/batch',
+  CLASSROOM_ADMIN_MONITOR_AV_METRICS: '/api/v1/admin/monitor/av-metric/page',
   CLASSROOM_ADMIN_REPORT_LEARNING: '/api/v1/admin/reports/learning',
   // type: attendance | recordings，query（from/to）由调用方拼
   CLASSROOM_ADMIN_EXPORT: (type) =>

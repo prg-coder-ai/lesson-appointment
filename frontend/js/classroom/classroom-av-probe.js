@@ -1,10 +1,16 @@
 /**
- * classroom-av-probe.js —— 音视频性能探针【临时代码，验证完按 [AV-PROBE] 整段删除】
+ * classroom-av-probe.js —— 在线课堂音视频性能诊断（2026-12-06 起为正式功能）
  *
  * 需求与口径见 doc-develop/08-电子课堂/在线课堂音视频性能探针需求分析-20261206-1616.md。
  *
+ * 两种入口：
+ *   1) 课堂顶部「性能」菜单：零侵入代理层，采样间隔可设，实时列表/曲线，
+ *      并批量上报到课堂库供租户管理员回看。默认 5s。
+ *   2) URL ?avprobe=1[&avclock=1]：自动启动，兼容原调试用法；avclock 精确层
+ *      仍只在 URL 显式开启时生效——它会改对端看到的画面/听到的声音，不进菜单。
+ *
  * 两层测量：
- *   1) 代理层（?avprobe=1）：1s 遍历 MeshRtcEngine.peers 调 getStats()，给出
+ *   1) 代理层：遍历 MeshRtcEngine.peers 调 getStats()，给出
  *      e2eEst=RTT/2+抖动缓冲+解码、音画到达差、缓冲延迟、丢补包、帧率。零侵入。
  *   2) 精确层（?avprobe=1&avclock=1）：本地画面叠墙钟像素角标 + 音频整点脉冲，
  *      接收端用 requestVideoFrameCallback 读角标、AnalyserNode 检测脉冲。
@@ -17,10 +23,18 @@
  * 关闭时 replaceTrack 回原轨并停掉脉冲源，否则对端会永久看到带角标的画面。
  */
 (function () {
-  // 开关解析：不带 avprobe=1 时整个模块不启动，正常课堂零开销。
+  // 开关解析：URL 带 avprobe=1 自动启动；否则等用户点顶部「性能」菜单才启动。
   var PARAMS = new URLSearchParams(window.location.search);
   var ENABLED = PARAMS.get('avprobe') === '1';
   var CLOCK_ON = ENABLED && PARAMS.get('avclock') === '1';
+
+  // 端点常量取自 shared/apiPaths.js（经 shared-domain-bridge.js 挂到 window.ApiPaths）。
+  // 与 classroom-main.js 同一套 urlOf：EP 自带 /api/v1，不能和 base 直接相加。
+  var EP = (window.ApiPaths && window.ApiPaths.ENDPOINTS) || {};
+  var urlOf = function (base, path) {
+    return typeof window.classroomUrl === 'function'
+      ? window.classroomUrl(base, path) : (base || '') + path;
+  };
 
   var PREFIX = '[AV-PROBE]';
   var CLOCK_PREFIX = '[AV-PROBE-CLOCK]';
@@ -28,6 +42,8 @@
   var WINDOW_MS = 10000;     // 浮层 P50/P95 的滑动窗口
   var PULSE_MS = 5000;       // 音频脉冲周期（整 5 秒）
   var CODE_MOD = 65536;      // 角标编码 16 位墙钟毫秒低 16 位
+  var INTERVALS = [1000, 2000, 5000, 10000, 30000];  // 菜单可选采样/上报间隔
+  var COLORS = ['#58a6ff', '#3fb950', '#d2a8ff', '#e3b341', '#f778ba', '#79c0ff'];
 
   var AvProbe = {
     enabled: ENABLED,
@@ -36,7 +52,14 @@
     panel: null,
     panelBody: null,
     collapsed: false,
+    intervalMs: (function () {
+      var v = parseInt(PARAMS.get('avinterval'), 10);
+      return INTERVALS.indexOf(v) >= 0 ? v : 5000;
+    })(),
+    view: 'list',            // list | chart，菜单里切换
     samples: {},             // uid -> [{t, e2eEst, rtt, jitter, loss, fps, syncProxy, e2eReal, lipSync}]
+    _pending: {},            // uid -> 本轮待上报样本；上报成功后清空
+    _uploadWarned: false,
     prevStats: {},           // uid -> 上次累计值，用于算 10s 窗口增量
     e2eReal: null,
     lipSync: null,
@@ -58,15 +81,64 @@
       if (!this.enabled) return this;
       var self = this;
       console.info(PREFIX + ' 已启用 sid=' + ((window.ClassroomRTC && window.ClassroomRTC.ctx.scheduleId) || '?')
-        + ' clock=' + this.clockOn);
+        + ' clock=' + this.clockOn + ' intervalMs=' + this.intervalMs);
       this._createPanel();
-      // 引擎可能是异步建的（_fetchConfig 之后），这里先起采样循环，循环内每次取当前 engine。
-      this.timer = setInterval(function () { self._sample(); }, SAMPLE_MS);
+      // 引擎可能是异步建的（_fetchConfig 之后），循环内每次取当前 engine。
+      // 采样周期就是上报周期：菜单里改一次，实时曲线与入库频率同步变化。
+      this.timer = setInterval(function () { self._sample(); }, this.intervalMs);
       this._sample();
       // 引擎就绪后绑精确层：门面会在 _buildEngine 末尾调用 onEngineReady。
       if (this.clockOn) this._syncClock();
-      window.addEventListener('pagehide', function () { self.stop(); });
+      if (!this._pagehideBound) {
+        this._pagehideBound = true;
+        window.addEventListener('pagehide', function () { self.stop(); });
+      }
+      this._bindMenu();
       return this;
+    },
+
+    /** 顶部「性能」菜单：开则起采样，关则停采样并释放精确层资源 */
+    toggle: function () {
+      if (this.enabled) {
+        this.stop();
+      } else {
+        // 菜单只开代理层：精确层会改对端画面/声音，必须显式 URL 开关。
+        this.clockOn = false;
+        this.enabled = true;
+        this.init();
+      }
+      this._syncMenuButton();
+      return this.enabled;
+    },
+
+    /** 菜单改间隔：重建定时器；间隔与写库频率同一口径，避免曲线/库里密度不一致 */
+    setSamplingInterval: function (ms) {
+      if (INTERVALS.indexOf(ms) < 0) return;
+      this.intervalMs = ms;
+      if (this.enabled && this.timer) {
+        clearInterval(this.timer);
+        var self = this;
+        this.timer = setInterval(function () { self._sample(); }, ms);
+      }
+      var sel = document.getElementById('av-probe-interval');
+      if (sel) sel.value = String(ms);
+      console.info(PREFIX + ' 采样/上报间隔改为 ' + ms + 'ms');
+    },
+
+    _syncMenuButton: function () {
+      var btn = document.getElementById('btn-av-probe');
+      if (!btn) return;
+      btn.classList.toggle('active', this.enabled);
+      btn.title = this.enabled ? '关闭性能诊断' : '打开性能诊断（采样并上报）';
+    },
+
+    _bindMenu: function () {
+      if (this._menuBound) return;
+      this._menuBound = true;
+      var self = this;
+      var btn = document.getElementById('btn-av-probe');
+      if (btn) btn.addEventListener('click', function () { self.toggle(); });
+      this._syncMenuButton();
     },
 
     /** 门面在引擎重建后调用：精确层要重新把自己挂到新的一批 PC 上 */
@@ -95,6 +167,11 @@
       this._boundEngine = null;
       if (this.panel && this.panel.parentNode) this.panel.parentNode.removeChild(this.panel);
       this.panel = null;
+      this.panelBody = null;
+      // 停采时丢掉未上报的半批数据：下次打开是新会话，不能把旧样本串进新曲线。
+      this._pending = {};
+      this.enabled = false;
+      this._syncMenuButton();
       console.info(PREFIX + ' 已停止，精确层资源已释放');
     },
 
@@ -127,6 +204,7 @@
       });
       if (this.clockOn) this._syncClock();
       this._render();
+      this._flush();
     },
 
     _onStats: function (uid, report) {
@@ -178,7 +256,11 @@
       };
       var arr = this.samples[uid] || (this.samples[uid] = []);
       arr.push(s);
-      while (arr.length && s.t - arr[0].t > WINDOW_MS) arr.shift();
+      // 窗口随间隔放大：30s 间隔时 10s 窗口只装 1 个点，曲线会退化成空图。
+      var win = Math.max(WINDOW_MS, this.intervalMs * 6);
+      while (arr.length && s.t - arr[0].t > win) arr.shift();
+      // 本轮待上报：每个 uid 只留最新一条，轮询周期就是入库周期。
+      this._pending[uid] = s;
 
       var sid = (window.ClassroomRTC && window.ClassroomRTC.ctx.scheduleId) || '?';
       var n = this._n;
@@ -190,6 +272,52 @@
         console.info(CLOCK_PREFIX + ' peer=' + uid + ' e2eReal=' + n(s.e2eReal)
           + 'ms lipSync=' + n(s.lipSync) + 'ms clockSkewNote=wall-clock');
       }
+    },
+
+    /**
+     * 批量上报本轮采样。observerId / tenantId 不发给后端——服务端从登录态取，
+     * 浏览器里改 JSON 也伪造不了别人的测量值（见 AvMetricService 注释）。
+     */
+    _flush: function () {
+      var uids = Object.keys(this._pending);
+      if (!uids.length) return;
+      var rtc = window.ClassroomRTC;
+      var sid = rtc && rtc.ctx && rtc.ctx.scheduleId;
+      if (!sid || !EP.CLASSROOM_AV_METRIC_BATCH) { this._pending = {}; return; }
+      var self = this;
+      var samples = uids.map(function (uid) {
+        var s = self._pending[uid];
+        var p = window.ClassroomMain && window.ClassroomMain.participants
+          ? window.ClassroomMain.participants[uid] : null;
+        return {
+          peerId: uid, role: (p && p.role) || '',
+          e2eEst: s.e2eEst, rtt: s.rtt, jitter: s.jitter, target: s.target,
+          loss: s.loss, repaired: s.repaired, discarded: s.discarded,
+          fps: s.fps, decode: s.decode, syncProxy: s.syncProxy,
+          e2eReal: s.e2eReal, lipSync: s.lipSync
+        };
+      });
+      var batch = {
+        scheduleId: sid, intervalMs: this.intervalMs,
+        clockMode: this.clockOn ? 'clock' : 'proxy', samples: samples
+      };
+      // 先清再发：发送失败宁可丢这一轮，也不能让失败样本积压到下次一起写库
+      // （那会把 5s 间隔的曲线变成一堆同刻重复点）。
+      this._pending = {};
+      var base = (typeof window.getClassroomApiBaseUrl === 'function')
+        ? (window.getClassroomApiBaseUrl() || '') : '';
+      window.request({
+        url: urlOf(base, EP.CLASSROOM_AV_METRIC_BATCH),
+        method: 'post', data: batch,
+        customLoading: false, customErrorMsg: false
+      }).then(function (saved) {
+        console.info(PREFIX + ' 已上报 ' + (saved || 0) + ' 条采样 sid=' + sid);
+      }).catch(function (e) {
+        if (!self._uploadWarned) {
+          self._uploadWarned = true;
+          console.warn(PREFIX + ' 上报失败（不影响本地诊断）', e && e.bodyMsg ? e.bodyMsg : e);
+        }
+      });
     },
 
     _n: function (v) { return (v == null || isNaN(v)) ? 'n/a' : String(v); },
@@ -471,32 +599,65 @@
       if (this.panel) return;
       var p = document.createElement('div');
       p.id = 'av-probe-panel';
+      var opts = INTERVALS.map(function (v) {
+        return '<option value="' + v + '"' + (v === this.intervalMs ? ' selected' : '') + '>'
+          + (v / 1000) + 's</option>';
+      }, this).join('');
       p.innerHTML =
         '<div class="av-probe-head" id="av-probe-toggle">'
-        + '<b>AV PROBE</b>'
+        + '<b>性能诊断</b>'
         + '<span class="av-probe-mode">' + (this.clockOn ? 'proxy+clock' : 'proxy') + '</span>'
         + '<span class="av-probe-fold">−</span></div>'
-        + '<div class="av-probe-body" id="av-probe-body">等待对端…</div>';
+        + '<div class="av-probe-body" id="av-probe-body">'
+        + '<div class="av-probe-controls">'
+        + '<label>间隔 <select id="av-probe-interval">' + opts + '</select></label>'
+        + '<button type="button" id="av-probe-view-list" class="active">列表</button>'
+        + '<button type="button" id="av-probe-view-chart">曲线</button>'
+        + '</div>'
+        + '<div id="av-probe-content">等待对端…</div>'
+        + '</div>';
       document.body.appendChild(p);
       this.panel = p;
-      this.panelBody = document.getElementById('av-probe-body');
+      this.panelBody = document.getElementById('av-probe-content');
       var self = this;
       p.querySelector('#av-probe-toggle').addEventListener('click', function () {
         self.collapsed = !self.collapsed;
         p.classList.toggle('collapsed', self.collapsed);
         p.querySelector('.av-probe-fold').textContent = self.collapsed ? '+' : '−';
       });
+      p.querySelector('#av-probe-interval').addEventListener('change', function (e) {
+        self.setSamplingInterval(parseInt(e.target.value, 10));
+      });
+      p.querySelector('#av-probe-view-list').addEventListener('click', function () {
+        self.view = 'list'; self._syncViewButtons(); self._render();
+      });
+      p.querySelector('#av-probe-view-chart').addEventListener('click', function () {
+        self.view = 'chart'; self._syncViewButtons(); self._render();
+      });
+      this._syncViewButtons();
+    },
+
+    _syncViewButtons: function () {
+      var l = document.getElementById('av-probe-view-list');
+      var c = document.getElementById('av-probe-view-chart');
+      if (l) l.classList.toggle('active', this.view === 'list');
+      if (c) c.classList.toggle('active', this.view === 'chart');
     },
 
     _render: function () {
       if (!this.panelBody) return;
-      var uids = Object.keys(this.samples);
-      if (!uids.length) { this.panelBody.textContent = '等待对端…'; return; }
       var self = this;
-      var html = '<div class="av-probe-row av-probe-th">uid | e2eEst | jitter | loss | fps | sync</div>';
+      var uids = Object.keys(this.samples).filter(function (uid) { return self.samples[uid].length; });
+      if (!uids.length) { this.panelBody.textContent = '等待对端…'; return; }
+      this.panelBody.innerHTML = this.view === 'chart'
+        ? this._renderChart(uids) : this._renderList(uids);
+    },
+
+    _renderList: function (uids) {
+      var self = this;
+      var html = '<div class="av-probe-row av-probe-th">uid | e2eEst(P50/P95) | jitter | loss | fps | sync</div>';
       uids.forEach(function (uid) {
         var arr = self.samples[uid];
-        if (!arr.length) return;
         var last = arr[arr.length - 1];
         html += '<div class="av-probe-row">'
           + '<b>' + uid + '</b> '
@@ -510,16 +671,55 @@
             + 'ms lip=' + self._n(last.lipSync) + 'ms</span>') : '')
           + '</div>';
       });
-      this.panelBody.innerHTML = html;
+      return html;
+    },
+
+    /** 曲线用 SVG polyline：不引第三方库，且缩放不糊；纵轴是 e2eEst(ms)。 */
+    _renderChart: function (uids) {
+      var self = this;
+      var W = 300, H = 110, PAD = 4;
+      var all = [];
+      uids.forEach(function (uid) { all = all.concat(self.samples[uid]); });
+      var max = 0;
+      all.forEach(function (s) { if (s.e2eEst != null && s.e2eEst > max) max = s.e2eEst; });
+      max = Math.max(200, Math.ceil(max * 1.2 / 50) * 50);
+      var minT = Math.min.apply(null, all.map(function (s) { return s.t; }));
+      var maxT = Math.max.apply(null, all.map(function (s) { return s.t; }));
+      var span = Math.max(1, maxT - minT);
+      var svg = '<svg class="av-probe-chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">';
+      [0.25, 0.5, 0.75].forEach(function (p) {
+        var y = PAD + (H - 2 * PAD) * (1 - p);
+        svg += '<line x1="0" y1="' + y + '" x2="' + W + '" y2="' + y + '" stroke="#2b323b"/>';
+      });
+      uids.forEach(function (uid, i) {
+        var pts = self.samples[uid].filter(function (s) { return s.e2eEst != null; }).map(function (s) {
+          var x = PAD + (W - 2 * PAD) * (s.t - minT) / span;
+          var y = PAD + (H - 2 * PAD) * (1 - Math.min(1, s.e2eEst / max));
+          return x.toFixed(1) + ',' + y.toFixed(1);
+        });
+        if (pts.length) {
+          svg += '<polyline fill="none" stroke="' + COLORS[i % COLORS.length]
+            + '" stroke-width="1.5" points="' + pts.join(' ') + '"/>';
+        }
+      });
+      svg += '</svg>';
+      var legend = uids.map(function (uid, i) {
+        return '<span style="color:' + COLORS[i % COLORS.length] + '">● ' + uid + '</span>';
+      }).join(' ');
+      return '<div class="av-probe-row av-probe-th">e2eEst 走势 0–' + max + 'ms</div>'
+        + svg + '<div class="av-probe-legends">' + legend + '</div>';
     }
   };
 
   window.ClassroomAvProbe = AvProbe;
-  if (ENABLED) {
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', function () { AvProbe.init(); });
-    } else {
-      AvProbe.init();
-    }
+  // 即使 URL 未开探针也要先绑菜单：用户随时可以从顶部入口打开诊断。
+  var boot = function () {
+    AvProbe._bindMenu();
+    if (ENABLED) AvProbe.init();
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
   }
 })();
