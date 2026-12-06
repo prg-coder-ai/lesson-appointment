@@ -1049,8 +1049,10 @@ body.cl-quad-max .cl-quad-maximized {
   position: fixed !important;
   z-index: 8000 !important;
 }
-/* 缩略窗浮在最大化主块之上：inline zIndex 会被 applyQuadRects 清空，
-   必须靠 !important 固定 8001，否则会被 8000 的主块盖住、又变成「三块不见了」。 */
+/* 最大化缩略窗（2026-12-06 22:27 改为与主块并列，不再覆盖主块）：
+   几何由 classroom-quad-focus.js 算成「主块 + 右侧一列 / 窄屏上下排」，两者不重叠。
+   层级保留 8001 只作几何误差兜底——主块 8000 若因取整多占 1~2px，缩略窗仍可点到，
+   不会被主块吃掉点击。inline zIndex 会被 applyQuadRects 清空，故必须 !important。 */
 body.cl-quad-max .cl-quad-thumb { z-index: 8001 !important; }
 /* 最大化时按钮图标切成「还原」；缩略栏标题仍可点，用来直接切焦点 */
 body.cl-quad-max .cl-quad-maximized [data-quad-focus] { cursor: default; }

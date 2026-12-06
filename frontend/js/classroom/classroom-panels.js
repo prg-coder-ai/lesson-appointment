@@ -65,11 +65,20 @@
     };
   }
 
-  /** 夹紧到视口内并守住最小尺寸——拖动/缩放/恢复/视口变化四处共用同一口径 */
-  function clampRect(r) {
+  /**
+   * 夹紧到视口内并守住最小尺寸——拖动/缩放/恢复/视口变化四处共用同一口径。
+   *
+   * opts.noMinSize（2026-12-06 最大化并列布局）：缩略窗按视口比例算，侧栏只有
+   * 200~300 宽、窄屏上下排时更窄，低于 MIN_W/MIN_H 是预期结果。此时只夹视口、
+   * 不抬到 260×180，否则缩略窗会被撑大后突破右列/缩略带，压到主块上。
+   */
+  function clampRect(r, opts) {
     var vp = viewport();
-    var w = Math.max(MIN_W, Math.min(Math.round(r.width || MIN_W), vp.w - EDGE * 2));
-    var h = Math.max(MIN_H, Math.min(Math.round(r.height || MIN_H), vp.h - EDGE * 2));
+    var loose = !!(opts && opts.noMinSize);
+    var minW = loose ? 1 : MIN_W;
+    var minH = loose ? 1 : MIN_H;
+    var w = Math.max(minW, Math.min(Math.round(r.width || minW), vp.w - EDGE * 2));
+    var h = Math.max(minH, Math.min(Math.round(r.height || minH), vp.h - EDGE * 2));
     var left = Math.max(EDGE, Math.min(Math.round(r.left), vp.w - w - EDGE));
     var top = Math.max(EDGE, Math.min(Math.round(r.top), vp.h - h - EDGE));
     return { left: left, top: top, width: w, height: h };
@@ -103,8 +112,8 @@
     };
   }
 
-  function applyRect(el, r) {
-    var c = clampRect(r);
+  function applyRect(el, r, opts) {
+    var c = clampRect(r, opts);
     el.classList.add('cl-panel-free');
     el.style.position = 'fixed';
     // 讲稿默认用 left/right + top/bottom 的百分比定位，必须把 right/bottom 显式置 auto，
@@ -399,7 +408,7 @@
       el.classList.remove('hidden');
       if (id === 'screenshare') {
         // 共享屏幕不进 ORDER 布局记忆：只写几何，拖动/缩放仍有它自己的一套
-        var c = clampRect(r);
+        var c = clampRect(r, options);
         el.style.right = 'auto';
         el.style.bottom = 'auto';
         el.style.left = c.left + 'px';
@@ -407,7 +416,7 @@
         el.style.width = c.width + 'px';
         el.style.height = c.height + 'px';
       } else {
-        saved[id] = applyRect(el, r);   // cl-panel-free 会加阴影/圆角，与 2x2 一致
+        saved[id] = applyRect(el, r, options);   // cl-panel-free 会加阴影/圆角，与 2x2 一致
       }
       // 最大化写 inline 8000 后必须在其它态清掉：共享屏幕原本靠 CSS 的 z-index:80，
       // 若跳过它的清理，退出最大化后会一直压在讲稿/视频上（曾踩过这个残留）。

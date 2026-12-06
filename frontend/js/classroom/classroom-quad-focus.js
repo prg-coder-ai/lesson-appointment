@@ -46,10 +46,18 @@
   var SIDE_MIN = 150;         // 焦点态侧栏缩略图最小宽
   var SIDE_MAX = 240;
   var SIDE_RATIO = 0.22;
-  // 最大化态的浮动缩略窗：宽高必须与 panels.js 的 clampRect 下限（260/180）对齐，
-  // 否则会被撑大后往左下挤，和主块/相邻缩略窗重叠。
-  var FLOAT_W = 260;
-  var FLOAT_MIN_H = 180;
+  // 最大化态改为「主块 + 右侧缩略栏并列」（2026-12-06 22:27 用户拍板）：
+  // 缩略图不再浮在主块之上，而是占右侧独立一列，主块让出这部分宽度。
+  // 侧栏宽按视口 20% 取并夹在 200~300：太窄看不清内容，太宽会把 16:9 主块
+  // 挤得比缩略图还小，并列就失去意义。
+  var MAX_SIDE_RATIO = 0.2;
+  var MAX_SIDE_MIN = 200;
+  var MAX_SIDE_MAX = 300;
+  // 窄屏降级：vw < 768 时左右并列会让主块只剩一条竖条，改为上下排——
+  // 主块在上，缩略带占下方 20% 高度，三块横向并排。
+  var MAX_STACK_BREAK = 768;
+  var THUMB_BAND_RATIO = 0.2;
+  var EDGE = 4;               // 与 panels.js 的 EDGE 同口径，避免贴边抓不到标题栏
 
   var state = 'normal';
   var focusId = null;
@@ -100,31 +108,49 @@
   }
 
   /**
-   * 最大化：主块铺满整个视口，三块缩略图浮在它上面（2026-12-06 用户拍板）。
-   * 为什么不预留侧栏：预留栏会压缩主块，最大化就不「满」了；改为浮层后
-   * 主块保持全屏，缩略窗靠 z-index 8001 浮在顶层，点各自标题仍可切焦点。
-   * 缩略窗放在右侧、从标题栏下方开始，避免盖住主块的「还原」按钮。
+   * 最大化：主块与缩略栏左右并列（2026-12-06 22:27 用户拍板）。
+   *
+   * 历史：同日 15:52 曾把缩略图改成「浮在主块上方」（z-index 8001）以保住主块全屏；
+   * 但浮窗会挡住主块右侧内容，视觉上也分不清缩略图与画中画。本次改为并列：
+   * 主块让出右侧一列，缩略图占独立列，两者互不重叠。
+   *
+   * 窄屏（vw < 768）自动降级为上下排：主块在上，缩略带占下方 20% 高度、三块横排。
+   * 继续左右并列的话，侧栏下限 200 会把主块压成竖条，16:9 画面比缩略图还小。
    */
   function maximizedRects(mid) {
     var vw = window.innerWidth || 1024;
     var vh = window.innerHeight || 768;
-    var floatTop = 72;                       // 让开主块标题栏（含最大化/复位按钮）
-    var floatH = Math.max(FLOAT_MIN_H, Math.floor((vh - floatTop - 12 - GAP * 2) / 3));
-    var rects = {};
-    rects[mid] = {
-      left: 4, top: 4,
-      width: Math.max(1, vw - 8),
-      height: Math.max(1, vh - 8)
-    };
-    // z-index 由 CSS body.cl-quad-max .cl-quad-thumb 兜到 8001：
-    // applyQuadRects 会清空 inline zIndex，写在这里不会生效。
     var others = IDS.filter(function (x) { return x !== mid; });
+    var rects = {};
+
+    if (vw < MAX_STACK_BREAK) {
+      var bandH = Math.max(120, Math.round(vh * THUMB_BAND_RATIO));
+      var mainH = Math.max(160, vh - EDGE * 2 - GAP - bandH);
+      var tw = Math.max(80, Math.floor((vw - EDGE * 2 - GAP * 2) / 3));
+      rects[mid] = { left: EDGE, top: EDGE, width: vw - EDGE * 2, height: mainH };
+      others.forEach(function (id, idx) {
+        rects[id] = {
+          left: EDGE + idx * (tw + GAP),
+          top: EDGE + mainH + GAP,
+          width: tw,
+          height: bandH
+        };
+      });
+      return rects;
+    }
+
+    var sideW = Math.max(MAX_SIDE_MIN, Math.min(MAX_SIDE_MAX, Math.round(vw * MAX_SIDE_RATIO)));
+    var mainW = Math.max(320, vw - EDGE * 2 - GAP - sideW);
+    // 三块竖排等分高度。vh 小时 sideH 会低于 panels.js 的 MIN_H 180，
+    // 所以最大化态写入必须带 noMinSize，否则被撑大后溢出视口、压住标题栏。
+    var sideH = Math.max(1, Math.floor((vh - EDGE * 2 - GAP * 2) / 3));
+    rects[mid] = { left: EDGE, top: EDGE, width: mainW, height: vh - EDGE * 2 };
     others.forEach(function (id, idx) {
       rects[id] = {
-        left: Math.max(4, vw - FLOAT_W - 12),
-        top: floatTop + idx * (floatH + GAP),
-        width: FLOAT_W,
-        height: floatH
+        left: vw - EDGE - sideW,
+        top: EDGE + idx * (sideH + GAP),
+        width: sideW,
+        height: sideH
       };
     });
     return rects;
@@ -182,7 +208,9 @@
       // 不能只写矩形不加 class，否则标题栏仍是全尺寸，缩略栏里会挤成一团。
       else n.classList.add('cl-quad-thumb');
     });
-    apply(maximizedRects(mid), { maximizedId: mid });
+    // noMinSize：并列后侧栏宽 200~300、窄屏缩略窗更窄，可能低于 panels.js
+    // 的 260×180 下限；不放开会被夹大，突破右列并压到主块上。
+    apply(maximizedRects(mid), { maximizedId: mid, noMinSize: true });
   }
 
   function bind() {
@@ -249,7 +277,7 @@
       // 又回到本监听形成「resize → apply → resize」的自激循环（曾差点引入）。
       // 真实 resize 时白板/PDF 自己会监听 window.resize 重绘，不需要再派发一次。
       if (state === 'maximized' && maxId) {
-        panels.applyQuadRects(maximizedRects(maxId), { maximizedId: maxId });
+        panels.applyQuadRects(maximizedRects(maxId), { maximizedId: maxId, noMinSize: true });
       } else if (state === 'focus' && focusId) {
         panels.applyQuadRects(focusRects(focusId), {});
       }
