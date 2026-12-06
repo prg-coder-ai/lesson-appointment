@@ -109,6 +109,9 @@ const CLASSROOM_JS = [
   'js/classroom/classroom-teacher.js',
   'js/classroom/classroom-student.js',
   'js/classroom/classroom-admin.js',
+  // [AV-PROBE] 临时性能探针：classroom.html 已引用，漏登记会让 App 里脚本 404
+  // （上一轮 classroom-quad-focus.js 的教训），验证完删除时这里也要同步移除。
+  'js/classroom/classroom-av-probe.js',
   // 屏幕共享（2026-11-27）：独立共享轨 + 配置面板， classroom.html 与本模块配套
   'js/classroom/classroom-screenshare.js',
   'js/classroom/classroom-main.js'

@@ -1069,3 +1069,28 @@ body.cl-quad-max .cl-quad-thumb .ms-head,
 body.cl-quad-max .cl-quad-thumb .ss-stage-head { min-height: 0; height: 28px; overflow: hidden; }
 body.cl-quad-focus .cl-quad-thumb .ms-bar,
 body.cl-quad-max .cl-quad-thumb .ms-bar { display: none !important; }
+
+/* [AV-PROBE] 临时诊断浮层：z-index 8500 高于四宫格 8000、低于弹窗 9000，
+   不被最大化态遮住也不挡配置弹窗。验证完按本节整段删除。 */
+#av-probe-panel {
+  position: fixed; right: 12px; bottom: 12px; z-index: 8500;
+  width: 320px; max-height: 40vh; overflow: auto;
+  background: rgba(16, 20, 26, .94); color: #d7dde5;
+  border: 1px solid #3a4450; border-radius: 8px;
+  font: 11px/1.5 ui-monospace, Consolas, Menlo, monospace;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+}
+#av-probe-panel.collapsed .av-probe-body { display: none; }
+.av-probe-head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; cursor: pointer; user-select: none;
+  background: #21272f; border-bottom: 1px solid #3a4450; border-radius: 8px 8px 0 0;
+}
+.av-probe-head b { color: #58a6ff; letter-spacing: .5px; }
+.av-probe-mode { color: #8b949e; font-size: 10px; }
+.av-probe-fold { margin-left: auto; color: #9da7b3; font-size: 14px; }
+.av-probe-body { padding: 6px 10px; }
+.av-probe-row { padding: 3px 0; border-bottom: 1px solid #2b323b; word-break: break-all; }
+.av-probe-row:last-child { border-bottom: none; }
+.av-probe-th { color: #8b949e; }
+.av-probe-clock { color: #d2a8ff; }
