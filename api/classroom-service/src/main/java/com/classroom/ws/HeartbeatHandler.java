@@ -37,6 +37,12 @@ public class HeartbeatHandler extends TextWebSocketHandler {
     /** sessionId -> userId（关闭时用于置离线） */
     private final Map<String, String> sessionUsers = new ConcurrentHashMap<>();
 
+    // [REFRESH-PROBE] 临时埋点，只为量「刷新→重连」耗时；验证完前端宽限（当前 3000ms）后可整段删除。
+    // 记旧心跳断连时刻（key=scheduleId|userId），新连接握手成功时取出算 gap。
+    // 5 分钟 TTL 是必要的：正常退出课堂后隔很久再进，不能被误算成一次刷新。
+    private static final Map<String, Long> REFRESH_DISCONNECT_AT = new ConcurrentHashMap<>();
+    private static final long REFRESH_PROBE_TTL_MS = 300_000L;
+
     public HeartbeatHandler(OnlineStateManager onlineStateManager, AttendanceService attendanceService,
                             BizMetrics metrics) {
         this.onlineStateManager = onlineStateManager;
@@ -58,6 +64,16 @@ public class HeartbeatHandler extends TextWebSocketHandler {
             return;
         }
         sessionUsers.put(session.getId(), userId);
+        // [REFRESH-PROBE] 新心跳连上即重连完成；只认紧邻的旧断连记录，避免跨课堂串样本。
+        long probeNow = System.currentTimeMillis();
+        Long disconnectedAt = REFRESH_DISCONNECT_AT.remove(scheduleId + "|" + userId);
+        if (disconnectedAt != null) {
+            long gapMs = probeNow - disconnectedAt;
+            if (gapMs >= 0 && gapMs <= REFRESH_PROBE_TTL_MS) {
+                log.info("[REFRESH-PROBE] 刷新到重连(心跳) scheduleId={}, userId={}, gapMs={}",
+                        scheduleId, userId, gapMs);
+            }
+        }
         metrics.wsConnect("heartbeat");
         onlineStateManager.refresh(scheduleId, userId);
         log.debug("心跳连接建立: scheduleId={}, userId={}", scheduleId, userId);
@@ -77,6 +93,11 @@ public class HeartbeatHandler extends TextWebSocketHandler {
         String userId = sessionUsers.remove(session.getId());
         String scheduleId = attr(session, WsHandshakeAuthInterceptor.ATTR_SCHEDULE_ID);
         if (userId != null && scheduleId != null) {
+            // [REFRESH-PROBE] 记旧页断连时刻；put 前清掉过期样本，防止长期运行内存堆积。
+            long probeNow = System.currentTimeMillis();
+            REFRESH_DISCONNECT_AT.entrySet()
+                    .removeIf(e -> probeNow - e.getValue() > REFRESH_PROBE_TTL_MS);
+            REFRESH_DISCONNECT_AT.put(scheduleId + "|" + userId, probeNow);
             onlineStateManager.setOffline(scheduleId, userId);
             // 闭合在线区间：只有断开才有时长可算。60 秒内重连由有效时长的抖动合并吃掉，
             // 不会把一次切网算成离线；真的走了则这段间隙不计入课时。

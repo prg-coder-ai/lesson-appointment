@@ -31,6 +31,18 @@
     // 数量瞬间少 1 就会误判为"不超限"从而把轨道加进去，导致发布状态来回抖。
     this._recvOnly = {};
     this._capNotified = false;
+    // 页面刷新宽限（2026-12-06）：pagehide 发出的 rtc-peer-leave 与新页 rtc-peer-join
+    // 可能乱序到达；收到 leave 就删 tile 会让全班摄像头网格瞬间重排。
+    // _pendingLeaves 按 uid 挂起真正删除，_lastJoinAt 用于识别「join 先到、leave 后到」的反向乱序。
+    this._pendingLeaves = {};
+    this._lastJoinAt = {};
+    // 刷新宽限从 1000ms 提到 3000ms（2026-12-06）：1s 接不住「pagehide → 页面卸载 →
+    // 新页加载 → WS 握手 → join 广播」整条链路，网格会白重排一次。3s 覆盖绝大多数重连；
+    // 不能再大，否则真离场时 tile 会残留太久，让人以为对方还在。
+    this.leaveGraceMs = 3000;
+    // [REFRESH-PROBE] 临时埋点：只服务日志量测，不参与宽限判定。
+    // 记下每个 uid 的 leave 到达时刻，join 回来时算出间隔，验证 3000ms 是否真够用。
+    this._probeLeaveAt = {};
     this.iceServers = (cfg && cfg.iceServers && cfg.iceServers.length)
       ? cfg.iceServers
       : [{ urls: ['stun:stun.l.google.com:19302'] }];
@@ -374,6 +386,24 @@
   MeshRtcEngine.prototype._onPeerJoin = function (msg) {
     var peerId = msg.from;
     if (!peerId || peerId === this.ctx.userId) return;
+    // 宽限期内收到 join = 对方只是刷新，不是真离场：撤销挂起的删除定时器。
+    // tile 从头到尾没被删过，RtcTiles.remote 对已存在 tile 是直接 return，
+    // 不会 append 新节点、不触发 MutationObserver → 摄像头网格零重绘。
+    var joinAt = Date.now();
+    this._lastJoinAt[peerId] = joinAt;
+    // [REFRESH-PROBE] 临时埋点：leave→join 间隔 = 对方刷新到重回的实测耗时，
+    // graceHit=false 说明 3s 窗口没接住，网格会重排一次，需要据此再调 leaveGraceMs。
+    if (this._probeLeaveAt && this._probeLeaveAt[peerId] != null) {
+      var leftAt = this._probeLeaveAt[peerId];
+      delete this._probeLeaveAt[peerId];
+      console.info('[REFRESH-PROBE] leave→join uid=' + peerId + ' gapMs=' + (joinAt - leftAt)
+        + ' graceHit=' + ((joinAt - leftAt) <= this.leaveGraceMs));
+    }
+    if (this._pendingLeaves[peerId]) {
+      clearTimeout(this._pendingLeaves[peerId]);
+      delete this._pendingLeaves[peerId];
+      console.info('[RTC] 刷新宽限期内收到 join，撤销离场:', peerId);
+    }
     var peerName = msg.displayName || msg.name;
     window.RtcTiles.remote(peerId, peerName, msg.role);
     // 补发机制（broadcastJoin / reply join）会让同一对端发来多条 join，这里必须幂等：
@@ -410,9 +440,41 @@
 
   MeshRtcEngine.prototype._onPeerLeave = function (msg) {
     var peerId = msg.from;
-    if (!peerId) return;
+    if (!peerId || peerId === this.ctx.userId) return;
+    var now = Date.now();
+    // [REFRESH-PROBE] 临时埋点：只记到达时刻，不改任何控制流。
+    this._probeLeaveAt[peerId] = now;
+    // 反向乱序保护：新页 join 可能早于旧页 pagehide 的 leave 到达，
+    // 这种情况下宽限期内不会再有第二条 join；照单全收会把刚重建的 PC 和 tile 一起毁掉。
+    if (this._lastJoinAt[peerId] && (now - this._lastJoinAt[peerId]) < this.leaveGraceMs) {
+      // [REFRESH-PROBE] 反向乱序：join 先到、leave 后到，gap 同样是刷新重连耗时的样本。
+      console.info('[REFRESH-PROBE] join→leave 反向乱序 uid=' + peerId
+        + ' gapMs=' + (now - this._lastJoinAt[peerId]));
+      console.info('[RTC] 忽略刷新乱序的 leave（近 3s 已收到 join）:', peerId);
+      return;
+    }
+    // 媒体层必须立即释放，不能跟着延迟：旧 PC 若留着，_onPeerJoin 会因连接仍 healthy
+    // 直接 return 不重建，新会话永远建不起来（宽限到期后会变成真正的黑屏）。
+    // 但 tile 先保留——CSS Grid 少一个子节点就会让全班画面瞬间重排。
     this._closePeer(peerId);
-    window.RtcTiles.remove(peerId);
+    var self = this;
+    if (this._pendingLeaves[peerId]) clearTimeout(this._pendingLeaves[peerId]);
+    this._pendingLeaves[peerId] = setTimeout(function () {
+      delete self._pendingLeaves[peerId];
+      // [REFRESH-PROBE] 宽限到期仍未收到 join：这是「真离场」样本，waitedMs 恒为 leaveGraceMs。
+      // 若这里紧接着又来 join，说明重连超过了窗口、3s 仍不够，需要继续调 leaveGraceMs。
+      if (self._probeLeaveAt && self._probeLeaveAt[peerId] != null) {
+        console.info('[REFRESH-PROBE] leave 宽限到期未恢复 uid=' + peerId
+          + ' waitedMs=' + (Date.now() - self._probeLeaveAt[peerId]));
+        delete self._probeLeaveAt[peerId];
+      }
+      // 窗口内没有 join：确认真离场，此刻才删格子（网格只重排一次）。
+      window.RtcTiles.remove(peerId);
+      // 名单与网格同步延迟：由这里统一通知主模块移除参与者行。
+      if (window.ClassroomMain && typeof window.ClassroomMain.onPeerLeft === 'function') {
+        window.ClassroomMain.onPeerLeft(peerId);
+      }
+    }, this.leaveGraceMs);
   };
 
   MeshRtcEngine.prototype._createOffer = function (peerId, name, role) {
@@ -657,6 +719,15 @@
    */
   MeshRtcEngine.prototype.leave = function (silent) {
     var self = this;
+    // 退出/重建引擎时清掉挂起定时器：否则旧课堂的定时器会在新会话里删同名 tile，
+    // 或把刚重建好的参与者名单又移除一次。
+    Object.keys(this._pendingLeaves).forEach(function (pid) {
+      clearTimeout(self._pendingLeaves[pid]);
+    });
+    this._pendingLeaves = {};
+    this._lastJoinAt = {};
+    // [REFRESH-PROBE] 跟随其它宽限状态一起清，避免退出后残留样本串到下一次量测。
+    this._probeLeaveAt = {};
     if (!silent && window.ClassroomWS && this.ctx.scheduleId) {
       window.ClassroomWS.sendSignal(this.ctx.scheduleId, {
         type: 'rtc-peer-leave', from: this.ctx.userId

@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 课堂信令子类型路由（服务端强控核心）。
@@ -37,6 +38,13 @@ public class ClassroomSignalService {
     private final ClassroomLiveState liveState;
     private final TeachingSessionService teachingSession;
     private final ObjectMapper objectMapper;
+
+    // [REFRESH-PROBE] 临时埋点，验证完前端宽限（当前 3000ms）后可整段删除。
+    // leave/join 各自记到达时刻：正向算 leave→join 间隔，反向算 join→leave 乱序间隔。
+    // 5 分钟 TTL：上下课/换课堂的旧样本不能混进下一次量测。
+    private static final Map<String, Long> REFRESH_LEAVE_AT = new ConcurrentHashMap<>();
+    private static final Map<String, Long> REFRESH_JOIN_AT = new ConcurrentHashMap<>();
+    private static final long REFRESH_PROBE_TTL_MS = 300_000L;
 
     public ClassroomSignalService(WsRoomRegistry registry, ClassroomLiveState liveState,
                                  TeachingSessionService teachingSession, ObjectMapper objectMapper,
@@ -70,6 +78,9 @@ public class ClassroomSignalService {
             String type = node.path("type").asText(null);
             if (type == null) return;
             metrics.signal(type);
+            // [REFRESH-PROBE] 放在路由前统一记到达时刻：rtc-peer-leave 走 default 广播、
+            // rtc-peer-join 走 handlePeerJoin，分开记会漏掉「join 到了但被门禁拦掉」的样本。
+            probeRefreshSignal(scheduleId, node, type);
             switch (type) {
                 case "hand" -> handleHand(scheduleId, userId, node);
                 case "hand:approve" -> handleHandApprove(scheduleId, role, node);
@@ -85,6 +96,37 @@ public class ClassroomSignalService {
             }
         } catch (Exception e) {
             log.warn("信令路由处理异常: scheduleId={}, type=?, err={}", scheduleId, e.getMessage());
+        }
+    }
+
+    /**
+     * [REFRESH-PROBE] 临时埋点：记录 rtc-peer-leave / rtc-peer-join 的到达时刻并输出间隔。
+     * 只写日志，不改权威态、不改转发，验证完 1s 网格宽限后可整段删除。
+     * withinGrace 的 3000 与前端 MeshRtcEngine.leaveGraceMs 对齐，改窗口时这里同步改。
+     */
+    private void probeRefreshSignal(String scheduleId, JsonNode node, String type) {
+        if (!"rtc-peer-leave".equals(type) && !"rtc-peer-join".equals(type)) return;
+        String from = node.path("from").asText("");
+        if (from.isEmpty()) return;
+        String key = scheduleId + "|" + from;
+        long now = System.currentTimeMillis();
+        if ("rtc-peer-leave".equals(type)) {
+            Long joinAt = REFRESH_JOIN_AT.remove(key);
+            if (joinAt != null && now - joinAt >= 0 && now - joinAt <= REFRESH_PROBE_TTL_MS) {
+                log.info("[REFRESH-PROBE] join→leave 反向乱序(信令) scheduleId={}, uid={}, gapMs={}",
+                        scheduleId, from, now - joinAt);
+            }
+            REFRESH_LEAVE_AT.entrySet().removeIf(e -> now - e.getValue() > REFRESH_PROBE_TTL_MS);
+            REFRESH_LEAVE_AT.put(key, now);
+        } else {
+            Long leaveAt = REFRESH_LEAVE_AT.remove(key);
+            if (leaveAt != null && now - leaveAt >= 0 && now - leaveAt <= REFRESH_PROBE_TTL_MS) {
+                long gapMs = now - leaveAt;
+                log.info("[REFRESH-PROBE] leave→join(信令) scheduleId={}, uid={}, gapMs={}, withinGrace={}",
+                        scheduleId, from, gapMs, gapMs <= 3000);
+            }
+            REFRESH_JOIN_AT.entrySet().removeIf(e -> now - e.getValue() > REFRESH_PROBE_TTL_MS);
+            REFRESH_JOIN_AT.put(key, now);
         }
     }
 
