@@ -13,7 +13,9 @@
  *   normal    进课堂默认 2x2；点复位、按 Esc 都回这里。
  *   focus     点某块「标题文字」→ 该块占主区，其余三块缩到右侧小图（只看不操作，
  *             点各自标题即可切换焦点）。
- *   maximized 点标题栏「最大化」→ 该块铺满视口，其余三块 display:none。
+ *   maximized 点标题栏「最大化」→ 该块铺满整个视口，其余三块以小浮窗叠在
+ *             顶层（z-index 8001，2026-12-06 调整：原实现直接 display:none，
+ *             用户看不到缩略图，无法从最大化态直接切到别的面板）。
  *
  * 为什么焦点/最大化要禁用拖动缩放：
  *   格子尺寸由本模块统一计算，若此时还允许 panels.js 把某一块切成自由定位，
@@ -41,9 +43,13 @@
   };
   var GAP = 10;
   var DRAG_SLOP = 6;          // 标题按下到松手位移小于它才算「点击标题」
-  var SIDE_MIN = 150;         // 侧栏缩略图最小宽
+  var SIDE_MIN = 150;         // 焦点态侧栏缩略图最小宽
   var SIDE_MAX = 240;
   var SIDE_RATIO = 0.22;
+  // 最大化态的浮动缩略窗：宽高必须与 panels.js 的 clampRect 下限（260/180）对齐，
+  // 否则会被撑大后往左下挤，和主块/相邻缩略窗重叠。
+  var FLOAT_W = 260;
+  var FLOAT_MIN_H = 180;
 
   var state = 'normal';
   var focusId = null;
@@ -93,14 +99,34 @@
     return rects;
   }
 
-  /** 最大化：铺满视口。不走 clampRect（它会留 4px 边），这一态就是要顶到边 */
+  /**
+   * 最大化：主块铺满整个视口，三块缩略图浮在它上面（2026-12-06 用户拍板）。
+   * 为什么不预留侧栏：预留栏会压缩主块，最大化就不「满」了；改为浮层后
+   * 主块保持全屏，缩略窗靠 z-index 8001 浮在顶层，点各自标题仍可切焦点。
+   * 缩略窗放在右侧、从标题栏下方开始，避免盖住主块的「还原」按钮。
+   */
   function maximizedRects(mid) {
+    var vw = window.innerWidth || 1024;
+    var vh = window.innerHeight || 768;
+    var floatTop = 72;                       // 让开主块标题栏（含最大化/复位按钮）
+    var floatH = Math.max(FLOAT_MIN_H, Math.floor((vh - floatTop - 12 - GAP * 2) / 3));
     var rects = {};
     rects[mid] = {
       left: 4, top: 4,
-      width: Math.max(1, (window.innerWidth || 1024) - 8),
-      height: Math.max(1, (window.innerHeight || 768) - 8)
+      width: Math.max(1, vw - 8),
+      height: Math.max(1, vh - 8)
     };
+    // z-index 由 CSS body.cl-quad-max .cl-quad-thumb 兜到 8001：
+    // applyQuadRects 会清空 inline zIndex，写在这里不会生效。
+    var others = IDS.filter(function (x) { return x !== mid; });
+    others.forEach(function (id, idx) {
+      rects[id] = {
+        left: Math.max(4, vw - FLOAT_W - 12),
+        top: floatTop + idx * (floatH + GAP),
+        width: FLOAT_W,
+        height: floatH
+      };
+    });
     return rects;
   }
 
@@ -148,8 +174,14 @@
     state = 'maximized'; focusId = null; maxId = mid;
     clearClasses();
     document.body.classList.add('cl-quad-max');
-    var n = node(mid);
-    if (n) n.classList.add('cl-quad-maximized');
+    IDS.forEach(function (id) {
+      var n = node(id);
+      if (!n) return;
+      if (id === mid) n.classList.add('cl-quad-maximized');
+      // 其余三块保留为缩略栏：沿用焦点态的 cl-quad-thumb 外观与点击切焦点行为，
+      // 不能只写矩形不加 class，否则标题栏仍是全尺寸，缩略栏里会挤成一团。
+      else n.classList.add('cl-quad-thumb');
+    });
     apply(maximizedRects(mid), { maximizedId: mid });
   }
 
@@ -211,8 +243,16 @@
     }
 
     window.addEventListener('resize', function () {
-      if (state === 'maximized' && maxId) apply(maximizedRects(maxId), { maximizedId: maxId });
-      else if (state === 'focus' && focusId) apply(focusRects(focusId), {});
+      var panels = window.ClassroomPanels;
+      if (!panels || typeof panels.applyQuadRects !== 'function') return;
+      // 这里只写几何，不能再调用 apply()：apply() 会 notifyResize() 派发合成 resize，
+      // 又回到本监听形成「resize → apply → resize」的自激循环（曾差点引入）。
+      // 真实 resize 时白板/PDF 自己会监听 window.resize 重绘，不需要再派发一次。
+      if (state === 'maximized' && maxId) {
+        panels.applyQuadRects(maximizedRects(maxId), { maximizedId: maxId });
+      } else if (state === 'focus' && focusId) {
+        panels.applyQuadRects(focusRects(focusId), {});
+      }
     });
   }
 

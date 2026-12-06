@@ -1040,29 +1040,32 @@ body.cl-quad-max [data-cl-drag] { cursor: default; }
 body.cl-quad-focus [data-cl-drag] .cl-panel-drag,
 body.cl-quad-max [data-cl-drag] .cl-panel-drag { opacity: .35; }
 
-/* 最大化：该块铺满视口并压住其余三块（8000 由 JS 写 inline，这里兜底），
-   其余三块直接隐藏，避免缩略图在边缘露出来。 */
+/* 最大化（2026-12-06 最终态）：主块铺满整个视口，三块缩略图浮在顶层。
+   为什么删掉原先的 left/top/width/height !important：几何统一由
+   classroom-quad-focus.js 按视口算好后写 inline，CSS 再写死 calc() 会抢走
+   控制权，导致缩略窗位置改不动。层级仍用 !important 兜住 panels.js
+   raise()/applyZ() 在 pointerdown 时的重排。 */
 body.cl-quad-max .cl-quad-maximized {
   position: fixed !important;
-  left: 4px !important; top: 4px !important;
-  width: calc(100vw - 8px) !important;
-  height: calc(100vh - 8px) !important;
   z-index: 8000 !important;
 }
-body.cl-quad-max #video-panel:not(.cl-quad-maximized),
-body.cl-quad-max #whiteboard-area:not(.cl-quad-maximized),
-body.cl-quad-max #material-stage:not(.cl-quad-maximized),
-body.cl-quad-max #screen-share-stage:not(.cl-quad-maximized) {
-  display: none !important;
-}
-/* 最大化时按钮图标切成「还原」，并让标题文字停止响应聚焦（此时点标题无意义） */
+/* 缩略窗浮在最大化主块之上：inline zIndex 会被 applyQuadRects 清空，
+   必须靠 !important 固定 8001，否则会被 8000 的主块盖住、又变成「三块不见了」。 */
+body.cl-quad-max .cl-quad-thumb { z-index: 8001 !important; }
+/* 最大化时按钮图标切成「还原」；缩略栏标题仍可点，用来直接切焦点 */
 body.cl-quad-max .cl-quad-maximized [data-quad-focus] { cursor: default; }
 body.cl-quad-max .cl-quad-maximized [data-quad-max] i { transform: rotate(45deg); }
 
-/* 焦点态：侧栏三块只做缩略，降低内容噪声；主区那块描边提示当前焦点 */
+/* 焦点态 / 最大化态的缩略栏：三块只做缩略定位，降低内容噪声；
+   最大化态也复用这组外观，保证从缩略栏点标题能直接切焦点 */
 body.cl-quad-focus .cl-quad-focused { outline: 2px solid #58a6ff; outline-offset: -2px; }
 body.cl-quad-focus .cl-quad-thumb .cl-panel-bar,
 body.cl-quad-focus .cl-quad-thumb #whiteboard-toolbar,
 body.cl-quad-focus .cl-quad-thumb .ms-head,
-body.cl-quad-focus .cl-quad-thumb .ss-stage-head { min-height: 0; height: 28px; overflow: hidden; }
-body.cl-quad-focus .cl-quad-thumb .ms-bar { display: none !important; }
+body.cl-quad-focus .cl-quad-thumb .ss-stage-head,
+body.cl-quad-max .cl-quad-thumb .cl-panel-bar,
+body.cl-quad-max .cl-quad-thumb #whiteboard-toolbar,
+body.cl-quad-max .cl-quad-thumb .ms-head,
+body.cl-quad-max .cl-quad-thumb .ss-stage-head { min-height: 0; height: 28px; overflow: hidden; }
+body.cl-quad-focus .cl-quad-thumb .ms-bar,
+body.cl-quad-max .cl-quad-thumb .ms-bar { display: none !important; }

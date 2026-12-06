@@ -455,6 +455,9 @@
     initQuadTitleLayout: initQuadTitleLayout,
     /** 三态共用：把 id -> 矩形写入四块 fixed 面板 */
     applyQuadRects: applyQuadRects,
+    /** 三态切换改的是内联矩形，不会触发 window.resize；外部模块必须能主动请求重绘。
+     *  漏导出会让焦点/最大化抛 TypeError，且白板/PDF 缩到侧栏后不重绘（曾踩过）。 */
+    notifyResize: notifyResize,
     reset: resetPanel,
     resetAll: resetAll,
     /** 供调试/诊断：某块面板是否存过布局 */
