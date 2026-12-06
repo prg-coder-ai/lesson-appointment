@@ -38,7 +38,9 @@
 
   var PREFIX = '[AV-PROBE]';
   var CLOCK_PREFIX = '[AV-PROBE-CLOCK]';
-  var SAMPLE_MS = 1000;      // getStats 采样周期
+  // 采样周期只有 intervalMs 一个来源（下方初始化，默认 5000ms）。
+  // 早期常量 SAMPLE_MS=1000 在正式化改成可设间隔后已失效，勿再引入第二个周期常量——
+  // 两个周期并存会让菜单显示、曲线密度和入库频率互相矛盾。
   var WINDOW_MS = 10000;     // 浮层 P50/P95 的滑动窗口
   var PULSE_MS = 5000;       // 音频脉冲周期（整 5 秒）
   var CODE_MOD = 65536;      // 角标编码 16 位墙钟毫秒低 16 位
@@ -61,8 +63,11 @@
     _pending: {},            // uid -> 本轮待上报样本；上报成功后清空
     _uploadWarned: false,
     prevStats: {},           // uid -> 上次累计值，用于算 10s 窗口增量
-    e2eReal: null,
-    lipSync: null,
+    // 精确层结果必须按「观察者 → 远端」分开存。此前用全局单例，多人课堂里
+    // 最后一个解码值会被写进所有 peer 的样本，管理端曲线看起来每条流延迟完全
+    // 相同，排障结论直接失真。这是按观察者×远端落库的前提，不可回退成单例。
+    e2eRealByPeer: {},       // uid -> 端到端实测 ms
+    lipSyncByPeer: {},       // uid -> 音画偏移 ms
 
     // 精确层资源，停止时必须全部释放
     _clockVideo: null,
@@ -162,6 +167,10 @@
         }
       }, this);
       this._frameCbs = {};
+      // 精确层实测值随采样一起落库，关探针时也要清空，否则下次打开会把上一段
+      // 会话的旧值带进新曲线（samples 与 _pending 已清，这里不能漏）。
+      this.e2eRealByPeer = {};
+      this.lipSyncByPeer = {};
       this._restoreSenders();
       this._releaseClockResources();
       this._boundEngine = null;
@@ -227,7 +236,8 @@
           decode = Math.round(video.decodeTime / video.framesDecoded * 1000);
         }
       }
-      // e2eEst = RTT/2 + 平均抖动缓冲 + 平均解码耗时；任一项缺失就标 n/a，不拿 0 冒充。
+      // e2eEst = RTT/2 + 平均抖动缓冲 + 平均解码耗时；rtt/jitter 缺失就标 n/a，不拿 0 冒充。
+      // decode 缺失按 0 计入：浏览器偶发不给 decodeTime，不能因此丢掉整条 e2eEst 趋势。
       var e2eEst = (rtt != null && jitter != null)
         ? Math.round(rtt / 2 + jitter + (decode || 0)) : null;
       // 同步代理：音视频最近包到达差的绝对值。没有标准字段能直接给 lip-sync。
@@ -252,7 +262,9 @@
         t: Date.now(), e2eEst: e2eEst, rtt: rtt, jitter: jitter, target: target,
         loss: delta.loss, repaired: delta.repaired, discarded: delta.discarded,
         fps: fps, dropped: video ? (video.framesDropped || 0) : 0,
-        syncProxy: syncProxy, e2eReal: this.e2eReal, lipSync: this.lipSync
+        syncProxy: syncProxy,
+        e2eReal: this.e2eRealByPeer[uid] != null ? this.e2eRealByPeer[uid] : null,
+        lipSync: this.lipSyncByPeer[uid] != null ? this.lipSyncByPeer[uid] : null
       };
       var arr = this.samples[uid] || (this.samples[uid] = []);
       arr.push(s);
@@ -526,11 +538,18 @@
       // tile 被 RtcTiles.remove 删掉后回调表不会自动清；长课堂里会累积，
       // 每次扫描顺手清掉已离场 video 的条目。
       Object.keys(this._frameCbs).forEach(function (vid) {
-        if (!document.getElementById(vid)) delete self._frameCbs[vid];
+        if (!document.getElementById(vid)) {
+          delete self._frameCbs[vid];
+          // tile 被移除后清掉该远端的实测值，否则同一 uid 重连会读到上一会话的旧值。
+          delete self.e2eRealByPeer[vid.substring('vt-video-'.length)];
+          delete self.lipSyncByPeer[vid.substring('vt-video-'.length)];
+        }
       });
       var videos = document.querySelectorAll('video[id^="vt-video-"]');
       Array.prototype.forEach.call(videos, function (v) {
         if (self._frameCbs[v.id] || typeof v.requestVideoFrameCallback !== 'function') return;
+        // id 形如 vt-video-<peerId>，前缀固定；peerId 里即使含 '-' 也不会切错。
+        var uid = v.id.substring('vt-video-'.length);
         var cb = function () {
           if (!self.clockOn) return;
           var code = self._decodeClock(v);
@@ -538,7 +557,7 @@
             var d = ((Date.now() % CODE_MOD) - code + CODE_MOD) % CODE_MOD;
             // 取模后 > 32s 说明落在上一周期，这里只关心传输延迟量级，钳到负区间便于观察。
             if (d > CODE_MOD / 2) d -= CODE_MOD;
-            self.e2eReal = d;
+            self.e2eRealByPeer[uid] = d;
           }
           self._frameCbs[v.id] = v.requestVideoFrameCallback(cb);
         };
@@ -558,6 +577,8 @@
         if (a.timer) clearInterval(a.timer);
         if (a.ctx) { try { a.ctx.close(); } catch (e) {} }
         delete self._analysers[uid];
+        delete self.lipSyncByPeer[uid];
+        delete self.e2eRealByPeer[uid];
       }, this);
       Object.keys(eng.remoteStreams).forEach(function (uid) {
         var st = eng.remoteStreams[uid];
@@ -583,7 +604,10 @@
             if (hot && !a.hot) {
               var phase = Date.now() % PULSE_MS;
               var off = Math.min(phase, PULSE_MS - phase);
-              self.lipSync = (self.e2eReal != null) ? Math.round(off - self.e2eReal) : null;
+              // 必须用同一个 uid 的视频实测值配对；用全局 e2eReal 会把 A 的画面
+              // 延迟算到 B 的音画偏移上。
+              var real = self.e2eRealByPeer[uid];
+              self.lipSyncByPeer[uid] = (real != null) ? Math.round(off - real) : null;
             }
             a.hot = hot;
           }, 30);
