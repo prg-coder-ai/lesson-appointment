@@ -85,6 +85,18 @@
         el.style.borderColor = ok === false ? '#fecdca' : '#abefc6';
     }
 
+    /**
+     * 错误文案统一取 bodyMsg 优先（2026-12-08 修）。
+     * 为什么：utility_request.js 的拦截器把后端真实文案挂在 error.bodyMsg 上，
+     * 而 error.message 只是 axios 原生的 "Request failed with status code 500"。
+     * 安装包上传失败时后端 Result.fail(500, "安装包上传失败：<真实原因>") 被映射为
+     * HTTP 500，页面原先只读 e.message，等于把真实原因吞掉，排障只能翻后端日志。
+     * 不能回退：这里必须保留 e.message 作为回退，401/网络中断等场景没有 bodyMsg。
+     */
+    function errText(e, fallback) {
+        return (e && (e.bodyMsg || e.message)) || fallback || '请重试';
+    }
+
     function platformOptions(selected) {
         var list = state.platforms.length ? state.platforms : FALLBACK_PLATFORMS;
         return list.map(function (p) {
@@ -285,7 +297,7 @@
             await loadRows();
             setMsg('上传成功，安装包已上架。', true);
         } catch (e) {
-            setMsg('上传失败：' + ((e && e.message) || '请检查网络或文件大小'), false);
+            setMsg('上传失败：' + errText(e, '请检查网络或文件大小'), false);
         } finally {
             state.uploading = false;
             if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa fa-cloud-upload"></i> 上传并上架'; }
@@ -315,7 +327,7 @@
             setMsg('已开始下载：' + name, true);
             await loadRows();   // 刷新下载次数
         } catch (e) {
-            setMsg('下载失败：' + ((e && e.message) || '网络异常'), false);
+            setMsg('下载失败：' + errText(e, '网络异常'), false);
         }
     }
 
@@ -329,7 +341,7 @@
             await loadRows();
             setMsg(next === 1 ? '已上架，师生端现在可以下载。' : '已下架，师生端不再可见（记录保留供审计）。', true);
         } catch (e) {
-            setMsg('操作失败：' + ((e && e.message) || '请重试'), false);
+            setMsg('操作失败：' + errText(e, '请重试'), false);
         }
     }
 
