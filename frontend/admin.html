@@ -396,17 +396,18 @@
             dynamicContentCenter.innerHTML = '<div class="card"><div class="card-body">测试工具未加载。</div></div>';
           }
           break;
+        // 【2026-12-08 改】原 window.location.href 跳独立审计页，会让右侧内容区留白并丢掉左侧菜单上下文；
+        // 现 iframe 内嵌到 dynamic-content-center（embed=1 让日志页隐藏自身 header）。
+        // auditLog.html 没删：旧书签/深链直接访问仍是完整页面。
         case "audit_log":
-          window.location.href = ((typeof window.pageUrl === 'function') ? window.pageUrl('auditLog.html') : './auditLog.html');
+          window.embedPageInCenter(dynamicContentCenter, 'auditLog.html', null, '审计日志');
           break;
-        // ===== 课堂监控（2026-11-13 补）：跳课堂运营台。
-        // 此前本 switch 无该分支，点「课堂监控」只清空内容区 → 右侧空白。
-        // 运营台 classroom-ops.html 已含监控/告警/学情/对账/审核/联调全部页签，
-        // 无需在这里重做一套；它自带登录态与管理员鉴权。
+        // ===== 课堂监控（2026-11-13 补，2026-12-08 改为右侧内嵌）=====
+        // 原跳 classroom-ops.html 独立页，点菜单后右侧留白；现改为内嵌同一份运营台，
+        // 它已含监控/告警/学情/对账/审核/联调全部页签，自带登录态与管理员鉴权，
+        // 不在 admin.html 重做一套。embed=1 只隐藏运营台自身 header，页签保留。
         case "classroom_monitor":
-          window.location.href = (typeof window.pageUrl === 'function')
-            ? window.pageUrl('classroom-ops.html')
-            : './classroom-ops.html';
+          window.embedPageInCenter(dynamicContentCenter, 'classroom-ops.html', null, '课堂监控');
           return;
         // ===== 系统配置：退改规则（免责 / 部分退费 / 不退费的时间点） =====
         case "refund_rule":
@@ -428,9 +429,11 @@
           if (typeof window.renderAppPackagePage === 'function') window.renderAppPackagePage();
           else if (dynamicContentCenter) dynamicContentCenter.innerHTML = '<div class="card"><div class="card-body">课堂 App 包管理模块未加载（admin-appPackage.js）。</div></div>';
           break;
-        // ===== 我的推广（2026-10-13 二期）：跳转独立业绩页 promo.html =====
+        // ===== 我的推广（2026-10-13 二期，2026-12-08 改为右侧内嵌）=====
+        // 原跳转 promo.html 独立页；promo.html 保留给旧书签/深链，
+        // 菜单入口改为 iframe 内嵌，避免右侧内容区空白、用户丢失菜单上下文。
         case "my_promo":
-          window.location.href = (typeof window.pageUrl === 'function') ? window.pageUrl('promo.html') : 'promo.html';
+          window.embedPageInCenter(dynamicContentCenter, 'promo.html', null, '我的推广');
           return;
         // ===== 租户推广统计（2026-10-13 双码）：本租户租户码加入漏斗 + 推广人明细 =====
         case "tenant_promo_stats":
@@ -619,6 +622,7 @@
         缺这行时 typeof 守卫静默跳过，「课堂监控」菜单不管租户是否开通都照常显示 -->
    <script src="js/public/feature-flags.js"></script>
    <script src="js/public/api.js"></script>
+   <script src="js/public/embed-page.js"></script>
    <script src="js/public/dataFunctions.js"></script> 
    <script src="js/public/courseAndBooking.js"></script>  
    <script src="js/public/appointmentNotes.js"></script>  

@@ -117,7 +117,14 @@
     .pk-empty { padding: 10px; color: #98a2b3; font-size: 12.5px; text-align: center; }
     .pk-foot { padding: 5px 10px; border-top: 1px solid #f3f4f6; background: #fafbfc; color: #98a2b3; font-size: 11.5px; }
     .pk-foot:empty { display: none; }
+
+    /* embed=1（2026-12-08）：被 admin.html「课堂监控」内嵌到右侧内容区时，
+       隐藏 ops-header（含返回按钮，内嵌时由主框架菜单负责离开），保留 ops-tabs 页签；
+       main 内边距收紧以免在窄内容区里留白过多。直接访问旧书签仍是完整运营台。 */
+    html.embed-mode .ops-header { display: none; }
+    html.embed-mode main { padding: 12px; }
   </style>
+  <script>(function () { if (new URLSearchParams(location.search).get('embed') === '1') { document.documentElement.classList.add('embed-mode'); } })();</script>
 </head>
 <body>
   <header class="ops-header">

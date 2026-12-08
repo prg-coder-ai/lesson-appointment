@@ -55,7 +55,14 @@
     .qr-box { display: inline-block; padding: 10px; border: 1px solid #e8eaf2; border-radius: 8px; background: #fff; line-height: 0; }
     .qr-box img, .qr-box canvas { display: block; }
     .qr-tip { margin-top: 14px; font-size: 12px; color: #888; line-height: 1.6; }
+
+    /* embed=1（2026-12-08）：被 admin/platform/student/teacher 内嵌到右侧内容区时，
+       隐藏自身 header，否则右侧会出现「主框架导航 + 推广页导航」双层导航；
+       卡片铺满内容区。不带 embed 参数的旧书签/深链完全保持原样。 */
+    html.embed-mode .header { display: none; }
+    html.embed-mode .container { max-width: none; margin: 0; padding: 12px; }
   </style>
+  <script>(function () { if (new URLSearchParams(location.search).get('embed') === '1') { document.documentElement.classList.add('embed-mode'); } })();</script>
 </head>
 <body>
   <header class="header">

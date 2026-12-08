@@ -543,8 +543,10 @@
           window.location.href = _landingHref;
           return;
         case 'my_promo':
-          // 推广业绩页（2026-10-13 二期）：我的推广码 / 业绩汇总 / 转化明细
-          window.location.href = (typeof window.pageUrl === 'function') ? window.pageUrl('promo.html') : 'promo.html';
+          // 推广业绩页（2026-10-13 二期）：我的推广码 / 业绩汇总 / 转化明细。
+          // 【2026-12-08 改】原跳 promo.html 独立页 → 右侧内容区留白；现 iframe 内嵌，
+          // 与 legal_view 一致。promo.html 保留给旧书签/深链直接访问。
+          window.embedPageInCenter(dynamicContentCenter, 'promo.html', null, '我的推广');
           return;
         // ===== 协议与政策（场景 B）：展示本租户生效版，用户可在其中切换协议 / 隐私政策 =====
         // 【2026-11-04 改版】原 window.open 新标签页：主页面内容区留白 + 多出一个标签页，
@@ -704,6 +706,7 @@
   <script src="js/public/feature-flags.js"></script>
   <script src="js/public/auth.js"></script>
   <script src="js/public/api.js"></script>
+  <script src="js/public/embed-page.js"></script>
   <script src="js/public/ui-kit.js"></script>
   <script src="js/public/dataFunctions.js"></script>
   <script src="js/public/courseAndBooking.js"></script>
