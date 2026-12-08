@@ -37,7 +37,14 @@ import java.util.UUID;
  * <h3>目录与安全</h3>
  * 包体落 {@code app.package.dir}（默认 ~/classroom-packages），表里只存
  * 随机前缀文件名，不存绝对路径：换部署目录不用洗数据，也不会因为把库里
- * 的字段拼进路径而出现目录穿越。下载时再 normalize + 前缀校验一次。
+ * 的字段拼进路径而出现目录穿越。下载与删除时都再 normalize + 前缀校验一次
+ * （2026-12-09 删除接口复用同一校验，避免从库里拼路径越权删到别处）。
+ *
+ * <h3>下架 vs 删除（2026-12-09）</h3>
+ * {@link #updateStatus} 只改状态位、保留记录与文件，用于临时下架；
+ * {@link #delete} 是真正的清理（物理删文件 + 删记录），用于误传/重复/被污染的包。
+ * 删除不可逆，所以 Controller 的 @Audit 在删前把文件名/摘要/归属序列化进审计表，
+ * 且归属校验与上下架同口径（租户只删本租户包，平台包只平台管理员能删）。
  */
 @Slf4j
 @Service
@@ -192,6 +199,67 @@ public class AppPackageService {
             u.eq("tenant_id", tenantId == null ? -1L : tenantId);
         }
         return appPackageMapper.update(null, u);
+    }
+
+    /**
+     * 物理删除一个安装包：删磁盘文件 + 删数据库记录。
+     *
+     * <p><b>为什么先删文件再删记录</b>：反过来先删记录，一旦文件删除失败，
+     * 磁盘上就留下一条"记录已不存在、没人再看得见"的孤儿文件，永远没人能再触发清理
+     * （2026-12-08 上传失败的 catch 不回滚已写文件，已经留下过这类孤儿）。先删文件则
+     * 若记录删除失败，记录仍在列表里，用户刷新后重试即可自愈——{@code deleteIfExists}
+     * 保证重复执行幂等。
+     *
+     * <p><b>为什么归属校验在这里而不是只在 AuthzRules</b>：角色规则只能区分管理员，
+     * 分不清"平台包 vs 本租户包"。租户管理员删掉平台公共包会波及所有租户，
+     * 因此必须比照 {@link #updateStatus} 的口径显式校验。
+     *
+     * <p>返回 404 而非 403 是刻意与 status 一致：对无权/不存在的记录统一回复
+     * "不存在或无权操作"，避免通过状态码探测他人租户的包是否存在。
+     */
+    public Result<Map<String, Object>> delete(Long id, Long tenantId, boolean platformAdmin) {
+        if (id == null) return Result.fail(400, "缺少 id");
+        AppPackage p = appPackageMapper.selectOne(new QueryWrapper<AppPackage>()
+                .eq("id", id).eq("deleted", 0));
+        if (p == null) return Result.fail(404, "安装包不存在或已删除");
+
+        long owner = p.getTenantId() == null ? -1L : p.getTenantId();
+        long caller = tenantId == null ? -1L : tenantId;
+        // 平台包只平台管理员能删；租户包只本租户能删（与 updateStatus 完全同口径）
+        if (!platformAdmin && (owner == 0L || owner != caller)) {
+            return Result.fail(404, "安装包不存在，或无权操作该记录");
+        }
+
+        Path base = Paths.get(packageDir).toAbsolutePath().normalize();
+        Path target = base.resolve(p.getStoredName() == null ? "" : p.getStoredName()).normalize();
+        // 防目录穿越：库里 storedName 若被污染（如 ../../etc/passwd），必须先校验再删
+        if (!target.startsWith(base)) {
+            return Result.fail(400, "非法的存储路径");
+        }
+
+        try {
+            boolean fileDeleted = Files.deleteIfExists(target);
+            // cascade: none sys_app_package 是叶子表——全仓无任何业务表以 app_package_id 引用它
+            // （schema 里也只有本表自己的建表脚本）；审计表存的是 resourceType/resourceId 字符串快照，
+            // 且本接口的 @Audit 在删除前就把文件名/SHA-256/大小写入，属于刻意保留的证据链，不是要级联清理的下游行。
+            int rows = appPackageMapper.deleteById(id);
+            if (rows == 0) {
+                // 文件已删但记录没删掉：不假装成功，否则用户以为清理完成；记录仍在，重试可自愈
+                log.error("安装包记录删除失败但文件已清理：id={}, file={}", id, target);
+                return Result.fail(500, "文件已清理，但记录删除失败，请刷新后重试");
+            }
+            Map<String, Object> data = new HashMap<>();
+            data.put("id", id);
+            data.put("fileName", p.getFileName());
+            data.put("fileDeleted", fileDeleted);
+            return Result.success(data, fileDeleted ? "已删除安装包并清理磁盘文件" : "记录已删除（磁盘文件此前已不存在）");
+        } catch (IOException e) {
+            log.error("安装包磁盘文件清理失败：id={}, file={}", id, target, e);
+            return Result.fail(500, "磁盘文件清理失败：" + e.getMessage());
+        } catch (Exception e) {
+            log.error("安装包删除失败：id={}", id, e);
+            return Result.fail(500, "删除失败：" + e.getMessage());
+        }
     }
 
     /** 下载计数 +1（失败不影响下载本身） */

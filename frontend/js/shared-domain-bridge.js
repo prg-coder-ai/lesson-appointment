@@ -525,14 +525,16 @@ const ENDPOINTS = {
     + `&maxResults=${encodeURIComponent(String(maxResults == null ? 500 : maxResults))}`,
 
   // ── 课堂 App 安装包（系统配置 → 课堂 App 包管理，2026-11-26）──────────
-  // 平台/租户管理员：list / upload / status；教师/学生：available / platforms / download。
+  // 平台/租户管理员：list / upload / status / delete；教师/学生：available / platforms / download。
   // 归属（平台包 tenant_id=0 全租户可见、租户包仅本租户）由后端 AppPackageService 判定，
   // 前端不传 tenantId，避免被伪造。download 返回二进制流，不能用 window.request 解包。
+  // 2026-12-09：delete 是物理删除（文件+记录），与 status 的软下架并列；删前由后端审计留痕。
   APP_PACKAGE_LIST: '/api/v1/app-package/list',
   APP_PACKAGE_AVAILABLE: '/api/v1/app-package/available',
   APP_PACKAGE_PLATFORMS: '/api/v1/app-package/platforms',
   APP_PACKAGE_UPLOAD: '/api/v1/app-package/upload',
   APP_PACKAGE_STATUS: '/api/v1/app-package/status',
+  APP_PACKAGE_DELETE: '/api/v1/app-package/delete',
   APP_PACKAGE_DOWNLOAD: (id) => `/api/v1/app-package/download/${encodeURIComponent(id || '')}`,
 
   // 审计日志：操作类型 → 中文文案（唯一事实源在后端 AuditAction.label）。

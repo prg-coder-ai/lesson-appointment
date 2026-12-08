@@ -171,6 +171,11 @@
                 var next = Number(r.status) === 1 ? 0 : 1;
                 actions += ' <button class="btn btn-default" onclick="window.apkgToggle(\'' + id + '\',' + next + ')">'
                     + (next === 1 ? '上架' : '下架') + '</button>';
+                // 2026-12-09：删除清理与「下架」并列。下架只改状态位、可恢复；删除是物理删
+                // 文件+记录、不可恢复，故用红色按钮 + 必须二次确认，且确认文案带文件名与 SHA-256
+                // 前缀，避免同名包误删。权限（租户不能删平台包）由后端兜底，前端不做角色判断。
+                actions += ' <button class="btn btn-danger" onclick="window.apkgDelete(\'' + id + '\')">'
+                    + '<i class="fa fa-trash"></i> 删除</button>';
             }
 
             var common = '<td title="' + esc(r.fileName) + '">' + esc(r.fileName) + '</td>'
@@ -213,7 +218,8 @@
             + '  </div>'
             + '  <div style="font-size:12px;color:#8a94a6;margin-top:8px;line-height:1.8;">'
             + '    平台管理员上传的包对全部租户可见；租户管理员上传的包仅本租户可见。'
-            + '    上传、下载、上下架均写入审计日志。文件以随机名落盘并计算 SHA-256，原始名仅用于下载回填。'
+            + '    上传、下载、上下架、删除均写入审计日志。文件以随机名落盘并计算 SHA-256，原始名仅用于下载回填。'
+            + '    下架只改状态可恢复；删除会清理磁盘文件与记录且不可恢复（租户管理员不能删平台公共包）。'
             + '  </div>'
             + '</div>';
     }
@@ -235,8 +241,9 @@
             '  <div class="card-body">' +
             '    <div style="background:#f6f8fa;border:1px solid #e3e8ee;border-radius:6px;padding:10px 14px;margin-bottom:14px;font-size:13px;line-height:1.9;color:#5a6472;">' +
             '      <b>用途：</b>下载 eClassroom 客户端（Windows 绿色包 / Android / iOS / macOS）到本地安装后进入在线课堂。<br>' +
-            '      <b>权限：</b>平台管理员与租户管理员可上传、上下架；教师与学生可下载。<br>' +
-            '      <b>校验：</b>列表中的 SHA-256 可用于核对下载文件完整性；请只安装本单位管理员上传的包。' +
+            '      <b>权限：</b>平台管理员与租户管理员可上传、上下架、删除；教师与学生仅可下载。<br>' +
+            '      <b>校验：</b>列表中的 SHA-256 可用于核对下载文件完整性；请只安装本单位管理员上传的包。<br>' +
+            '      <b>删除：</b>与下架并列，但会清理磁盘文件与记录、不可恢复；删前写入审计日志。平台包仅平台管理员可删。' +
             '    </div>' +
             (admin ? uploadCardHtml() : '') +
             '    <div id="apkg-msg" style="display:none;border:1px solid;border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:13px;"></div>' +
@@ -345,6 +352,47 @@
         }
     }
 
+    /**
+     * 物理删除清理（2026-12-09）。
+     * 为什么必须 confirm：删除会同时抹掉磁盘文件与数据库记录，不可恢复；「下架」只改状态位还能再上架。
+     * 确认文案带原始文件名与摘要前 12 位——列表里可能有同名包（不同版本/不同人上传），
+     * 只弹"确定删除吗"极易误删。后端会把这几个字段写进删除前的审计日志。
+     */
+    async function doDelete(id) {
+        var row = findRow(id);
+        var name = (row && row.fileName) || '该安装包';
+        var sha = row && row.fileSha256 ? String(row.fileSha256).slice(0, 12) : '无摘要';
+        var tenant = row && (row.tenantId === 0 || row.tenantId === '0') ? '平台公共包' : '本租户包';
+        if (!window.confirm('确定删除并清理「' + name + '」吗？\n\n'
+            + '归属：' + tenant + '　摘要：' + sha + '\n'
+            + '此操作会同时删除磁盘文件与数据库记录，不可恢复；与「下架」不同，无法再上架。\n'
+            + '删除前会写入审计日志（含文件名、摘要、上传人）。')) {
+            return;
+        }
+        setMsg('正在删除并清理磁盘文件…', true);
+        try {
+            var res = await request({
+                url: EP.APP_PACKAGE_DELETE,
+                method: 'post',
+                data: {
+                    id: id,
+                    fileName: name,
+                    sha256: row && row.fileSha256 ? String(row.fileSha256) : '',
+                    fileSize: (row && row.fileSize) || 0,
+                    platform: (row && row.platform) || '',
+                    version: (row && row.version) || ''
+                }
+            });
+            await loadRows();
+            var data = res && res.data;
+            setMsg('删除成功：' + (data && data.fileDeleted === false
+                ? '记录已清理（磁盘文件此前已不存在）。'
+                : '磁盘文件与记录均已清理。'), true);
+        } catch (e) {
+            setMsg('删除失败：' + errText(e, '请重试'), false);
+        }
+    }
+
     function doSetFilter(v) {
         state.filter = v || '';
         loadRows();
@@ -360,5 +408,6 @@
     window.apkgUpload = doUpload;
     window.apkgDownload = doDownload;
     window.apkgToggle = doToggle;
+    window.apkgDelete = doDelete;
     window.apkgSetFilter = doSetFilter;
 })();

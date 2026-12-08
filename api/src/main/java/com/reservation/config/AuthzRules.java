@@ -466,6 +466,9 @@ public final class AuthzRules {
         r.add(new Rule(HttpMethod.GET, "/api/v1/app-package/platforms", ALL_ROLES, "≡checkAnyLogin 目标平台下拉清单"));
         r.add(new Rule(HttpMethod.POST, "/api/v1/app-package/upload", PLATFORM_OR_TENANT_ADMIN, "≡checkAdmin 上传安装包（平台包 tenant_id=0 / 租户包归本租户）"));
         r.add(new Rule(HttpMethod.POST, "/api/v1/app-package/status", PLATFORM_OR_TENANT_ADMIN, "≡checkAdmin 上架/下架（不物理删除，审计留痕）"));
+        // 2026-12-09：物理删除清理。角色层仍限管理员；「租户只能删本租户包、平台包只平台管理员能删」
+        // 由 Service 显式归属校验兜底，与 status 的口径一致，不能只靠角色规则。
+        r.add(new Rule(HttpMethod.POST, "/api/v1/app-package/delete", PLATFORM_OR_TENANT_ADMIN, "≡checkAdmin 删除清理安装包（物理删文件+记录，归属由 Service 校验）"));
         r.add(new Rule(HttpMethod.GET, "/api/v1/app-package/download/{id}", ALL_ROLES, "≡checkAnyLogin 下载安装包（写审计，流式返回）"));
         r.add(new Rule(HttpMethod.GET, "/api/v1/app-package/storage", PLATFORM_ONLY, "≡checkPlatformAdmin 存储目录（排障用）"));
 

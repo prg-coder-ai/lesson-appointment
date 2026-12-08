@@ -31,6 +31,7 @@ import java.util.Map;
  *   <li>{@code /available} —— 下载视角列表（教师 / 学生 / 管理员均可）；</li>
  *   <li>{@code /upload}　 —— 上传（平台管理员 + 租户管理员）；</li>
  *   <li>{@code /status}　 —— 上架/下架（不做物理删除，审计要留痕）；</li>
+ *   <li>{@code /delete}　 —— 物理删除清理（2026-12-09，删文件+记录，删前审计留痕）；</li>
  *   <li>{@code /download/{id}} —— 下载（所有登录角色，写审计）。</li>
  * </ul>
  *
@@ -136,6 +137,37 @@ public class AppPackageController {
         return rows > 0
                 ? Result.success(true, status == 1 ? "已上架" : "已下架")
                 : Result.fail(404, "安装包不存在，或无权操作该记录");
+    }
+
+    /**
+     * 物理删除清理安装包（2026-12-09）。body: {"id":1,"fileName":"...","sha256":"...","fileSize":123}
+     *
+     * <p><b>为什么把 fileName / sha256 / fileSize 也放进 body 并让 @Audit 记录</b>：
+     * 审计切面在 {@code joinPoint.proceed()} <b>之前</b>就序列化入参、在 finally 里异步落库，
+     * 而本方法会同时删掉磁盘文件和数据库记录——若只记 id，事后连"删的是什么包"都查不到，
+     * 「谁传过带毒包、谁清掉的」证据链会断。这几个字段只用于审计留痕，
+     * 真正的归属校验与删除以服务端查出的记录为准（见 AppPackageService.delete），前端传错不影响权限。
+     *
+     * <p>resourceId 留空：与 status 同理，AuditAspect.resolveParam 只按「参数名 / 参数名.字段」
+     * 解析，对 Map 取不到 key；让 logParams=true 把 body 整包记进 params 更可靠。
+     */
+    @PostMapping("/delete")
+    @Audit(action = AuditAction.APP_PACKAGE_DELETE, resourceType = "app_package")
+    public Result<Map<String, Object>> delete(@RequestBody Map<String, Object> body,
+                                              @RequestHeader("Authorization") String token) {
+        permissionCheck.checkAdmin(token);
+        if (body == null || body.get("id") == null) {
+            return Result.fail(400, "缺少 id");
+        }
+        Long id;
+        try {
+            id = Long.valueOf(String.valueOf(body.get("id")).trim());
+        } catch (NumberFormatException e) {
+            return Result.fail(400, "id 格式不正确");
+        }
+        Long tenantId = permissionCheck.getTenantIdFromToken(token);
+        boolean platformAdmin = permissionCheck.isPlatformAdmin(token);
+        return appPackageService.delete(id, tenantId, platformAdmin);
     }
 
     /**
