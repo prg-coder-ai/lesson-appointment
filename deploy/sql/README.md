@@ -17,11 +17,12 @@
 
 ## 新环境初始化顺序
 
-> 表数量口径（2026-11-20 核对）：`lesson_appointment` **45 张** =
+> 表数量口径（2026-11-20 核对，**2026-12-08 校订**）：`lesson_appointment` **46 张** =
 > 基线 dump 34 张 + 手写文件 11 张：协议与政策 2（legal-doc）+ 登录风控 3（auth-guard）
 > + 授课语言 1（work-language）+ **课堂实例与租户开关 2（eclassroom-tenant）
-> + 出勤 1（lesson-attendance）+ 学生课时台账 2（student-lesson-ledger）**。
-> `message_center` **8 张**、`classroom` **13 张**。
+> + 出勤 1（lesson-attendance）+ 学生课时台账 2（student-lesson-ledger）
+> + **App 包管理 1（app-package，2026-11-26 随 classroom-app 分离新增）**。
+> `message_center` **8 张**、`classroom` **14 张**（含 2026-12-06 新增的 `classroom_av_metric`）。
 > 现网 `lesson_appointment` 是 49 张，多出的 4 张为 `bak_*_20261008`（2026-10-08 清理前的一次性备份表），新环境不需要。
 >
 > ⚠️ **2026-11-20 修正**：上一版本口径写「40 张 = 34 + 6」，并把课堂/出勤/课时台账三组
@@ -41,13 +42,14 @@ mysql -uroot -p < deploy/sql/00-create-databases.sql
 mysql -uroot -p lesson_appointment < deploy/sql/schema/20261013-0400-lesson_appointment-schema.sql
 mysql -uroot -p message_center     < deploy/sql/schema/20261008-1527-message_center-schema.sql
 
-# 2. 基线之外的手写表（11 张，缺任一组 → 对应功能整组 500）
+# 2. 基线之外的手写表（11 张 + App 包表 1 张 = 12 张，缺任一组 → 对应功能整组 500）
 mysql -uroot -p lesson_appointment < deploy/sql/schema/20261014-legal-doc.sql                 # 协议与政策 2 表
 mysql -uroot -p lesson_appointment < deploy/sql/schema/20261022-1700-auth-guard.sql           # 登录风控 3 表
 mysql -uroot -p lesson_appointment < deploy/sql/schema/20261025-1700-work-language.sql        # 授课语言 1 表 + 内置六项种子
 mysql -uroot -p lesson_appointment < deploy/sql/schema/20261027-0900-eclassroom-tenant.sql    # 课堂实例 + 租户课堂开关 2 表 ★
 mysql -uroot -p lesson_appointment < deploy/sql/schema/20261028-1700-lesson-attendance.sql     # 出勤 1 表 ★
 mysql -uroot -p lesson_appointment < deploy/sql/schema/20261028-1900-student-lesson-ledger.sql # 课时余额 + 流水 2 表 ★
+mysql -uroot -p lesson_appointment < deploy/sql/schema/20261126-1900-app-package.sql             # App 包管理 1 表 ★（分离后新增）
 #    ★ 带星号的三行是 2026-11-20 补进本清单的：sys_eclassroom_instance / sys_tenant_eclassroom /
 #      lesson_attendance / student_lesson_balance / student_lesson_flow 都**不在**基线 dump 里。
 #      sys_tenant_eclassroom 缺失时，EclassroomService.getTenantEclassroom 直接抛 1146，
@@ -56,13 +58,16 @@ mysql -uroot -p lesson_appointment < deploy/sql/schema/20261028-1900-student-les
 #      再跑报 Duplicate column（该文件只服务 2026-10-25 之前的老库升级）。
 #    ★ 1700-work-language.sql 在新库上末尾三条 ALTER 报 Duplicate column 属预期：
 #      建表+种子在文件前部已生效；老库（<2026-10-25）则全量生效。
+#    ★ app-package.sql 是 2026-11-26 随 classroom-app 分离新增的：漏跑时 App 包上传/管理
+#      接口整片报表不存在（新环境必须跑；存量库同样要补跑，CREATE TABLE IF NOT EXISTS 幂等）。
 
 # 3. 基础数据（术语/行业/套餐/系统配置；消息分类/敏感词/模板；法律文档）
 mysql -uroot -p lesson_appointment < deploy/sql/seed/20261008-1527-lesson_appointment-seed-dict-config.sql
 mysql -uroot -p message_center     < deploy/sql/seed/20261008-1528-message_center-seed-sys.sql
 mysql -uroot -p lesson_appointment < deploy/sql/seed/20261015-legal-doc-seed.sql
 
-# 4. 课堂库（该文件自带 CREATE DATABASE classroom + USE，13 张表）
+# 4. 课堂库（该文件自带 CREATE DATABASE classroom + USE，14 张表；存量库另补跑
+#    api/classroom-service/sql/patch/20261206-1700-av-metric.sql，漏了批量上报接口报表不存在）
 mysql -uroot -p < api/classroom-service/sql/classroom-schema.sql
 
 # 5. 课堂开关的两条必跑补丁（新环境唯一需要执行的 patch，均幂等）
@@ -82,12 +87,12 @@ mysql -uroot -p lesson_appointment < deploy/sql/patch/20261113-1200-eclassroom-e
 mysql -uroot -p < deploy/sql/patch/20261122-1430-classroom-db-grant.sql
 # 必须用应用账号、按 JDBC 的方式（127.0.0.1 而非 localhost）真连一次：
 mysql -h127.0.0.1 -ulesson -p classroom -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='classroom';"
-#   期望 13。报 1044/1142 Access denied = 授权还没生效，先别去查业务代码。
+#   期望 14。报 1044/1142 Access denied = 授权还没生效，先别去查业务代码。
 ```
 
 执行完后应满足：
 
-- `lesson_appointment` **45 张表**、`message_center` **8 张表**、`classroom` **13 张表**
+- `lesson_appointment` **46 张表**、`message_center` **8 张表**、`classroom` **14 张表**
 - `sys_term` 317 行、`sys_work_language` 内置 6 行（tenant_id=0）、
   `msg_category` 14 行（含 `BOOKING_CREATED` / `BOOKING_CONFIRMED` / `LEAVE_CREATED` 三个业务分类编码，缺了消息一律被拒收）
 - `sys_eclassroom_instance` **1 行**：`instance_code='default-local'`、`api_port=8092`、`ws_base_path=''`
@@ -113,7 +118,7 @@ SELECT instance_code, api_host, api_port, ws_base_path FROM lesson_appointment.s
 修法：重复列删除（语义保留为注释）、`USE` 与三处 `DROP` 一并注释禁用、对应 `CREATE TABLE` 统一为 `IF NOT EXISTS`。
 
 > 验证方式（修完已实跑）：临时库（utf8mb4_unicode_ci）按上文第 0~3 步连跑**两轮**，
-> 两轮结果都是 **45 张表**（幂等）；两条必跑 patch 连跑两次仍只有 1 条 `default-local` 实例，
+> 两轮结果都是 **45 张表**（幂等；**这是 2026-11-20 当时的验证记录**，当前口径为 46 张，多出的 1 张是 11-26 新增的 `sys_app_package`）；两条必跑 patch 连跑两次仍只有 1 条 `default-local` 实例，
 > `ws_base_path` 为空串。跑完删库，未触碰现网（现网 `sys_work_language` 的 `update_time` 仍是 2026-10-25）。
 
 ## 当前 schema 已包含的关键约束（勿手工重建）
