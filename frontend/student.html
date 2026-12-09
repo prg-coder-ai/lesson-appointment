@@ -62,10 +62,17 @@
       <div class="menu-item" key="messages">
         <i class="fa fa-bell"></i>
         <span>消息中心</span>
+        <!-- 未读角标（2026-11-30）：同 teacher.html，缺失会导致未读数永远不显示 -->
+        <span class="msg-badge" id="msg-unread-badge" style="display:none;"></span>
       </div>
       <div class="menu-item" key="my_classroom" data-module="classroom">
         <i class="fas fa-video"></i>
         <span>我的课堂</span>
+      </div>
+      <!-- 课堂 App 安装包下载（2026-11-26）：显隐与「我的课堂」同判据 -->
+      <div class="menu-item" key="app_package" data-module="classroom">
+        <i class="fa fa-download"></i>
+        <span>课堂 App 下载</span>
       </div>
       <!-- 加入课堂（C3，2026-11-19）：临时课堂没有排期/预约，「我的课堂」列不出来，
            学生只能靠管理员发的链接进。这里给一个粘贴口：粘贴链接或课堂号 → 校验名单 → 进课堂。 -->
@@ -536,8 +543,10 @@
           window.location.href = _landingHref;
           return;
         case 'my_promo':
-          // 推广业绩页（2026-10-13 二期）：我的推广码 / 业绩汇总 / 转化明细
-          window.location.href = (typeof window.pageUrl === 'function') ? window.pageUrl('promo.html') : 'promo.html';
+          // 推广业绩页（2026-10-13 二期）：我的推广码 / 业绩汇总 / 转化明细。
+          // 【2026-12-08 改】原跳 promo.html 独立页 → 右侧内容区留白；现 iframe 内嵌，
+          // 与 legal_view 一致。promo.html 保留给旧书签/深链直接访问。
+          window.embedPageInCenter(dynamicContentCenter, 'promo.html', null, '我的推广');
           return;
         // ===== 协议与政策（场景 B）：展示本租户生效版，用户可在其中切换协议 / 隐私政策 =====
         // 【2026-11-04 改版】原 window.open 新标签页：主页面内容区留白 + 多出一个标签页，
@@ -627,6 +636,16 @@
               + '课堂页面脚本未加载（js/student-myClassroom.js），请刷新页面重试。</div></div>';
           }
           break;
+        // ===== 课堂 App 安装包下载（2026-11-26）=====
+        // 与管理员端共用 admin-appPackage.js，按角色只渲染「已上架 + 下载」视图。
+        case 'app_package':
+          if (typeof window.renderAppPackagePage === 'function') {
+            window.renderAppPackagePage();
+          } else {
+            dynamicContentCenter.innerHTML = '<div class="card"><div class="empty-tip">'
+              + '课堂 App 下载模块未加载（js/admin-appPackage.js），请刷新页面重试。</div></div>';
+          }
+          break;
 
         // ===== 加入课堂（C3，2026-11-19）=====
         // 与「我的课堂」互补：我的课堂是排期驱动（booking → scheduleId），临时课堂没有排期，
@@ -687,6 +706,7 @@
   <script src="js/public/feature-flags.js"></script>
   <script src="js/public/auth.js"></script>
   <script src="js/public/api.js"></script>
+  <script src="js/public/embed-page.js"></script>
   <script src="js/public/ui-kit.js"></script>
   <script src="js/public/dataFunctions.js"></script>
   <script src="js/public/courseAndBooking.js"></script>
@@ -696,6 +716,8 @@
   <script src="js/student-bookingBrowserCards.js"></script>
   <script src="js/public/my-classroom-core.js"></script>
   <script src="js/student-myClassroom.js"></script>
+  <!-- 课堂 App 安装包下载（2026-11-26）：与管理员端共用一份 js，按角色切视图 -->
+  <script src="js/admin-appPackage.js"></script>
   <!-- 加入课堂（C3，2026-11-19）：必须在 api.js 之后，它用 window.ClassroomAPI.getClassroomStatus -->
   <script src="js/student-joinClassroom.js"></script>
   <script src="js/student-lessonBalance.js"></script>

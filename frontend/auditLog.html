@@ -68,8 +68,15 @@
       border: 1px solid #e5e7eb; border-radius: 10px;
       padding: 2px 8px; white-space: nowrap; cursor: help;
     }
+
+    /* embed=1（2026-12-08）：被 admin/platform_admin 内嵌到右侧内容区时隐藏自身 header，
+       避免出现双层导航；卡片铺满内容区。直接访问旧书签/深链仍显示完整页面。
+       注意 modal 用 position:fixed，嵌在 iframe 里仍相对 iframe 视口定位，不需要改。 */
+    html.embed-mode .header { display: none; }
+    html.embed-mode .container { max-width: none; margin: 0; padding: 12px; }
   </style>
 <script src="js/shared-domain-bridge.js"></script>
+<script>(function () { if (new URLSearchParams(location.search).get('embed') === '1') { document.documentElement.classList.add('embed-mode'); } })();</script>
 </head>
 <body>
   <!-- 头部 -->

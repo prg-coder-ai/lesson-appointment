@@ -105,44 +105,64 @@ function matchLocation(locs, uri) {
 }
 
 // --------------------------------------------------------------------------- 用例
-const BOOKING = '${BOOKING_UPSTREAM}';
-const MSG = '${MSG_UPSTREAM}';
-const CLASSROOM = '${CLASSROOM_UPSTREAM}';
+// 上游写法有两种，同一套用例都要能验：
+//   自建镜像（frontend/nginx）  → 字面量占位符 ${X_UPSTREAM}，启动时渲染成 127.0.0.1:8081
+//   云托管镜像（deploy/docker） → nginx 变量 $x_upstream + resolver，请求期解析
+const VAR_STYLE = '$classroom_upstream';
+const isVarStyle = (src) => src.includes(VAR_STYLE);
+let BOOKING = '${BOOKING_UPSTREAM}';
+let MSG = '${MSG_UPSTREAM}';
+let CLASSROOM = '${CLASSROOM_UPSTREAM}';
 const STATIC = '(静态)';
 
+function applyUpstreamStyle(raw) {
+  if (!isVarStyle(raw)) return;
+  BOOKING = '$api_upstream';
+  MSG = '$msg_upstream';
+  CLASSROOM = '$classroom_upstream';
+}
+
 /** [URI, 期望 proxy_pass 前缀] —— STATIC 表示应落到静态 location */
+// 期望值用符号 token（'CLASSROOM' / 'MSG' / 'BOOKING' / STATIC），
+// 因为两种上游写法下同一个用例的期望文本不同，绑定时机必须放在比较时。
 const CASES = [
   // 课堂服务 8092：后缀带 js/css/png/mp4 的必须仍走反代（^~ 的真正考点）
-  ['/api/v1/files/a.mp4', CLASSROOM],
-  ['/api/v1/files/a.png', CLASSROOM],
-  ['/api/v1/files/a.pdf', CLASSROOM],
-  ['/api/v1/uploads/x.js', CLASSROOM],
-  ['/api/v1/uploads/x.css', CLASSROOM],
-  ['/api/v1/recordings/r.mp4', CLASSROOM],
-  ['/api/v1/recordings/r.webm', CLASSROOM],
-  ['/api/v1/classrooms/k/state', CLASSROOM],
-  ['/api/v1/attendance/k/list', CLASSROOM],
-  ['/api/v1/rtc/k/token', CLASSROOM],
-  ['/api/v1/schedules/evt', CLASSROOM],
-  ['/api/v1/admin/classrooms', CLASSROOM], // 无子段，靠 = 精确
-  ['/api/v1/admin/classrooms/x', CLASSROOM],
-  ['/api/v1/admin/monitor/overview', CLASSROOM],
-  ['/api/v1/admin/exports/x', CLASSROOM],
+  ['/api/v1/files/a.mp4', 'CLASSROOM'],
+  ['/api/v1/files/a.png', 'CLASSROOM'],
+  ['/api/v1/files/a.pdf', 'CLASSROOM'],
+  ['/api/v1/uploads/x.js', 'CLASSROOM'],
+  ['/api/v1/uploads/x.css', 'CLASSROOM'],
+  ['/api/v1/recordings/r.mp4', 'CLASSROOM'],
+  ['/api/v1/recordings/r.webm', 'CLASSROOM'],
+  ['/api/v1/classrooms/k/state', 'CLASSROOM'],
+  ['/api/v1/attendance/k/list', 'CLASSROOM'],
+  ['/api/v1/rtc/k/token', 'CLASSROOM'],
+  ['/api/v1/schedules/evt', 'CLASSROOM'],
+  ['/api/v1/admin/classrooms', 'CLASSROOM'], // 无子段，靠 = 精确
+  ['/api/v1/admin/classrooms/x', 'CLASSROOM'],
+  ['/api/v1/admin/monitor/overview', 'CLASSROOM'],
+  ['/api/v1/admin/exports/x', 'CLASSROOM'],
   // 消息服务 8090
-  ['/api/v1/messages', MSG],
-  ['/api/v1/message-templates', MSG],
-  ['/api/v1/message-categories', MSG],
-  ['/api/v1/sse', MSG],
-  ['/api/v1/sensitive/words', MSG],
-  ['/api/v1/users/1/brief', MSG],
-  ['/msg-health', MSG],
+  ['/api/v1/messages', 'MSG'],
+  ['/api/v1/message-templates', 'MSG'],
+  ['/api/v1/message-categories', 'MSG'],
+  ['/api/v1/sse', 'MSG'],
+  ['/api/v1/sensitive/words', 'MSG'],
+  ['/api/v1/users/1/brief', 'MSG'],
+  ['/msg-health', 'MSG'],
   // 主服务 8081
-  ['/api/v1/schedule/detail/1', BOOKING], // 单数！
-  ['/api/v1/system/info', BOOKING],
-  ['/api/v1/eclassroom/config', BOOKING],
-  ['/api/v1/classroom-callback/x', BOOKING],
-  ['/actuator/health', BOOKING],
-  // 静态
+  ['/api/v1/schedule/detail/1', 'BOOKING'], // 单数！
+  ['/api/v1/system/info', 'BOOKING'],
+  ['/api/v1/eclassroom/config', 'BOOKING'],
+  // 限流正则必须仍然可达：/api/v1/ 通用兜底刻意不加 ^~（加了会命中即止，
+  // login_zone / public_zone 这两条正则永远匹配不到，等于限流失效）
+  ['/api/v1/auth/login', 'BOOKING'],
+  ['/api/v1/classroom-callback/x', 'BOOKING'],
+  ['/api/v1/app-package/p.exe', 'BOOKING'],   // 108MB 安装包上传，server 级 20m 会 413
+  ['/actuator/health', 'BOOKING'],
+  // 静态（课堂 App 承接与回落）
+  ['/launch.html', STATIC],
+  ['/js/classroom/classroom-main.js', STATIC],
   ['/login.html', STATIC],
   ['/js/a.js', STATIC],
   ['/no/such/page', STATIC],
@@ -155,6 +175,7 @@ function run(tplPath) {
     process.exit(1);
   }
   const raw = fs.readFileSync(tplPath, 'utf8');
+  applyUpstreamStyle(raw);
   const clean = stripComments(raw);
   const locs = parseLocations(clean);
 
@@ -166,7 +187,9 @@ function run(tplPath) {
   const w1 = 34;
   console.log(`${'URI'.padEnd(w1)} ${'命中'.padEnd(10)} ${'proxy_pass'.padEnd(28)} 结果`);
   console.log('-'.repeat(96));
-  for (const [uri, expect] of CASES) {
+  const RESOLVE = { CLASSROOM: () => CLASSROOM, MSG: () => MSG, BOOKING: () => BOOKING };
+  for (const [uri, expectToken] of CASES) {
+    const expect = RESOLVE[expectToken] ? RESOLVE[expectToken]() : expectToken;
     const { loc, why } = matchLocation(locs, uri);
     const got = loc ? loc.proxy || STATIC : '<无>';
     let ok;
@@ -183,7 +206,13 @@ function run(tplPath) {
   // ---- 结构断言 ----
   const probs = [];
   for (const L of locs) {
-    if (L.pat.startsWith('/api/') && L.kind !== '=' && L.kind !== '^~') {
+    // 唯一例外：`/api/v1/` 这条通用兜底**必须**保持普通前缀。
+    // 它是所有业务接口的最后兜底，写成 ^~ 会在前缀命中处即止，把下面两条
+    //   `~* ^/api/v1/(auth/login|…)` / `(teacher/published|system/info|…)` 限流正则
+    // 永久屏蔽 —— 表现为限流静默失效（没有任何报错）。
+    // 真正的文件类接口（files / uploads / recordings / app-package / admin/exports）
+    // 都各自用 ^~ 锁住了，所以兜底这条不加 ^~ 也不会被静态正则抢走。
+    if (L.pat.startsWith('/api/') && L.kind !== '=' && L.kind !== '^~' && L.pat !== '/api/v1/') {
       probs.push(
         `API location 缺 ^~ 或 = ：${L.kind} ${L.pat}\n` +
           `     会被后面的静态正则（\\.(js|css|...|mp4)$）抢走，表现为课件/录播 404 且返回 text/html`
@@ -195,13 +224,27 @@ function run(tplPath) {
           `     尾斜杠 = 前缀替换，会把 /api/v1/ 从 URI 里吃掉，后端收到 /classrooms/x → 全站 404`
       );
     }
-    if (L.proxy && !/^\$\{[A-Z_]+\}(\/\S*)?$/.test(L.proxy)) {
-      probs.push(`proxy_pass 既不是占位符也不是空：${L.pat} -> ${L.proxy}（渲染后应成字面量地址）`);
+    if (L.proxy
+        && !/^\$\{[A-Z_]+\}(\/\S*)?$/.test(L.proxy)      // ${BOOKING_UPSTREAM}
+        && !/^\$[a-z_]+_upstream(\/\S*)?$/.test(L.proxy)) { // $api_upstream（云托管变量风格）
+      probs.push(`proxy_pass 既不是占位符/上游变量也不是空：${L.pat} -> ${L.proxy}`);
     }
   }
-  // 三个占位符必须都在
-  for (const ph of [BOOKING, MSG, CLASSROOM]) {
-    if (!raw.includes(ph)) probs.push(`模板缺少占位符 ${ph}`);
+  // 三个上游引用必须都在（字面量占位符或云托管变量，二选一）
+  for (const ph of [BOOKING, MSG, 'CLASSROOM']) {
+    if (!raw.includes(ph)) probs.push(`模板缺少上游引用 ${ph}`);
+  }
+  // 课堂 App 静态承接块：漏一组 → 容器部署下「进入课堂」404（镜像里已带
+  // /var/www/classroom-app，nginx 不接管等于没放）。判据与宿主机一致。
+  const WWW_BLOCKS = [
+    [/location\s+~\s+\^\/\([^)]*launch[^)]*\)\\\.html\$/m, '页面正则 location（含 launch.html）'],
+    [/root\s+\/var\/www\/classroom-app;/, '课堂 App 静态根（root /var/www/classroom-app）'],
+    [/location\s+\^~\s+\/js\/classroom\//, '课堂本体 JS location（/js/classroom/）'],
+    [/location\s+=\s+\/css\/classroom\.css/, '课堂样式精确 location（/css/classroom.css）'],
+    [/location\s+@fe_static\s*\{/, '回落 named location（@fe_static）'],
+  ];
+  for (const [re, name] of WWW_BLOCKS) {
+    if (!re.test(raw)) probs.push(`课堂 App 承接块缺失：${name}（漏了 → /launch.html 等 404）`);
   }
   // include 的文件必须真实存在（镜像里 COPY 过去，缺了 nginx -t 才报，太晚）
   for (const m of clean.matchAll(/include\s+(\S+?);/g)) {

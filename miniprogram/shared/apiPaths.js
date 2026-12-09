@@ -259,6 +259,14 @@ export const ENDPOINTS = {
   SCHEDULE_CLASS_INSTANCES: (sid) => `/api/v1/schedule/class-instances/${encodeURIComponent(sid || '')}`,
   // 补推课堂事件：排期在课堂服务里还没有课堂时（如排期建于开通课堂之前）由教师/管理员触发同步
   SCHEDULE_CLASS_SYNC: (sid) => `/api/v1/schedule/class-instances/${encodeURIComponent(sid || '')}/sync`,
+  // 教师「近 N 日课次」（2026-11-30）：教师端「今日课程」以**课次为主轴**取数。
+  // 与 SCHEDULE_CLASS_INSTANCES 的区别：那个是「一条排期 → 它的全部课次」（含已过去的），
+  // 这个是「一个教师 → 时间窗内所有排期的课次」，并把已存在的预约挂在每个课次上
+  // （booked/bookedCount/appointments），前端据此渲染「已预约 / 待预约」两种行。
+  // days<=0 表示不限；非管理员传别人 teacherId 会被服务端忽略并替换为 Token 用户。
+  SCHEDULE_TEACHER_INSTANCES: (tid, days) =>
+    `/api/v1/schedule/teacher-class-instances?teacherId=${encodeURIComponent(tid || '')}`
+    + `&days=${encodeURIComponent(days == null ? 7 : days)}`,
   // —— 课次 / 上课通知（业务端，学生/教师）——
   // 近 N 天课次列表（Web refreshAppointmentNotes 同源）；userId+role 限定当前用户
   APPOINTMENT_LIST_BY_DAYS: (days, userId, role) => {
@@ -380,6 +388,10 @@ export const ENDPOINTS = {
   CLASSROOM_ADMIN_MONITOR_OVERVIEW: '/api/v1/admin/monitor/overview',
   CLASSROOM_ADMIN_MONITOR_ALERTS: '/api/v1/admin/monitor/alerts',
   CLASSROOM_ADMIN_MONITOR_METRICS: '/api/v1/admin/monitor/metrics',
+  // 音视频性能采样（2026-12-06）：成员批量上报 + 管理员分页查询。
+  // 路径贴齐 /api/v1/classrooms/ 与 /api/v1/admin/monitor/ 两个既有反代前缀。
+  CLASSROOM_AV_METRIC_BATCH: '/api/v1/classrooms/av-metric/batch',
+  CLASSROOM_ADMIN_MONITOR_AV_METRICS: '/api/v1/admin/monitor/av-metric/page',
   CLASSROOM_ADMIN_REPORT_LEARNING: '/api/v1/admin/reports/learning',
   // type: attendance | recordings，query（from/to）由调用方拼
   CLASSROOM_ADMIN_EXPORT: (type) =>
@@ -415,7 +427,24 @@ export const ENDPOINTS = {
     `/api/v1/logs/search?keyword=${encodeURIComponent(keyword || '')}`
     + `&level=${encodeURIComponent(level || '')}`
     + `&date=${encodeURIComponent(date || '')}`
-    + `&maxResults=${encodeURIComponent(String(maxResults == null ? 500 : maxResults))}`
+    + `&maxResults=${encodeURIComponent(String(maxResults == null ? 500 : maxResults))}`,
+
+  // ── 课堂 App 安装包（系统配置 → 课堂 App 包管理，2026-11-26）──────────
+  // 平台/租户管理员：list / upload / status / delete；教师/学生：available / platforms / download。
+  // 归属（平台包 tenant_id=0 全租户可见、租户包仅本租户）由后端 AppPackageService 判定，
+  // 前端不传 tenantId，避免被伪造。download 返回二进制流，不能用 window.request 解包。
+  // 2026-12-09：delete 是物理删除（文件+记录），与 status 的软下架并列；删前由后端审计留痕。
+  APP_PACKAGE_LIST: '/api/v1/app-package/list',
+  APP_PACKAGE_AVAILABLE: '/api/v1/app-package/available',
+  APP_PACKAGE_PLATFORMS: '/api/v1/app-package/platforms',
+  APP_PACKAGE_UPLOAD: '/api/v1/app-package/upload',
+  APP_PACKAGE_STATUS: '/api/v1/app-package/status',
+  APP_PACKAGE_DELETE: '/api/v1/app-package/delete',
+  APP_PACKAGE_DOWNLOAD: (id) => `/api/v1/app-package/download/${encodeURIComponent(id || '')}`,
+
+  // 审计日志：操作类型 → 中文文案（唯一事实源在后端 AuditAction.label）。
+  // 供 auditLog.js 的下拉/表格/详情展示中文；筛选参数仍传英文枚举名。
+  AUDIT_LOG_ACTION_LABELS: '/api/v1/audit-logs/action-labels'
 };
 
 // ── 后端程序探测目标（「数据维护 → 后台信息」Tab 与平台端「后端信息」页共用）──

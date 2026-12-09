@@ -845,6 +845,234 @@ function maskEmail(email) {
   window.resolveTenantCode = resolveTenantCode;
   window.pageUrl = pageUrl;
 
+  // ============================================================
+  // 课堂深链构造器（唯一实现）
+  //
+  // 为什么放在 api.js 而不是独立文件：classroom-app/scripts/sync.js 的 PUBLIC_JS
+  // 白名单第一项就是 api.js —— local 模式（打包上真机）里 student/teacher/admin/
+  // classroom-ops 四个宿主页都能无条件拿到它，加载顺序天然正确，且不需要在任何
+  // HTML 里加 script 标签。新文件若漏进白名单，会表现为「浏览器和 server 模式全好、
+  // 真机全空指针」，这是最难在上线前发现的那类事故。
+  //
+  // 不变式：
+  //   href()         恒相对 './x.html?...' → 结构性不出壳（不依赖任何环境检测）
+  //   shareUrl()     恒绝对字符串，无有效基址返回 ''（fail-closed，绝不降级相对）
+  //   shareUrlSafe() 返回 { url, insecure } → 落库/外发通道必须用它并检查 insecure
+  //   签名里没有 role；参数白名单化，role/token/tenantId/userId 一律丢弃
+  //
+  // ⚠️ 本段必须整体位于 IIFE 内：api.js 是扁平脚本，顶层已有多条 const/let，
+  //    新增顶层声明一旦与同页其他文件的 var/function 撞名，就是解析期 SyntaxError，
+  //    整个 api.js 一个函数都不注册、全站 40+ 文件一起失效。
+  //    反向同样禁止：不许把整个 api.js 包进 IIFE（其全局函数被 40+ 文件直接调用）。
+  // ============================================================
+  // [CLS-LINK-BEGIN] 课堂深链构造器 —— 本区间必须整体位于 IIFE 内
+  (function () {
+    'use strict';
+
+    var TARGET = {
+      classroom: 'classroom.html',
+      prep: 'classroom-prep.html',
+      replay: 'replay.html',
+      // 课堂 App 的统一入口页（网页侧独有，不与 frontend 任何页面同路径）。
+      // ★ 为什么不是 index.html：classroom-app/www 与 frontend 有 6 个同名页
+      //   （classroom.html / classroom-prep.html / index.html / login.html /
+      //    student.html / teacher.html）。同源同根部署时 /index.html 命中 frontend
+      //   站点首页，深链参数会被丢掉；只有 www 独有的路径才能确定由 App 承接。
+      entry: 'launch.html'
+    };
+    // 深链路径必须是根目录下单段 *.html（由 messages-inbox.js 的 safeJumpUrl 与
+    // shared/domain/message.js 的白名单反推：多段路径会让「进入课堂」按钮渲染不出来）
+    var SEG_RE = /^[A-Za-z0-9_-]+\.html$/;
+    // 公开站点基址：只接受 http(s) + host[:port]，不含 path、不含 ..
+    var HOST_RE = /^https?:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\d{2,5})?$/;
+    var WEAK_RE = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i;
+    var KEY_RE = /^[A-Za-z0-9_-]{4,64}(~\d{1,2})?$/;   // 第 2 课次起为 <id>~N
+
+    /** 目标页文件名；含 '/' 一律判非法，不产出坏链接 */
+    function fileOf(spec) {
+      var f = TARGET[(spec && spec.target) || 'classroom'];
+      return (f && SEG_RE.test(f)) ? f : '';
+    }
+
+    /** 排期/课次键校验：实测库内 schedule_id 全为 32 位 hex，另有 <id>~N 形态 */
+    function keyOf(spec) {
+      var k = String((spec && spec.key) == null ? '' : spec.key).trim();
+      return KEY_RE.test(k) ? k : '';
+    }
+
+    /** 参数白名单：只放行展示元数据（客户端传参不可信）；不含 tCode —— 由 pageUrl 统一附加 */
+    function paramsOf(spec) {
+      var s = spec || {}, p = { scheduleId: keyOf(s) };
+      if (s.mode) p.mode = s.mode;
+      if (s.src) p.src = s.src;
+      if (s.intent) p.intent = s.intent;
+      var m = s.meta || {};
+      ['start', 'end', 'state', 'idx', 'total'].forEach(function (k) {
+        if (m[k] !== undefined && m[k] !== null && String(m[k]) !== '') p[k] = m[k];
+      });
+      return p;
+    }
+
+    /** 站内相对地址：跑在 https 还是 capacitor:// 都留在当前 WebView 内 */
+    function href(spec) {
+      var file = fileOf(spec), key = keyOf(spec);
+      if (!file || !key) return '';
+      var params = paramsOf(spec);
+      if (typeof pageUrl === 'function') return pageUrl(file, params);   // 同作用域；tCode 由它附加
+      // 兜底：pageUrl 异常时手拼，保持同域同路径语义
+      var qs = Object.keys(params).map(function (k) {
+        return encodeURIComponent(k) + '=' + encodeURIComponent(String(params[k]));
+      }).join('&');
+      var tCode = (typeof resolveTenantCode === 'function') ? resolveTenantCode() : '';
+      if (tCode) qs += (qs ? '&' : '') + 'tCode=' + encodeURIComponent(tCode);
+      return './' + file + (qs ? '?' + qs : '');
+    }
+
+    /** 唯一对外基址。无效候选（空 / 非 http(s) / 含 path / capacitor:）跳过，继续下一段 */
+    function publicWebOrigin() {
+      var cands = [window.PUBLIC_WEB_ORIGIN,
+                   (window.APP_CONFIG || {}).publicWebOrigin,
+                   window.FRONTEND_ORIGIN,
+                   (window.location || {}).origin];
+      for (var i = 0; i < cands.length; i++) {
+        var s = String(cands[i] == null ? '' : cands[i]).trim().replace(/\/+$/, '');
+        if (!s || /^capacitor:/i.test(s) || !HOST_RE.test(s)) continue;
+        return s;
+      }
+      return '';
+    }
+
+    /** insecure = 三条件取或：目标非 https / 目标为 localhost·回环·私网 / 来源页自身非 https */
+    function isInsecure(origin) {
+      if (!/^https:\/\//i.test(origin)) return true;
+      if (WEAK_RE.test(origin)) return true;
+      var selfOrigin = String((window.location || {}).origin || '');
+      return !!(selfOrigin && !/^https:\/\//i.test(selfOrigin));
+    }
+
+    /** 内部唯一构造：无基址 → { url:'', insecure:false }（绝不降级为相对路径） */
+    function buildShare(spec) {
+      var rel = href(spec);
+      if (!rel) return { url: '', insecure: false };
+      var origin = publicWebOrigin();
+      if (!origin) return { url: '', insecure: false };
+      return { url: origin + '/' + rel.replace(/^\.\//, ''), insecure: isInsecure(origin) };
+    }
+
+    /** 可分享绝对地址（字符串）。仅限即时 UI：渲染到页面、写进只读 input 让用户手动复制 */
+    function shareUrl(spec) { return buildShare(spec).url; }
+
+    /** 落库/外发专用：payload、通知正文必须用这个并检查 insecure */
+    function shareUrlSafe(spec) { return buildShare(spec); }
+
+    /** 站内跳转：只用于「本页去哪」 */
+    function open(spec) {
+      var h = href(spec);
+      if (h) window.location.href = h;
+      return h;
+    }
+
+    /** 仅控制「用 App 打开」类按钮显隐，不参与 href/shareUrl 构造 */
+    function isInApp() {
+      if (window.APP_CONFIG) return true;
+      if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function'
+          && window.Capacitor.isNativePlatform()) return true;
+      return /^capacitor:/i.test(String((window.location || {}).protocol || ''));
+    }
+
+    function enabled() {
+      return (typeof window.hasClassroom === 'function') ? !!window.hasClassroom() : true;
+    }
+
+    /** 回放（录制列表页）是唯一合法出壳例外：App 内用系统浏览器打开绝对地址 */
+    function openReplay(key) {
+      var spec = { target: 'replay', key: key }, rel = href(spec);
+      if (!rel) return Promise.resolve({ ok: false, reason: 'no-key', url: '' });
+      if (!isInApp()) {
+        window.location.href = rel;
+        return Promise.resolve({ ok: true, mode: 'same-origin', url: rel });
+      }
+      var share = buildShare(spec);
+      if (!share.url) {   // 未注入公开基址：留在壳内，不开空白页
+        window.location.href = rel;
+        return Promise.resolve({ ok: true, mode: 'in-app-relative', url: rel, degraded: true, reason: 'no-public-origin' });
+      }
+      var B = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser) || null;
+      var viaWindowOpen = function (why) {
+        try { window.open(share.url, '_blank'); } catch (e) { window.location.href = rel; }
+        return { ok: true, mode: 'window-open', url: share.url, insecure: share.insecure, degraded: true, reason: why };
+      };
+      if (B && typeof B.open === 'function') {
+        try {
+          var p = B.open({ url: share.url });
+          if (p && typeof p.then === 'function') {
+            return p.then(
+              function () { return { ok: true, mode: 'browser-plugin', url: share.url, insecure: share.insecure }; },
+              function (e) { return viaWindowOpen('browser-open-failed:' + ((e && e.message) || e)); }
+            );
+          }
+          return Promise.resolve({ ok: true, mode: 'browser-plugin', url: share.url, insecure: share.insecure });
+        } catch (e) { return Promise.resolve(viaWindowOpen('browser-open-threw')); }
+      }
+      return Promise.resolve(viaWindowOpen('browser-plugin-absent'));
+    }
+
+    /** 兼容解析：裸号 / 裸复合键 / 旧相对 / 旧绝对 / 新 https 深链 */
+    function parse(raw) {
+      var out = { key: '', target: 'classroom', tCode: '', error: '' };
+      var s = String(raw == null ? '' : raw).trim().replace(/^[<"'\s]+|[>"'\s]+$/g, '');
+      if (!s) { out.error = '请先粘贴课堂链接或输入课堂号'; return out; }
+      if (!(/^[a-z][a-z0-9+.-]*:/i.test(s) || s.indexOf('?') >= 0 || s.indexOf('#') >= 0)) {
+        out.key = s;   // 裸号 / 裸复合键
+      } else {
+        s = s.replace(/[\r\n\t ]/g, '');   // 兼容 IM 折行；key/tCode 本身不含空白
+        var q = {}, qi = s.indexOf('?');
+        if (qi >= 0) {
+          s.slice(qi + 1).split('#')[0].split('&').forEach(function (pair) {
+            if (!pair) return;
+            var i = pair.indexOf('='), k = i < 0 ? pair : pair.slice(0, i), v = i < 0 ? '' : pair.slice(i + 1);
+            try { q[decodeURIComponent(k)] = decodeURIComponent(v); } catch (e) { q[k] = v; }
+          });
+        }
+        out.key = q.scheduleId || q.sid || q.classroomId || '';
+        out.tCode = q.tCode || q.tenantCode || '';
+        if (q.intent === 'prep' || /classroom-prep\.html/i.test(s)) out.target = 'prep';
+        if (!out.key) { out.error = '这条链接里没有课堂号（缺 scheduleId 参数），请向老师要完整链接'; return out; }
+      }
+      if (!KEY_RE.test(out.key)) {
+        out.key = '';
+        out.error = '课堂号格式不对：应为 32 位左右的字母数字（多课次形如 xxx~2）';
+      }
+      return out;
+    }
+
+    /**
+     * 唯一全局入口，替代 4 处重复定义；HTML 的 onclick="enterClassroom(...)" 零改动
+     * 走课堂 App 的统一入口页 launch.html（intent=classroom），由它按登录态决定
+     * 进课堂、课前准备还是先登录回跳——与 App 内「我的课堂」分流逻辑一致。
+     */
+    function enterClassroom(key) {
+      if (!key) { alert('缺少排期信息'); return; }
+      if (!href({ target: 'entry', key: key, intent: 'classroom' })) { alert('课堂号非法或页面脚本异常，请刷新页面重试'); return; }
+      open({ target: 'entry', key: key, intent: 'classroom' });
+    }
+
+    window.ClassroomLink = {
+      href: href,
+      shareUrl: shareUrl,
+      shareUrlSafe: shareUrlSafe,
+      open: open,
+      openReplay: openReplay,
+      parse: parse,
+      isInApp: isInApp,
+      enabled: enabled,
+      publicWebOrigin: publicWebOrigin
+    };
+    window.enterClassroom = enterClassroom;
+    window.openReplayPage = function (key) { return openReplay(key); };
+  })();
+  // [CLS-LINK-END]
+
   /**
    * 校验「角色 ↔ 租户编码」是否匹配
    *
@@ -948,6 +1176,97 @@ function maskEmail(email) {
   }
 
   /**
+   * 师资图片的存储上限（字符数）。
+   *
+   * 依据：sys_user.qualification 是 TEXT（**65535 字节**），且线上 sql_mode 含
+   * STRICT_TRANS_TABLES —— 超长不是截断而是直接 1406 Data too long 报错，
+   * 表现为「点了保存没反应 / 后端 500」。Base64 是纯 ASCII（1 字符=1 字节），
+   * 所以字符数即字节数；留 5KB 余量给别的字段与未来加列，取 60000。
+   */
+  var QUAL_MAX_CHARS = 60000;
+
+  /**
+   * 把库里的旧值规范化成可直接喂给 `<img src>` 的 dataURL。
+   *
+   * 历史数据有三种形态：新版 dataURL、裸 Base64（老录入方式的产物）、
+   * 以及可能的脏值（空格/换行/HTTP 链接）。只有前两种能当图片显示，
+   * 其余一律当「未上传」，避免弹出一张永远裂开的图。
+   */
+  function normalizeQualImage(raw) {
+    var v = String(raw == null ? '' : raw).trim();
+    if (!v) return '';
+    if (/^data:image\/[a-z0-9.+-]+;base64,/i.test(v)) return v;
+    // 裸 Base64：只认 A-Za-z0-9+/= ，且长度确实像图片（>64）才处理
+    if (/^[A-Za-z0-9+/=\r\n]{64,}$/.test(v)) {
+      var b = v.replace(/\s+/g, '');
+      var mime = b.indexOf('iVBORw0KGgo') === 0 ? 'image/png'
+        : (b.indexOf('R0lGOD') === 0 ? 'image/gif'
+          : (b.indexOf('UklGR') === 0 ? 'image/webp' : 'image/jpeg'));
+      return 'data:' + mime + ';base64,' + b;
+    }
+    return '';
+  }
+
+  /**
+   * 选图 → 压缩 → dataURL（保证 `.length <= maxChars`）。
+   *
+   * 两段策略：
+   *  1) 原图 Base64 已经够小 → 原样透传（不重编码，不损失清晰度）；
+   *  2) 否则用 canvas 按 `maxDim` 等比缩放 + JPEG 质量压缩，逐轮降质（0.82→0.45）
+   *     再降尺寸（×0.75），最多 8 轮；仍超限就直接拒绝，绝不把超长串发上去。
+   *
+   * 白底填充是必须的：PNG 透明资质图转 JPEG 时透明区会变纯黑，证件看起来像糊了。
+   * @param {File} file
+   * @param {number} maxChars
+   * @returns {Promise<string>} dataURL
+   */
+  function shrinkQualImage(file, maxChars) {
+    return new Promise(function (resolve, reject) {
+      if (!file) { resolve(''); return; }
+      if (!/^image\//i.test(file.type || '')) {
+        reject(new Error('请选择图片文件（JPG / PNG 等）'));
+        return;
+      }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('读取图片失败，请重试')); };
+      reader.onload = function () {
+        var src = String(reader.result || '');
+        if (!src) { reject(new Error('读取图片失败，请重试')); return; }
+        // 已经够小且是位图 → 直接透传，避免二次压缩糊掉证件文字
+        if (src.length <= maxChars && /^data:image\/(jpeg|jpg|png|webp|gif)[;,]/i.test(src)) {
+          resolve(src);
+          return;
+        }
+        var img = new Image();
+        img.onerror = function () { reject(new Error('图片已损坏或格式不支持')); };
+        img.onload = function () {
+          var maxDim = 1024, quality = 0.82;
+          for (var round = 0; round < 8; round++) {
+            var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+            if (!w || !h) { reject(new Error('图片尺寸异常')); return; }
+            var scale = Math.min(1, maxDim / Math.max(w, h));
+            var cw = Math.max(1, Math.round(w * scale));
+            var ch = Math.max(1, Math.round(h * scale));
+            var cv = document.createElement('canvas');
+            cv.width = cw; cv.height = ch;
+            var ctx = cv.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.drawImage(img, 0, 0, cw, ch);
+            var out = cv.toDataURL('image/jpeg', quality);
+            if (out.length <= maxChars) { resolve(out); return; }
+            if (quality > 0.45) { quality = Math.max(0.45, quality - 0.12); }
+            else { maxDim = Math.round(maxDim * 0.75); quality = 0.7; }
+          }
+          reject(new Error('图片压缩后仍超出存储上限，请换一张更小的图'));
+        };
+        img.src = src;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /**
    * 弹出「修改个人信息」对话框（学生/教师共用，后端 /user/self/info）。
    * 硬锁：userId/tenantId/status/role/password 由后端按 Token 派生或忽略，前端只发可编辑字段。
    * @param {Function} [onSaved] 保存成功后回调（用于重渲染当前页个人中心）
@@ -971,6 +1290,8 @@ function maskEmail(email) {
     const inCss = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #ddd;border-radius:6px;font-size:14px;';
     const rowCss = 'margin-bottom:12px;';
     const lblCss = 'display:block;font-size:13px;color:#555;margin-bottom:4px;';
+    // 资质图片：对话框里的"当前值"就是这段 dataURL，选图后原地替换，保存时整体提交
+    let qualDataUrl = normalizeQualImage(profile.qualification);
 
     // 角色相关字段
     let extraHtml = '';
@@ -990,8 +1311,21 @@ function maskEmail(email) {
       extraHtml =
         '<div style="' + rowCss + '"><label style="' + lblCss + '">授课语言</label>' +
         '<select id="ep-languageType" style="' + inCss + '">' + ltOpts + '</select></div>' +
-        '<div style="' + rowCss + '"><label style="' + lblCss + '">资质图片（Base64）</label>' +
-        '<textarea id="ep-qualification" rows="3" style="' + inCss + '">' + escFn(val(profile.qualification)) + '</textarea></div>';
+        // 资质图片（2026-11-30 改）：不再让教师往文本框里粘 Base64，
+        // 改为「选择图片文件 → 预览 → 前端压缩 → Base64 提交」。
+        // 后端契约不变（仍是 user.qualification 这个 String，/user/self/info 原样接收）。
+        '<div style="' + rowCss + '"><label style="' + lblCss + '">资质图片</label>' +
+        '<div style="display:flex;gap:12px;align-items:flex-start;">' +
+        '<div id="ep-qual-thumb" style="width:104px;height:78px;flex:0 0 auto;border:1px dashed #ccc;border-radius:6px;' +
+        'background:#fafafa;overflow:hidden;display:flex;align-items:center;justify-content:center;"></div>' +
+        '<div style="display:flex;flex-direction:column;gap:6px;">' +
+        '<button type="button" class="btn btn-gray" data-act="ep-qual-pick">选择图片</button>' +
+        '<button type="button" class="btn btn-gray" data-act="ep-qual-clear">移除</button>' +
+        '</div></div>' +
+        '<div id="ep-qual-tip" style="font-size:12px;color:#999;line-height:1.6;margin-top:6px;">' +
+        '支持 JPG / PNG，选择后自动压缩上传</div>' +
+        '<input type="file" id="ep-qual-file" accept="image/*" style="display:none"/>' +
+        '</div>';
     }
 
     const box = document.createElement('div');
@@ -1014,9 +1348,75 @@ function maskEmail(email) {
     box.appendChild(card);
     document.body.appendChild(box);
 
+    // ---------- 资质图片：预览 / 选图 / 移除（仅教师角色有这些节点） ----------
+    let qualBusy = false;
+    const qualTipDefault = '支持 JPG / PNG，选择后自动压缩上传';
+
+    /** 按当前 qualDataUrl 刷新缩略图；空值显示「未上传」 */
+    function renderQualThumb() {
+      const thumb = document.getElementById('ep-qual-thumb');
+      if (!thumb) return;
+      thumb.innerHTML = '';
+      if (!qualDataUrl) {
+        const empty = document.createElement('span');
+        empty.style.cssText = 'font-size:12px;color:#999;';
+        empty.textContent = '未上传';
+        thumb.appendChild(empty);
+        return;
+      }
+      const img = document.createElement('img');
+      img.src = qualDataUrl;
+      img.alt = '资质图片';
+      img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+      thumb.appendChild(img);
+    }
+
+    function setQualTip(text, isErr) {
+      const tip = document.getElementById('ep-qual-tip');
+      if (!tip) return;
+      tip.textContent = text;
+      tip.style.color = isErr ? '#c0392b' : '#999';
+    }
+
+    if (document.getElementById('ep-qual-thumb')) {
+      renderQualThumb();
+      if (qualDataUrl) setQualTip('当前已上传约 ' + Math.round(qualDataUrl.length / 1024) + ' KB，可重新选择或移除', false);
+      const qualFileEl = document.getElementById('ep-qual-file');
+      if (qualFileEl) {
+        qualFileEl.addEventListener('change', async function () {
+          const file = (this.files && this.files[0]) || null;
+          if (!file) return;
+          qualBusy = true;
+          setQualTip('正在处理图片…', false);
+          try {
+            const out = await shrinkQualImage(file, QUAL_MAX_CHARS);
+            qualDataUrl = out;
+            renderQualThumb();
+            setQualTip('已选择：' + file.name + '（压缩后约 ' + Math.round(out.length / 1024) + ' KB）', false);
+          } catch (err) {
+            setQualTip((err && err.message) || '图片处理失败，请换一张', true);
+          } finally {
+            qualBusy = false;
+            this.value = '';   // 清空才能重复选择同一张图
+          }
+        });
+      }
+    }
+
     box.addEventListener('click', async function (e) {
       const act = e.target && e.target.getAttribute && e.target.getAttribute('data-act');
       if (act === 'ep-cancel' || e.target === box) { document.body.removeChild(box); return; }
+      if (act === 'ep-qual-pick') {
+        const f = document.getElementById('ep-qual-file');
+        if (f && !qualBusy) f.click();
+        return;
+      }
+      if (act === 'ep-qual-clear') {
+        qualDataUrl = '';
+        renderQualThumb();
+        setQualTip(qualTipDefault, false);
+        return;
+      }
       if (act === 'ep-save') {
         const payload = {
           account: document.getElementById('ep-account').value.trim(),
@@ -1029,10 +1429,17 @@ function maskEmail(email) {
           payload.languageLevel = document.getElementById('ep-languageLevel').value;
         } else if (role === 'teacher') {
           payload.languageType = document.getElementById('ep-languageType').value;
-          payload.qualification = document.getElementById('ep-qualification').value;
+          payload.qualification = qualDataUrl;
         }
         if (!payload.account) { toastMsg('账号不能为空', 'error'); return; }
         if (!payload.phone && !payload.email) { toastMsg('手机号和邮箱至少填写一项', 'error'); return; }
+        if (role === 'teacher') {
+          if (qualBusy) { toastMsg('图片仍在处理中，请稍候再保存', 'error'); return; }
+          if (payload.qualification && payload.qualification.length > QUAL_MAX_CHARS) {
+            toastMsg('资质图片过大，请重新选择', 'error');
+            return;
+          }
+        }
 
         const saveBtn = e.target;
         saveBtn.disabled = true;

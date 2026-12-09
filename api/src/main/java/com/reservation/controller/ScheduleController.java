@@ -1,6 +1,7 @@
 package com.reservation.controller;
 
 import com.reservation.common.Result;
+import com.reservation.entity.Appointment;
 import com.reservation.entity.CourseSchedule;
 import com.reservation.dto.*;/*.ScheduleCreateDTO; 
 import com.reservation.entity.IncSiteBody;
@@ -49,6 +50,17 @@ public class ScheduleController {
     /** 排期事件推送（我的课堂「同步课堂」用：把缺失的课次课堂补建出来） */
     @Autowired
     private ClassroomEventPushService classroomEventPushService;
+    /**
+     * 「今日课程」以课次为主轴取数用（2026-11-30）。
+     *
+     * <p>刻意注入 Mapper 而不是 AppointmentService：后者与 CourseScheduleService 已经互相
+     * 依赖（Service 建课次要反查排期），再从 Controller 拉一条服务依赖只会把环拉得更长；
+     * 这里要的只是「按 bookingId 集合 + 时间窗取行」，用 BaseMapper 足够。
+     */
+    @Autowired
+    private com.reservation.mapper.BookingMapper bookingMapper;
+    @Autowired
+    private com.reservation.mapper.AppointmentMapper appointmentMapper;
     // 创建排期
     @PostMapping("/create")
     @Audit(action = AuditAction.SCHEDULE_CREATE, resourceType = "schedule")
@@ -484,6 +496,253 @@ public Result<Integer> deleteByCourseId(@PathVariable("courseId") String courseI
             out.add(vo);
         }
         return out;
+    }
+
+    // ==================== 教师近 N 日课次（2026-11-30） ====================
+
+    /**
+     * 教师「近 N 日课次」—— 教师端「今日课程」以**课次为主轴**取数的唯一数据源。
+     *
+     * <h3>解决什么</h3>
+     * 教师端「今日课程」原先只查 {@code appointment}，而课次行只在**有学员预约**时才生成
+     * （{@code CourseScheduleService#generateAppointmentsForBooking}）。于是「按重复规则
+     * 排好的课、还没人约」在教师端完全消失 —— 2026-11-30 实际踩过：租户 3 的 teacher2
+     * 有一条「周一/三/五 到 12-13」的排期，12-02 有课，但今日课程近 7 日一片空白。
+     *
+     * <p>本端点把数据源主次翻转：以排期展开的课次为主轴，预约挂在课次上
+     * （{@link TeacherInstanceVO#getAppointments()}）。前端据此渲染
+     * 「已预约 / 待预约」两种行，教师看到的就是自己的真实课表。
+     *
+     * <h3>口径</h3>
+     * <ul>
+     *   <li>时间窗与 {@code /course/appointment/statistical/listByDaysByPage} 一致：
+     *       {@code [nowUtc, nowUtc+days)}；{@code days<=0} 视为不限；</li>
+     *   <li>只取「排期 active」的课次（{@code getSchedulesByTeacher} 自身口径）；</li>
+     *   <li>排期被改过时间、预约时刻与展开结果对不上的历史数据，用预约时间**合成一行**
+     *       兜底返回 —— 主次翻转不允许把已存在的预约弄丢。</li>
+     * </ul>
+     *
+     * <h3>权限</h3>
+     * 教师或管理员。<b>非管理员只能看自己</b>：即使传了别人的 teacherId 也会被忽略并
+     * 强制替换为 Token 用户，避免"改个 id 就能旁听其他教师课表"。
+     */
+    @GetMapping("/teacher-class-instances")
+    @ResponseBody
+    public Result<List<TeacherInstanceVO>> teacherClassInstances(
+            @RequestParam(value = "teacherId", required = false) String teacherId,
+            @RequestParam(value = "days", defaultValue = "7") int days,
+            @RequestHeader("Authorization") String token) {
+        try {
+            permissionCheck.checkTeacherOrAdmin(token);
+            String callerId = permissionCheck.getUserIdFromToken(token);
+            String callerRole = permissionCheck.getRoleFromToken(token);
+            boolean isAdmin = RoleConst.ADMIN.equalsIgnoreCase(callerRole)
+                    || RoleConst.PLATFORM_ADMIN.equalsIgnoreCase(callerRole);
+            String tid = (isAdmin && teacherId != null && !teacherId.trim().isEmpty())
+                    ? teacherId.trim() : callerId;
+            if (tid == null || tid.trim().isEmpty()) {
+                return Result.fail(400, "缺少教师标识");
+            }
+            return Result.success(buildTeacherInstances(tid.trim(), days), "查询成功");
+        } catch (Exception e) {
+            return ErrorCodes.fail(e, TermMsg.t("查询{schedule}课次失败: ") + e.getMessage());
+        }
+    }
+
+    /** 教师课次装配：排期展开 ⊕ 窗口内预约。见 {@link #teacherClassInstances} 的口径说明 */
+    private List<TeacherInstanceVO> buildTeacherInstances(String teacherId, int days) {
+        final java.time.format.DateTimeFormatter F =
+                java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        java.time.LocalDateTime nowUtc = ScheduleGenerator.nowUtc();
+        // days<=0 视为「全部」：用 MySQL DATETIME 上界，不用 LocalDateTime.MAX（会溢出 Timestamp 转换）
+        java.time.LocalDateTime endUtc = (days <= 0)
+                ? java.time.LocalDateTime.of(9999, 12, 31, 23, 59, 59)
+                : nowUtc.plusDays(days);
+
+        // 1) 课程名映射（排期 name 只是冗余展示名，课程名以 course 表为准）
+        Map<String, String> courseNames = new java.util.HashMap<>();
+        try {
+            CourseQueryParam cq = new CourseQueryParam();
+            cq.setTeacherId(teacherId);
+            List<com.reservation.entity.Course> courses = courseService.getCourseList(cq);
+            if (courses != null) {
+                for (com.reservation.entity.Course c : courses) {
+                    if (c != null && c.getCourseId() != null) {
+                        courseNames.put(c.getCourseId(), c.getCourseName());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("教师课次：课程名映射失败，降级用排期名 teacherId={}, err={}", teacherId, e.getMessage());
+        }
+
+        // 2) 该教师名下预约单：booking 是 schedule ↔ student 的唯一桥
+        Map<String, com.reservation.entity.Booking> bookingById = new java.util.HashMap<>();
+        try {
+            BookingQueryParaDTO bq = new BookingQueryParaDTO();
+            bq.setUserRole(RoleConst.TEACHER);
+            bq.setUserId(teacherId);
+            List<com.reservation.entity.Booking> bookings = bookingMapper.selectByCondition(bq);
+            if (bookings != null) {
+                for (com.reservation.entity.Booking b : bookings) {
+                    if (b != null && b.getBookingId() != null) {
+                        bookingById.put(b.getBookingId(), b);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("教师课次：预约单加载失败 teacherId={}, err={}", teacherId, e.getMessage());
+        }
+
+        // 3) 窗口内的预约课次，按「排期 id + UTC 时刻」归组（两边都出自同一个 UTC 转换入口，可精确对齐）
+        Map<String, List<TeacherInstanceVO.AppointmentBrief>> slotBriefs = new java.util.HashMap<>();
+        Map<String, Appointment> slotSample = new java.util.HashMap<>();
+        if (!bookingById.isEmpty()) {
+            try {
+                com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Appointment> w =
+                        new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<>();
+                w.in(Appointment::getBookingId, bookingById.keySet())
+                        .between(Appointment::getAppointmentDatetime, nowUtc, endUtc);
+                List<Appointment> apts = appointmentMapper.selectList(w);
+                if (apts != null) {
+                    for (Appointment a : apts) {
+                        if (a == null || a.getBookingId() == null) continue;
+                        com.reservation.entity.Booking b = bookingById.get(a.getBookingId());
+                        if (b == null || b.getScheduleId() == null) continue;
+                        String key = teacherSlotKey(b.getScheduleId(), a.getAppointmentDatetime(), F);
+                        TeacherInstanceVO.AppointmentBrief brief = new TeacherInstanceVO.AppointmentBrief();
+                        brief.setAppointmentId(a.getId());
+                        brief.setBookingId(a.getBookingId());
+                        brief.setStudentId(b.getStudentId());
+                        brief.setStatus(a.getStatus());
+                        slotBriefs.computeIfAbsent(key, k -> new java.util.ArrayList<>()).add(brief);
+                        slotSample.putIfAbsent(key, a);
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("教师课次：窗口内预约加载失败 teacherId={}, err={}", teacherId, e.getMessage());
+            }
+        }
+
+        // 4) 主轴：排期展开出的课次（落在窗口内的）
+        List<TeacherInstanceVO> out = new java.util.ArrayList<>();
+        Set<String> matched = new java.util.HashSet<>();
+        List<CourseSchedule> schedules = scheduleService.getSchedulesByTeacher(teacherId);
+        if (schedules != null) {
+            for (CourseSchedule sch : schedules) {
+                if (sch == null) continue;
+                List<ScheduleVO> instances = ScheduleInstances.expand(sch);
+                if (instances == null || instances.isEmpty()) continue;
+                int duration = ScheduleInstances.durationMinutes(sch);
+                String zoneText = (sch.getTimeZone() == null || sch.getTimeZone().trim().isEmpty())
+                        ? "Asia/Shanghai" : sch.getTimeZone().trim();
+                int total = instances.size();
+                for (int i = 0; i < total; i++) {
+                    java.time.LocalDateTime local;
+                    try {
+                        local = ScheduleInstances.localDateTime(instances.get(i));
+                    } catch (Exception e) {
+                        // 单个课次时间非法只跳过这一条（与 buildClassInstances 的容错口径一致）
+                        continue;
+                    }
+                    java.time.LocalDateTime utc = ScheduleGenerator.scheduleLocalToUtc(local, zoneText);
+                    if (utc.isBefore(nowUtc) || utc.isAfter(endUtc)) continue;
+
+                    String key = teacherSlotKey(sch.getScheduleId(), utc, F);
+                    List<TeacherInstanceVO.AppointmentBrief> briefs = slotBriefs.get(key);
+
+                    TeacherInstanceVO vo = new TeacherInstanceVO();
+                    vo.setScheduleId(sch.getScheduleId());
+                    vo.setClassIndex(i + 1);
+                    vo.setClassCount(total);
+                    vo.setClassroomKey(ClassroomKey.of(sch.getScheduleId(), i + 1));
+                    vo.setCourseId(sch.getCourseId());
+                    String cname = courseNames.get(sch.getCourseId());
+                    vo.setCourseName((cname == null || cname.isEmpty()) ? sch.getName() : cname);
+                    vo.setTeacherId(teacherId);
+                    vo.setStartTime(local.format(F));
+                    vo.setTimeZone(zoneText);
+                    vo.setStartUtc(utc.format(F));
+                    vo.setDurationMinutes(duration);
+                    fillInstanceTimeState(vo, utc, duration, nowUtc);
+                    vo.setBooked(briefs != null && !briefs.isEmpty());
+                    vo.setBookedCount(briefs == null ? 0 : briefs.size());
+                    vo.setAppointments(briefs == null ? new java.util.ArrayList<>() : briefs);
+                    matched.add(key);
+                    out.add(vo);
+                }
+            }
+        }
+
+        // 5) 兜底：预约时刻与展开结果对不上的（排期改过时间 / 历史脏数据）合成一行，
+        //    主次翻转绝不允许把已存在的预约弄丢。
+        for (Map.Entry<String, List<TeacherInstanceVO.AppointmentBrief>> en : slotBriefs.entrySet()) {
+            if (matched.contains(en.getKey())) continue;
+            Appointment sample = slotSample.get(en.getKey());
+            if (sample == null) continue;
+            com.reservation.entity.Booking b = bookingById.get(sample.getBookingId());
+            String sid = (b == null) ? null : b.getScheduleId();
+            CourseSchedule sch = null;
+            if (sid != null && !sid.isEmpty()) {
+                try { sch = scheduleService.selectById(sid); } catch (Exception ignore) { sch = null; }
+            }
+
+            TeacherInstanceVO vo = new TeacherInstanceVO();
+            vo.setScheduleId(sid);
+            vo.setClassIndex(sample.getClassIndex());
+            vo.setClassCount(null);
+            vo.setClassroomKey(sid == null ? null
+                    : ClassroomKey.of(sid, sample.getClassIndex() == null ? 1 : sample.getClassIndex()));
+            if (sch != null) {
+                vo.setCourseId(sch.getCourseId());
+                String cname = courseNames.get(sch.getCourseId());
+                vo.setCourseName((cname == null || cname.isEmpty()) ? sch.getName() : cname);
+            }
+            vo.setTeacherId(teacherId);
+            int duration = (sch == null) ? 60 : ScheduleInstances.durationMinutes(sch);
+            java.time.LocalDateTime utc = sample.getAppointmentDatetime();
+            vo.setStartUtc(utc.format(F));
+            if (sch != null) {
+                String zoneText = (sch.getTimeZone() == null || sch.getTimeZone().trim().isEmpty())
+                        ? "Asia/Shanghai" : sch.getTimeZone().trim();
+                vo.setTimeZone(zoneText);
+                // 排期还在时，按排期时区把 UTC 还原成墙钟，展示口径与正常课次行一致
+                vo.setStartTime(ScheduleGenerator.utcToUserZone(utc, zoneText).format(F));
+            } else {
+                // 排期都查不到了，只能给 UTC 串：前端仍会用用户时区渲染，不会显示成"UTC 时间"
+                vo.setStartTime(utc.format(F));
+            }
+            vo.setDurationMinutes(duration);
+            fillInstanceTimeState(vo, utc, duration, nowUtc);
+            vo.setBooked(true);
+            vo.setBookedCount(en.getValue().size());
+            vo.setAppointments(en.getValue());
+            out.add(vo);
+        }
+
+        // 6) 统一按 UTC 时刻升序（同格式定长串，字典序即时间序）
+        out.sort((x, y) -> {
+            String a = x.getStartUtc() == null ? "" : x.getStartUtc();
+            String b = y.getStartUtc() == null ? "" : y.getStartUtc();
+            return a.compareTo(b);
+        });
+        return out;
+    }
+
+    /** 课次匹配键：排期 id + UTC 时刻（appointment 与展开结果共用同一个 UTC 转换入口，可精确对齐） */
+    private static String teacherSlotKey(String scheduleId, java.time.LocalDateTime utc,
+                                         java.time.format.DateTimeFormatter fmt) {
+        return (scheduleId == null ? "" : scheduleId) + "|" + (utc == null ? "" : utc.format(fmt));
+    }
+
+    /** 课次时间态：以 UTC 为准（课次时间在库里就是 UTC，不能拿服务器时区的 now 比） */
+    private static void fillInstanceTimeState(TeacherInstanceVO vo, java.time.LocalDateTime startUtc,
+                                              int durationMinutes, java.time.LocalDateTime nowUtc) {
+        java.time.LocalDateTime endAt = startUtc.plusMinutes(Math.max(1, durationMinutes));
+        boolean finished = !nowUtc.isBefore(endAt);
+        boolean ongoing = !finished && !nowUtc.isBefore(startUtc);
+        vo.setState(finished ? "finished" : (ongoing ? "ongoing" : "upcoming"));
+        vo.setPast(finished);
     }
 }
 

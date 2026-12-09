@@ -226,27 +226,73 @@ function proxy(req, res, targetRaw, label) {
     // 校验证书链。本地调试若遇自签/代理 MITM 才临时改成 false，别默认关掉。
     options.rejectUnauthorized = true;
   }
-  const p = mod.request(options, (pres) => {
-    const outHeaders = { ...pres.headers };
-    const ct = pres.headers['content-type'] || '';
-    // SSE 不缓冲，保证实时推送
-    if (ct.includes('text/event-stream')) {
-      outHeaders['Cache-Control'] = 'no-cache';
-      outHeaders['X-Accel-Buffering'] = 'no';
-    }
-    res.writeHead(pres.statusCode, outHeaders);
-    pres.pipe(res);
+  const method = req.method || 'GET';
+  const rawUrl = req.url || '';
+  const urlForLog = rawUrl.length > 96 ? rawUrl.slice(0, 96) + '…' : rawUrl;
+  // 只有「无请求体」的方法才允许重试：body 是流，重放不了
+  const hasBody = !!(req.headers['content-length'] && req.headers['content-length'] !== '0')
+    || !!req.headers['transfer-encoding'];
+  const retryable = !hasBody && (method === 'GET' || method === 'HEAD' || method === 'OPTIONS');
+
+  let current = null;
+  let clientAborted = false;
+
+  const forward = (triesLeft) => {
+    const p = mod.request(options, (pres) => {
+      const outHeaders = { ...pres.headers };
+      const ct = pres.headers['content-type'] || '';
+      // SSE 不缓冲，保证实时推送
+      if (ct.includes('text/event-stream')) {
+        outHeaders['Cache-Control'] = 'no-cache';
+        outHeaders['X-Accel-Buffering'] = 'no';
+      }
+      res.writeHead(pres.statusCode, outHeaders);
+      pres.pipe(res);
+    });
+    current = p;
+
+    p.on('error', (e) => {
+      const code = e.code || '';
+      // ① 客户端先断开（关课堂页 / 取消上传 / SSE 关流）：下面 res.on('close')
+      //    会主动 destroy 上游，销毁过程本身会回吐 ECONNRESET，这不是故障。
+      //    以前不分情况一律打「代理失败」，把正常中断报成了错误。
+      if (clientAborted || req.destroyed) {
+        if (process.env.DEV_PROXY_VERBOSE) {
+          console.log(`  [上游中断·客户端已断开] ${label} ${method} ${urlForLog}  ${code}`);
+        }
+        return;
+      }
+      // ② 残留 keep-alive 连接被对端关闭：Node 复用已死 socket，写入时报
+      //    ECONNRESET / EPIPE。无 body 的请求重放安全，重试一次即可
+      //    （本地回环新建连接代价可忽略，比让页面吃 502 划算）。
+      if (retryable && triesLeft > 0 && (code === 'ECONNRESET' || code === 'EPIPE')) {
+        console.warn(`  [代理重试] ${label} ${method} ${urlForLog} → ${code}，重发一次`);
+        forward(triesLeft - 1);
+        return;
+      }
+      // ③ 真失败：必须带方法 + URL。只有 host:port 时无法判断是哪个请求挂了，
+      //    每次都要靠猜（2026-11-26 排查 classroom ECONNRESET 就卡在这一步）。
+      console.error(`  [代理失败] ${label} ${method} ${urlForLog} -> ${targetHost}:${targetPort}  ${code} ${e.message}`);
+      if (!res.headersSent) {
+        res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end(`Bad Gateway: ${label} (${targetHost}:${targetPort}) 不可达 —— ${e.message}`);
+      } else {
+        // 头已发出，无法再改状态码，只能掐断连接让客户端知道不完整
+        res.destroy();
+      }
+    });
+
+    // 有 body 必须流式转发；无 body 直接 end（也避免 GET 上多余的 pipe）
+    if (hasBody) req.pipe(p); else p.end();
+  };
+
+  // 客户端中断时（如关闭 SSE 页面、切走课堂页）及时销毁上游连接
+  res.on('close', () => {
+    if (!res.writableFinished) clientAborted = true;
+    if (current) current.destroy();
   });
-  p.on('error', (e) => {
-    console.error(`  [代理失败] ${label} -> ${targetHost}:${targetPort}  ${e.code || ''} ${e.message}`);
-    if (!res.headersSent) {
-      res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
-    }
-    res.end(`Bad Gateway: ${label} (${targetHost}:${targetPort}) 不可达 —— ${e.message}`);
-  });
-  // 客户端中断时（如关闭 SSE 页面）及时销毁上游连接
-  res.on('close', () => p.destroy());
-  req.pipe(p);
+
+  forward(1);
 }
 
 /**
@@ -269,8 +315,7 @@ function synthesizeBuildInfo() {
   };
 }
 
-function serveStatic(req, res, root, urlPath) {
-  const rel = urlPath === '/' ? '/index.html' : urlPath;
+function serveStatic(req, res, root, urlPath) {  const rel = urlPath === '/' ? '/index.html' : urlPath;
   const resolved = path.normalize(path.join(root, rel));
   // 防目录穿越
   if (resolved !== root && !resolved.startsWith(root + path.sep)) {
@@ -367,8 +412,95 @@ function lanAddresses() {
  *                                 局域网另一台电脑要用摄像头/麦克风时必须开（安全上下文要求）。
  * @returns {Promise<http.Server>}
  */
+/**
+ * 课堂 App 产物目录（classroom-app/www）——「同源同根部署」的本地模拟。
+ *
+ * <p><b>为什么需要</b>：课堂页已按 classroom-app 重做，生产上由 nginx 把
+ * /launch.html、/classroom.html、/classroom-prep.html 这些路径指向 www 产物；
+ * 本地若只伺服 frontend，点「进入课堂」会 404，链路根本没法验收。
+ *
+ * <p><b>只接管 www 独有的资源，不劫持主站页面</b>：www 与 frontend 有 6 个同名页
+ * （classroom.html / classroom-prep.html / index.html / login.html / student.html /
+ * teacher.html）。index.html / login.html / student.html / teacher.html 必须继续由
+ * frontend 提供（它们是主站页面），所以这里用**显式白名单**而不是整目录切换。
+ *
+ * <p><b>存在才接管，缺则回落 frontend</b>：www 是构建产物，可能只同步了部分文件
+ * （如 css/common.css 就缺失）。某个资源在 www 不存在时回落到 frontend，避免 404
+ * 打断页面加载——验证阶段要的是"能点通"，不是"www 完整性审计"。
+ *
+ * <p>开关：命令行 --app-www[=路径] 或环境变量 APP_WWW。不传则不启用，行为与改造前完全一致。
+ */
+function resolveAppWww(o) {
+  // 优先级：显式 appWww > APP_WWW 环境变量 > --app-www[=路径] > **默认 classroom-app/www**
+  //
+  // ★ 默认必须打开（2026-11-26 定）：frontend 侧所有「进入课堂」入口都收敛到
+  //   ClassroomLink，产出相对地址 ./launch.html?scheduleId=…，而 launch.html
+  //   只存在于 classroom-app/www，frontend 下没有同名页。不接管 → 四个入口
+  //   （近日课程/我的课程/课次列表/我的课堂）同时 404。
+  //   这个默认值放在引擎里而不是各入口脚本里：仓库有 3 个 startProxy 调用方
+  //   （local / local-src / remote），默认值写三份必然漂移 —— 事实上第一次
+  //   只改了 local 那一份，用户起的是另一个脚本，现象就是"改了没生效"。
+  //
+  // 关闭方式：APP_WWW=0 或 APP_WWW=off，或调用方传 appWww:false。
+  if (o.appWww === false) return '';
+  const envVal = String(process.env.APP_WWW == null ? '' : process.env.APP_WWW).trim();
+  if (envVal === '0' || envVal.toLowerCase() === 'off') return '';
+
+  let p = (o.appWww != null && o.appWww !== '') ? String(o.appWww) : envVal;
+  if (!p) {
+    const flag = process.argv.slice(2).find((a) => a === '--app-www' || a.startsWith('--app-www='));
+    if (flag && flag.indexOf('=') > 0) p = flag.slice(flag.indexOf('=') + 1);
+  }
+  if (!p) p = path.resolve(__dirname, '../../classroom-app/www');
+  const abs = path.resolve(p);
+  if (!fs.existsSync(path.join(abs, 'launch.html'))) {
+    console.warn(`  ⚠ 课堂 App 目录没有 launch.html，已忽略：${abs}`);
+    console.warn('    /launch.html 不可访问，「进入课堂」会 404。先构建：');
+    console.warn('    node classroom-app/scripts/build.js');
+    return '';
+  }
+  return abs;
+}
+
+// www 独有 / 需要「用 App 版」的路径白名单
+const APP_WWW_PAGES = new Set([
+  'launch.html',        // 课堂入口页（www 独有）
+  'classroom.html',     // 课堂本体（与 frontend 同名，验证时要用 App 版即补丁版）
+  'classroom-prep.html',// 课前检测（同上）
+  'my-classroom.html',  // 我的课堂（www 独有）
+  'ops.html',           // 轻运营台（www 独有）
+  'verify.html',        // 设备自检（www 独有）
+  // 2026-11-30：这四页也要 App 版，否则 App 同源入口下 FP-011「登录页只留登录系统」
+  // 与 role-router 的适配全被 frontend 原版盖掉。index.html 仍刻意留给 frontend。
+  'login.html',
+  'student.html',
+  'teacher.html',
+  'legal.html'
+]);
+
+// 这四页一旦 www 缺文件**不能回落 frontend**：回落会把「App 未部署」伪装成「未登录」，
+// 且 FP-011 静默失效。nginx 侧对应 try_files $uri =404（与 dev 语义一致）。
+const APP_WWW_STRICT = new Set(['login.html', 'student.html', 'teacher.html', 'legal.html']);
+
+function toAppWww(urlPath) {
+  const name = urlPath.replace(/^\//, '');
+  // ★ 这里不能对「根目录文件」提前 return false：www 的课堂页会在根目录引用
+  //   app-entry-guard.js / app-permissions.js / app-config.js / app-bridge.js /
+  //   role-router.js / app.css，它们和页面同级。提前 return 会让下面这条正则
+  //   永远执行不到，表现为课堂页加载时这批脚本全 404（2026-11-26 实际踩过）。
+  if (name.indexOf('/') < 0 && APP_WWW_PAGES.has(name)) return true;
+  if (/^\/(app-[a-z-]+\.js|role-router\.js|ops-lite\.js|verify\.js|app\.css)$/.test(urlPath)) return true;
+  if (urlPath.startsWith('/js/classroom/')) return true;                    // 课堂本体 JS（含补丁）
+  if (urlPath === '/css/classroom.css') return true;
+  return false;
+}
+
 function startProxy(o) {
   const root = path.resolve(o.root);
+  // 课堂 App 产物（同源同根部署的本地模拟）；未传 --app-www / APP_WWW 时为空，行为不变
+  const appWww = resolveAppWww(o);
+  // 回落日志去重：同一路径只报一次，避免静态资源刷屏（2026-11-30）
+  const appWwwMissLogged = new Set();
   // 上游目标：默认 http（本地/裸 IP），传 apiProtocol:'https' 即支持云托管
   const apiTarget = normalizeTarget({
     protocol: o.apiProtocol,
@@ -405,6 +537,25 @@ function startProxy(o) {
         return proxy(req, res, classroomTarget, 'classroom');
       }
       return proxy(req, res, apiTarget, 'booking');
+    }
+    // 课堂 App 产物优先：www 里存在就用 www 的，缺则回落 frontend（见 resolveAppWww 注释）
+    if (appWww && toAppWww(urlPath)) {
+      const appFile = path.join(appWww, urlPath);
+      if (fs.existsSync(appFile)) return serveStatic(req, res, appWww, urlPath);
+      // 严格页：缺文件就 404，绝不回落 frontend（FP-011 静默失效的最隐蔽形态）
+      if (APP_WWW_STRICT.has(urlPath.replace(/^\//, ''))) {
+        if (!appWwwMissLogged.has(urlPath)) {
+          appWwwMissLogged.add(urlPath);
+          console.warn('[app-www] ' + urlPath + ' 在课堂 App 产物中缺失 → 404（严格页不回落 frontend）：' + appFile);
+        }
+        return serveStatic(req, res, appWww, urlPath);
+      }
+      // 回落日志：每个路径只打一次，避免刷屏；产物缺文件不再被同源回落悄悄掩盖
+      if (!appWwwMissLogged.has(urlPath)) {
+        appWwwMissLogged.add(urlPath);
+        console.warn('[app-www] ' + urlPath + ' 在课堂 App 产物中缺失 → 回落 frontend：' + appFile
+          + '（先跑 node classroom-app/scripts/build.js）');
+      }
     }
     return serveStatic(req, res, root, urlPath);
   };
@@ -491,12 +642,25 @@ function startProxy(o) {
       console.log(`   静态根目录 :  ${root}`);
       console.log(`   资源模式   :  ${isDist ? 'dist 构建产物（需先 npm run build / maven prepare-package）'
         : '源码目录，未打包 —— 改完 js/html 直接刷新浏览器即生效'}`);
+      if (appWww) {
+        console.log(`   课堂 App   :  /launch.html、/classroom*.html、/my-classroom.html、/login.html、/teacher.html、/student.html、/legal.html、/js/classroom/* ->  ${appWww}`);
+        console.log('                 （www 存在则用 www，缺失回落静态根；login/teacher/student/legal 缺文件直接 404）');
+      } else {
+        console.log('   课堂 App   :  未启用（加 --app-www 后 /launch.html 才可访问）');
+      }
       console.log('   ' + '-'.repeat(58));
       const fmt = (t) => `${t.protocol}://${t.host}${(t.port === 80 || t.port === 443) ? '' : ':' + t.port}`;
       console.log(`   普通 API   :  /api/v1/*                    ->  ${fmt(apiTarget)}`);
       console.log(`   消息/SSE   :  /api/v1/{message,sse,users/*} ->  ${fmt(msgTarget)}`);
       if (classroomTarget) {
         console.log(`   在线课堂   :  /api/v1/{classrooms,uploads,files,recordings,...} + /ws/* ->  ${fmt(classroomTarget)}`);
+      } else {
+        // 2026-11-30：静默不注册 upgrade 曾导致「HTTP 全好、只有连接状态不动」，
+        // 排查时很难想到是启动器选错（remote 版默认不传 classroomPort）。
+        console.log('   在线课堂   :  ✗ 未启用（未传 classroomPort）—— 课堂 API 会落到 booking，');
+        console.log('                 /ws/* 三条通道（signal/whiteboard/heartbeat）全部拒绝，');
+        console.log('                 在线状态不会更新。本地请用 dev-frontend-local.js（默认 8092），');
+        console.log('                 或显式设置 CLASSROOM_PORT=8092 后重启。');
       }
       // Host 头是排查云托管 404 / 证书不匹配的第一手信息（云托管按 Host + SNI 路由），
       // 三个上游 Host 不同时必须都打出来 —— 只打前两个会让人误以为课堂也走 api 域名。

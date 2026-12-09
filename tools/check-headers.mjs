@@ -56,7 +56,10 @@ if (process.env.SKIP_HEADERS === '1') {
 /** 本次事故涉及、必须纳入校验的目录与后缀 */
 const SCAN_TARGETS = [
   { dir: 'deploy/nginx', ext: '.conf', label: 'nginx 站点配置' },
-  { dir: 'cloudBased/frontend', ext: '.template', label: '云托管前端 nginx 模板' },
+  { dir: 'deploy/docker', ext: '.template', label: '云托管前端 nginx 模板' },
+  // 2026-11-30：自建镜像的 nginx 目录此前不被扫描 —— 新增的 security-headers.conf
+  // 就在这里（它的 Permissions-Policy 一旦被写成 camera=() 就会连页面自身都禁掉）。
+  { dir: 'deploy/docker/frontend/nginx', ext: '.conf', label: '自建前端镜像 nginx' },
 ];
 
 /** 需要自查的功能（geolocation 故意不在列：项目不定位，保持禁用） */

@@ -1,0 +1,176 @@
+/**
+ * 课堂 App 通用适配样式
+ * - 移动端安全区（iOS 刘海 / Android 手势条）
+ * - 平台标记 class（由 app-bridge.js 打到 body）
+ */
+html, body { margin: 0; padding: 0; }
+
+body {
+  padding-top: env(safe-area-inset-top, 0);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+  padding-left: env(safe-area-inset-left, 0);
+  padding-right: env(safe-area-inset-right, 0);
+}
+
+/* iOS 内容不被圆角遮挡 */
+body.app-platform-ios { -webkit-overflow-scrolling: touch; }
+
+/* 课堂区全屏时移除内边距，避免安全区挤压画面 */
+body.classroom-fullscreen { padding: 0; }
+
+/* 返回按钮在原生端的点击区域 */
+.app-back-hit { min-width: 44px; min-height: 44px; }
+
+/* 屏幕采集能力降级：iOS WebView 无 getDisplayMedia 时只隐藏「发布端」按钮。
+   学生端 #ctrl-share-view 是只读查看教师共享画面，不需要本机采集能力，必须保留。
+   （class 由 app-permissions.js 探测后打到 html 根元素） */
+html.app-no-display-capture [data-action="screen-share"],
+html.app-no-display-capture [data-action="record"],
+html.app-no-display-capture #btn-record,
+html.app-no-display-capture #btn-screen-share,
+html.app-no-display-capture #ctrl-share { display: none !important; }
+
+/* ══════════════════════════════════════════════════════════════════════
+ * App 端菜单裁剪（2026-11-26）
+ *
+ * 隐藏原因不是"功能归属分类"，而是这些入口在 App 内点开**必然失败**。
+ * 判定方式是机检（菜单 key → 跳转目标 / 渲染函数 → 是否在 www 内），结果分两类：
+ *
+ *   A 类：跳转目标页面在 www 里根本不存在 → 点了 404
+ *     teacher_showcase（浏览师资）→ student-landing.html
+ *     my_promo（我的推广）       → promo.html
+ *     legal_view（协议与政策）   → legal.html
+ *
+ *   B 类：渲染函数定义在 www 未打包的 js 里 → ReferenceError，内容区空白
+ *     booking（课程预订）       → renderStudentBookingCards            js/student-bookingCards.js
+ *     my_booking（我的预订）    → renderStudentBookingBrowserCards      js/student-bookingBrowserCards.js
+ *     my_lesson（我的课时）     → renderMyLessonPage                    js/student-lessonBalance.js
+ *     profile（个人中心，学生） → renderStudentProfile                  js/student-profile.js
+ *     my_course（我的课程）     → renderTeacherCourseAndScheduleBrowserCards
+ *     booking_manage（预订管理）→ renderStudentBookingBrowserCards
+ *     profile（个人中心，教师） → renderTeacherProfile
+ *
+ * 保留可见（App 内自足）：today_course / course_notice / messages /
+ * my_classroom / join_classroom / student_review。
+ *
+ * ★ 想让某项在 App 里真正可用，正确做法是把依赖的 js 纳入 scripts/build.js 的
+ *   复制清单（白名单），而不是删掉下面这行 CSS —— 删了只会退回"点了白屏"。
+ * ★ 这里只隐藏、不删 DOM：页面脚本仍在 querySelectorAll('.menu-item')，
+ *   删节点会让 index/active 计算与默认选中逻辑错位。
+ * ══════════════════════════════════════════════════════════════════════ */
+.menu-item[key="teacher_showcase"],
+.menu-item[key="my_promo"],
+.menu-item[key="legal_view"],
+.menu-item[key="booking"],
+.menu-item[key="my_booking"],
+.menu-item[key="my_lesson"],
+.menu-item[key="profile"],
+.menu-item[key="my_course"],
+.menu-item[key="booking_manage"] {
+  display: none !important;
+}
+
+/* 分组标题跟随：教师端「课程管理」「预订课程」两组各只有一个菜单项，
+ * 项目隐藏后标题会变成孤儿。用相邻兄弟选择器一并收掉。
+ * 不支持 :has() 的旧 WebView 最坏只是留两个空标题，不影响功能。 */
+.menu-group-title:has(+ .menu-item[key="my_course"]),
+.menu-group-title:has(+ .menu-item[key="booking_manage"]) {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * 运行环境标识（app-env.js 注入到标题栏）
+ *
+ * 同一个 www 产物会跑在 5 种壳里，界面上原本看不出区别，
+ * 用户报障时常说不清自己是在浏览器还是桌面壳里 —— 这枚徽标就是回答这个的。
+ * 颜色按环境区分（不是为了好看，是为了扫一眼就能认出来）。
+ * ══════════════════════════════════════════════════════════════════════ */
+.app-env-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  margin-left: 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: .3px;
+  white-space: nowrap;
+  vertical-align: middle;
+  background: rgba(100, 116, 139, .12);
+  color: #475569;
+  border: 1px solid rgba(100, 116, 139, .28);
+  user-select: none;
+}
+.app-env-chip.app-env-desktop { background: rgba(22, 163, 74, .10); color: #15803d; border-color: rgba(22, 163, 74, .28); }
+.app-env-chip.app-env-imac    { background: rgba(124, 58, 237, .10); color: #6d28d9; border-color: rgba(124, 58, 237, .28); }
+.app-env-chip.app-env-ios     { background: rgba(2, 132, 199, .10);  color: #0369a1; border-color: rgba(2, 132, 199, .28); }
+.app-env-chip.app-env-android { background: rgba(34, 197, 94, .12);  color: #15803d; border-color: rgba(34, 197, 94, .30); }
+
+/* 窄屏（手机）上徽标会挤掉「退出登录」按钮，缩到最小仍有辨识度 */
+@media (max-width: 480px) {
+  .app-env-chip { font-size: 10px; height: 18px; padding: 0 6px; margin-left: 6px; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * 未读消息角标（app-unread.js 注入到「消息中心」菜单项）
+ *
+ * 元素 id 沿用 messages-inbox.js 里既有的 #msg-unread-badge ——
+ * 那边只负责往这个元素里写数字，本文件负责把元素造出来，两边共用不会重复。
+ * ══════════════════════════════════════════════════════════════════════ */
+.menu-item[key="messages"] { position: relative; }
+
+.menu-unread-badge {
+  display: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: auto;          /* 靠右对齐，与菜单文字分开 */
+  border-radius: 9px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-sizing: border-box;
+}
+/* 侧边栏若为纵向排列（菜单项内文字 + 图标），角标用绝对定位贴右上角 */
+.sidebar .menu-item[key="messages"] .menu-unread-badge {
+  margin-left: 6px;
+  flex: 0 0 auto;
+}
+.menu-item[key="messages"].has-unread span:first-of-type { font-weight: 700; }
+
+
+/* 桌面壳捕获源选择（仅 Electron 桌面版插入；web 无此 DOM） */
+.app-source-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 132px;
+  overflow-y: auto;
+  margin: 0 0 6px;
+  padding: 2px;
+}
+.app-source-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  background: #161b22;
+  color: #c9d1d9;
+  font-size: 12px;
+  cursor: pointer;
+}
+.app-source-item i { color: #8b949e; }
+.app-source-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-source-item:hover { border-color: #58a6ff; }
+.app-source-item.active { border-color: #1f6feb; background: rgba(31,111,235,.18); color: #fff; }
+.app-source-loading, .app-source-empty { font-size: 12px; color: #8b949e; padding: 6px 2px; }
+.app-source-title { margin-bottom: 6px !important; }
+.app-source-hint { margin-top: 2px !important; }

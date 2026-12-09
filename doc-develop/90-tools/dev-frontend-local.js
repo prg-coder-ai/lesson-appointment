@@ -34,6 +34,10 @@
  *                    （https 或 localhost）里放行 getUserMedia，http://192.168.x.x 会被直接禁掉。
  *                  给 tests/ 里硬编码 http://localhost:8080 的脚本用：DEV_TLS=0。
  *                  缺证书时启动直接报错并打印生成命令（不静默退回 http）。
+ *   APP_WWW        课堂 App 产物目录，默认 ../../classroom-app/www（**默认启用**）。
+ *                  别名：--app-www[=路径]。设 0 / off 关闭，退回 frontend 原生页。
+ *                  /launch.html 是 web 侧「进入课堂」的唯一落地页，只在 www 里，
+ *                  关掉后所有入口 404 —— 除对照验证外不要关。
  *   NO_PROBE=1     跳过启动前连通性检查
  */
 'use strict';
@@ -45,6 +49,22 @@ const ROOT = path.resolve(
   __dirname,
   process.env.FRONTEND_ROOT || (DIST ? '../../frontend/dist' : '../../frontend')
 );
+
+/**
+ * 课堂 App 产物目录（同源同根部署的本地模拟）
+ *
+ * ★ 这里刻意**不解析** APP_WWW —— 统一由 dev-proxy.js 的 resolveAppWww 决定，
+ *   默认 classroom-app/www，APP_WWW=0|off 关闭。
+ *
+ *   为什么不在这写：仓库有 3 个 startProxy 调用方（local / local-src / remote），
+ *   默认值写三份必然漂移。2026-11-26 就吃过这个亏 —— 第一次只改了本文件的
+ *   一份，而实际启动的是另一个脚本，现象是"代码改了、重启了、还是 404"。
+ *   现在默认值只在引擎里写一次，三个入口自动一致。
+ *
+ * 为什么默认必须开：frontend 侧所有「进入课堂」入口都收敛到
+ *   ClassroomLink.open({ target:'entry' })，产出相对地址 ./launch.html?scheduleId=…，
+ *   而 launch.html 只存在于 classroom-app/www。不接管 → 四个入口同时 404。
+ */
 const LISTEN_PORT = parseInt(process.env.DEV_PORT || '8080', 10);
 const API_HOST = process.env.API_HOST || '127.0.0.1';
 const BOOKING_PORT = parseInt(process.env.BOOKING_PORT || '8081', 10);
@@ -65,6 +85,7 @@ startProxy({
   msgPort: MSG_PORT,
   // 0 表示显式关闭课堂路由（不传 classroomPort 时引擎行为与改造前一致）
   classroomPort: CLASSROOM_PORT > 0 ? CLASSROOM_PORT : undefined,
+  // appWww 不传：由 dev-proxy 的 resolveAppWww 统一给默认值（见上方注释）
   tls: DEV_TLS,
   probe: process.env.NO_PROBE !== '1',
   onProbe({ okBooking, okMsg, okClassroom }) {

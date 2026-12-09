@@ -828,6 +828,155 @@ async function datamaintain_fetchAppointmenPage(query) {
         applyTerms(bookingContainer);
     }
    }
+
+   /* ============================================================
+    * 教师端「今日课程」：以**课次**为主轴渲染（2026-11-30）
+    * ------------------------------------------------------------
+    * 背景：教师端原先只查 appointment（课次行只在"有学员预约"时才生成），于是
+    * 「按重复规则排好的课、还没人约」在教师端彻底消失 —— 实测租户 3 的 teacher2
+    * 有一条「周一/三/五 至 12-13」的排期，12-02 有课，但今日课程近 7 日一片空白。
+    *
+    * 现在数据源翻转为「排期展开的课次」为主轴（GET /schedule/teacher-class-instances），
+    * 预约只是挂在课次上的属性：
+    *   有预约 → 复用原聚合行 formAppointmentGroupTr（学员/状态/改期/课堂入口全沿用）
+    *   无预约 → formUnbookedInstanceTr 渲染一行「待预约」，只保留课堂入口按钮
+    *
+    * 学员/管理员视图仍走 showAppointmentList，行为零改动。
+    * ============================================================ */
+
+   /** 拉取教师近 N 日课次（课次主轴）。失败返回空数组，页面显示空态而不是报错 */
+   async function fetchTeacherClassInstances(teacherId, days) {
+     try {
+       const EP = (window.ApiPaths && window.ApiPaths.ENDPOINTS) || {};
+       const url = (typeof EP.SCHEDULE_TEACHER_INSTANCES === 'function')
+         ? EP.SCHEDULE_TEACHER_INSTANCES(teacherId, days)
+         : `${API_BASE_URL}/schedule/teacher-class-instances?teacherId=${encodeURIComponent(teacherId)}&days=${encodeURIComponent(days)}`;
+       const res = await request({ url: url, method: 'get' });
+       return Array.isArray(res) ? res : [];
+     } catch (e) {
+       console.error('fetchTeacherClassInstances', e);
+       return [];
+     }
+   }
+
+   /**
+    * 渲染教师课次列表（客户端分页，与教师端原有口径一致）。
+    * @param {Array} instances 后端课次（已含 appointments/booked）
+    * @param {string} id 目标 tbody id
+    * @param {{keyword?:string, status?:string}} [opts] 页内筛选条件
+    */
+   async function showTeacherInstanceList(instances, id, opts) {
+     const container = document.getElementById(id);
+     if (!container) return;
+     const zone = (typeof userTimeZone !== 'undefined' && userTimeZone) ? userTimeZone : '';
+     const kw = String((opts && opts.keyword) || '').trim().toLowerCase();
+     const wantStatus = String((opts && opts.status) || '').trim();
+
+     // 1) 筛选：关键词匹配课程名；状态筛选只对「有预约」的课次生效（待预约行没有预约状态）
+     let rows = Array.isArray(instances) ? instances.slice() : [];
+     if (kw) rows = rows.filter(function (it) {
+       return String((it && it.courseName) || '').toLowerCase().indexOf(kw) >= 0;
+     });
+     if (wantStatus) rows = rows.filter(function (it) {
+       const briefs = (it && Array.isArray(it.appointments)) ? it.appointments : [];
+       return briefs.some(function (a) { return a && a.status === wantStatus; });
+     });
+
+     // 2) 分页：教师端一直是客户端分页，必须先按"过滤后的行数"回填，否则分页条与行数对不上
+     const pageSize = Pagination.pageSize || 10;
+     Pagination.total = rows.length;
+     Pagination.totalPages = Math.ceil(rows.length / pageSize) || 0;
+     const start = (Pagination.pageNum - 1) * pageSize;
+     const pageRows = rows.slice(start, start + pageSize);
+
+     if (!pageRows.length) { container.innerHTML = ''; return; }
+
+     // 3) 学员姓名：同一学员本页只请求一次（后端刻意不下发姓名，解密只在用户服务一处）
+     const nameCache = new Map();
+     const getName = function (uid) {
+       if (!uid) return Promise.resolve('');
+       if (!nameCache.has(uid)) {
+         nameCache.set(uid, getUserNameById(uid).catch(function () { return ''; }));
+       }
+       return nameCache.get(uid);
+     };
+     const teacherName = (typeof userInfo !== 'undefined' && userInfo && userInfo.name) ? userInfo.name : '';
+
+     let html = '';
+     let idx = start;
+     for (const inst of pageRows) {
+       if (!inst) continue;
+       idx++;
+       const briefs = Array.isArray(inst.appointments) ? inst.appointments : [];
+       if (briefs.length) {
+         // 有预约：拼成原渲染函数认识的 item 形状，复用聚合行（含「申请改期」等既有按钮）
+         const items = await Promise.all(briefs.map(async function (b) {
+           return {
+             appointmentId: b.appointmentId,
+             bookingId: b.bookingId,
+             studentId: b.studentId,
+             studentName: await getName(b.studentId),
+             teacherName: teacherName,
+             className: inst.courseName || '',
+             classIndex: inst.classIndex,
+             scheduleId: inst.scheduleId,
+             // 课堂入口按钮按原始 UTC 串判时间态（不能用已格式化的本地串，会二次偏移）
+             rawDatetime: inst.startUtc,
+             // 展示口径与「我的课堂」一致：用**排期墙钟**，而不是按浏览器时区换算。
+             // 2026-11-30 实测：Edmonton 12-02 20:00 折成 UTC 是 12-03 03:00，
+             // 按浏览器时区渲染会让教师以为"课在 12-3"，与我的课堂里的 12-02 打架。
+             appointmentTime: inst.startTime || renderLessonTime(inst.startUtc, zone),
+             classDuration: inst.durationMinutes,
+             origTz: inst.timeZone || zone,
+             status: b.status
+           };
+         }));
+         html += formAppointmentGroupTr(items, idx);
+       } else {
+         html += formUnbookedInstanceTr(inst, idx, zone, teacherName);
+       }
+     }
+     container.innerHTML = html;
+     if (typeof applyTerms === 'function') applyTerms(container);
+   }
+
+   /**
+    * 「待预约」课次行：与聚合行同列同序，学员列标注无人预约，操作列只给课堂入口。
+    *
+    * <p>课堂入口照给：课次是真实存在的（课堂服务按排期建课堂），教师课前要能上传讲稿、
+    * 进课堂准备，这与"有没有学员"无关。
+    */
+   function formUnbookedInstanceTr(inst, index, zone, teacherName) {
+     const esc = (typeof escapeHtml === 'function') ? escapeHtml : function (s) { return s == null ? '' : String(s); };
+     const stuWord = (typeof termText === 'function') ? termText('student') : '学生';
+     const idxText = inst.classCount ? (inst.classIndex + '/' + inst.classCount) : (inst.classIndex || '');
+     const target = {
+       scheduleId: inst.scheduleId,
+       classIndex: inst.classIndex,
+       rawDatetime: inst.startUtc,
+       classDuration: inst.durationMinutes,
+       // 课次本身是有效的：入口按钮只按时间态给动作，不按预约状态
+       status: 'active'
+     };
+     const entryBtn = classroomButtonsFor(target, 'teacher');
+     return `
+          <tr>
+              <td>   ${index}</td>
+              <td   style="display:none;"></td>
+              <td>   ${esc(inst.courseName)}  ${idxText}</td>
+              <td>   <span style="color:#999;">待${esc(stuWord)}预约</span></td>
+              <td>   ${esc(teacherName)}</td>
+              <td>   ${esc(inst.startTime || renderLessonTime(inst.startUtc, zone))} ${esc(inst.timeZone || zone)}</td>
+              <td>   <span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#f0f6ff;color:#096dd9;font-size:12px;">待预约</span></td>
+              <td class="course-info">   ${entryBtn}</td>
+          </tr>
+       `;
+   }
+
+   window.fetchTeacherClassInstances = fetchTeacherClassInstances;
+   window.showTeacherInstanceList = showTeacherInstanceList;
+   window.formUnbookedInstanceTr = formUnbookedInstanceTr;
+
    //检查status，只有待确认的booking、cancelling才显示待确认，并显示相应的按钮 3天、1天前、当天
    // 委托到共享领域层 window.AppointmentStateDomain.appointmentStatusText（P0-Web 桥接，单一权威源）。
    // 相比本地旧实现，共享域把 noted1/noted2 统一为「已通知」、教师取消态带可配置行业词，

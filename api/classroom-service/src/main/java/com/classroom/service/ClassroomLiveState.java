@@ -39,6 +39,8 @@ public class ClassroomLiveState {
     private final Map<String, Set<String>> wbGrants = new ConcurrentHashMap<>();
     /** scheduleId -> 当前白板快照(JSON)，用于重连下发与落盘 */
     private final Map<String, String> wbSnapshot = new ConcurrentHashMap<>();
+    /** scheduleId -> 当前屏幕共享者（仅教师可发布；内存态，进房补发用） */
+    private final Map<String, ScreenShareState> screenShare = new ConcurrentHashMap<>();
 
     public ClassroomLiveState(ClassroomRuntimeStateMapper rtMapper) {
         this.rtMapper = rtMapper;
@@ -180,6 +182,89 @@ public class ClassroomLiveState {
     }
 
     // ------------------------------------------------------------------
+    // 屏幕共享（仅教师发布，服务端权威当前共享者）
+    // ------------------------------------------------------------------
+
+    public void setScreenShare(String scheduleId, String userId, String displayName,
+                               boolean withAudio, String trackId, String streamId, String mode,
+                               String epoch, int seq, String bindings, String traceId) {
+        screenShare.put(scheduleId,
+                new ScreenShareState(userId, displayName, withAudio, trackId, streamId, mode,
+                        epoch, seq, bindings, traceId));
+    }
+
+    public ScreenShareState screenShare(String scheduleId) {
+        return screenShare.get(scheduleId);
+    }
+
+    /**
+     * 用教师单播的 {@code screen:bind} 更新权威 mid 映射。
+     *
+     * <p>bindings 是 per-peer 数据，不能随 screen-state 全房广播；服务端保存合并后的
+     * 整份映射，只为「刷新 / 迟到的那个学生」补发他自己的那一条。</p>
+     */
+    public void updateScreenBindings(String scheduleId, int seq, String bindings) {
+        screenShare.computeIfPresent(scheduleId, (key, cur) -> new ScreenShareState(
+                cur.getUserId(), cur.getDisplayName(), cur.isWithAudio(),
+                cur.getTrackId(), cur.getStreamId(), cur.getMode(),
+                cur.getEpoch(), seq, bindings, cur.getTraceId()));
+    }
+
+    public void clearScreenShare(String scheduleId) {
+        screenShare.remove(scheduleId);
+    }
+
+    /** 当前屏幕共享者；只由服务端 screen-state 通道写入，前端不能自行指定。 */
+    public static final class ScreenShareState {
+        private final String userId;
+        private final String displayName;
+        private final boolean withAudio;
+        // 跨端标识兜底项：实测 track.id / stream.id 在接收端会重生成，且与 SDP msid 对不上，
+        // 只留给旧客户端 / 降级路径使用，不再是权威判据。
+        private final String trackId;
+        private final String streamId;
+        // 下发方式：dual = 双 m-line（推荐，按 transceiver.mid 分流）；
+        //           replace = 复用摄像头 m-line；add = 新增单条轨（旧兼容路径）。
+        private final String mode;
+        // 本轮共享的应用层唯一 id，替代 trackId 作为「是否新一轮共享」的权威判据。
+        private final String epoch;
+        // 同一 epoch 内 mid 映射的单调递增版本；重协商后 mid 变化时递增。
+        private final int seq;
+        // per-peer 的 mid 映射 JSON 数组字符串：[{peerId,camera,mid,screen,mid}]。
+        // 每个 PC 的 mid 独立编号，学生只取 peerId 等于自己 userId 的那一项。
+        private final String bindings;
+        // 2026-12-03：教师上报的 traceId 随权威态一起保存，迟到/刷新学生补发
+        // screen-state / screen:bind 时也带上，避免补发链路在日志里「断头」。
+        // 不参与任何业务判定，只用于可观测性。
+        private final String traceId;
+
+        private ScreenShareState(String userId, String displayName, boolean withAudio,
+                                 String trackId, String streamId, String mode,
+                                 String epoch, int seq, String bindings, String traceId) {
+            this.userId = userId;
+            this.displayName = displayName;
+            this.withAudio = withAudio;
+            this.trackId = trackId == null ? "" : trackId;
+            this.streamId = streamId == null ? "" : streamId;
+            this.mode = (mode == null || mode.isEmpty()) ? "add" : mode;
+            this.epoch = epoch == null ? "" : epoch;
+            this.seq = seq;
+            this.bindings = bindings == null ? "" : bindings;
+            this.traceId = traceId == null ? "" : traceId;
+        }
+
+        public String getUserId() { return userId; }        public String getDisplayName() { return displayName; }
+        public boolean isWithAudio() { return withAudio; }
+        public String getTrackId() { return trackId; }
+        public String getStreamId() { return streamId; }
+        public String getMode() { return mode; }
+        public String getEpoch() { return epoch; }
+        public int getSeq() { return seq; }
+        public String getBindings() { return bindings; }
+        public String getTraceId() { return traceId; }
+    }
+
+    // ------------------------------------------------------------------
     // 课次收尾
     // ------------------------------------------------------------------
 
@@ -198,6 +283,7 @@ public class ClassroomLiveState {
         cameraOff.remove(scheduleId);
         wbGrants.remove(scheduleId);
         wbSnapshot.remove(scheduleId);
+        screenShare.remove(scheduleId);
         log.debug("课堂实时态已清空: scheduleId={}", scheduleId);
     }
 }

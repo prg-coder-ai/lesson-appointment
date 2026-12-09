@@ -51,3 +51,15 @@ node deploy/docker/frontend/check-config.mjs --self-test   # 证明检查器真�
 docker logs frontend | head -20                            # 预检 6 行
 docker exec frontend wget -qO- http://127.0.0.1:8081/actuator/health   # 上游通不通
 ```
+
+## 2026-11-30 修订（课堂 App 入镜像 + 三条路由补齐）
+
+| 改动 | 为什么 |
+|------|--------|
+| 镜像新增 `/var/www/classroom-app`（`COPY classroom`，由 `build.sh` 从 `deploy/docker/classroom/www` 拷入） | 「进入课堂」的落地页 `launch.html` 只在课堂 App 产物里，frontend 没有同名页。镜像里不放 + nginx 不接管 = 所有入口 404，而且构建时毫无提示 |
+| 模板新增「课堂 App 静态承接」5 条 location（页面正则 / `app-*.js` / `^~ /js/classroom/` / `= /css/classroom.css` / `@fe_static` 回落） | 同上；只接管「须用 App 补丁版」+「www 独有」的路径，**不整站接管**（www 与 frontend 有 6 个同名页，整站接管会把登录页/工作台换成 App 版） |
+| 新增 `^~ /api/v1/app-package/`（450m、`proxy_request_buffering off`） | 课堂 App 安装包约 108MB、业务上限 400MB；server 级 20m 会让上传在到达应用前就 413 |
+| `/api/v1/uploads/` 单独放宽到 110m | classroom-service multipart 上限 100MB / 请求 105MB，20m 同样 413 |
+| 新增 `nginx/security-headers.conf`（默认不 include） | 模板里那句 `# include /opt/nginx/security-headers.conf;` 之前**指向不存在的文件**，取消注释就 nginx -t 失败。现在文件存在，容器直接对外时放开即可 |
+
+校验：`npm run check:nginx`（同时验本模板与云托管那份，34 条匹配用例 + 结构断言，含「课堂 App 承接块必须齐备」）。

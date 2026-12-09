@@ -180,22 +180,37 @@
     }
   }
 
-  /** 进入课堂页（key 为课次标识） */
+  /**
+   * 进入课堂页（key 为课次标识）。
+   *
+   * 2026-11-30：网页版与 App 分开走。
+   *   · 浏览器（frontend 静态站）：直接开 classroom.html —— frontend 本身没有 launch.html，
+   *     今日课程入口经 launch.html 会 404；课堂准备页一直直跳 classroom.html，这里对齐。
+   *   · App/WebView：仍走 launch.html 统一入口，由它按登录态、intent、tCode 分流。
+   */
   function enterClassroom(key) {
     if (!key) { toast('缺少课次标识'); return; }
-    window.location.href = pageUrl('classroom.html', { scheduleId: key });
+    if (!window.ClassroomLink) { toast('页面脚本未就绪，请刷新后重试'); return; }
+    var inApp = (typeof window.ClassroomLink.isInApp === 'function') && window.ClassroomLink.isInApp();
+    var spec = inApp
+      ? { target: 'entry', key: key, intent: 'classroom' }
+      : { target: 'classroom', key: key };
+    window.ClassroomLink.open(spec);
   }
 
   /** 课程回看（课堂回放页；无录制时该页自己会提示，不必先探一次） */
   function openReplay(key) {
     if (!key) { toast('缺少课次标识'); return; }
-    window.location.href = pageUrl('replay.html', { scheduleId: key });
+    if (!window.ClassroomLink) { toast('页面脚本未就绪，请刷新后重试'); return; }
+    // 回放是录制列表页（管理面），App 内由构造器出壳到系统浏览器；浏览器内同源跳转
+    window.ClassroomLink.openReplay(key);
   }
 
   /** 教师课前准备页（讲稿 + 名单 + 开课入口） */
   function openPrep(key) {
     if (!key) { toast('缺少课次标识'); return; }
-    window.location.href = pageUrl('classroom-prep.html', { scheduleId: key });
+    if (!window.ClassroomLink) { toast('页面脚本未就绪，请刷新后重试'); return; }
+    window.ClassroomLink.open({ target: 'prep', key: key });
   }
 
   /**
@@ -209,14 +224,18 @@
   function openStudentPrep(key, ins) {
     if (!key) { toast('缺少课次标识'); return; }
     var o = ins || {};
-    window.location.href = pageUrl('classroom-prep.html', {
-      scheduleId: key,
+    if (!window.ClassroomLink) { toast('页面脚本未就绪，请刷新后重试'); return; }
+    window.ClassroomLink.open({
+      target: 'prep',
+      key: key,
       mode: 'student',
-      start: o.startTime || '',
-      end: o.endTime || '',
-      state: o.state || '',
-      idx: o.classIndex || '',
-      total: o.classCount || ''
+      meta: {
+        start: o.startTime || '',
+        end: o.endTime || '',
+        state: o.state || '',
+        idx: o.classIndex || '',
+        total: o.classCount || ''
+      }
     });
   }
 
@@ -318,7 +337,20 @@
     if (!isClassroomEligible(status)) return '';
 
     // 教室未开通时不误导用户点进去（页面里 hasClassroom 未定义时按开通处理，交给课堂服务判定）
-    var enabled = (typeof window.hasClassroom === 'function') ? window.hasClassroom() : true;
+    //
+    // 【2026-11-26 补充兜底】「配置尚未与本标签页核对过」时必须先放行，不能当成未开通。
+    //   hasClassroom() 读的是 localStorage 快照，页面首次加载时它可能还是空的
+    //   （新会话 / 刚登录 / 换了 origin），此时返回 false 会把整行课堂按钮隐掉 ——
+    //   表现就是「进入今日课程看不到课堂准备、进入课堂，切一次菜单才回来」。
+    //   这与 applyMenuVisibility() 在 2026-11-13 修过的是同一个坑（那边注释写的是
+    //   “原实现只看 hasClassroom()…… 入口被永久隐藏”），当时只修了菜单，漏了行内按钮。
+    //   桌面端尤其明显：它的页面 origin 曾每次启动都不同，等于每次都是全新会话。
+    var enabled = true;
+    if (typeof window.hasClassroom === 'function') {
+      var verified = (typeof window.hasClassroomConfigVerified === 'function')
+        ? window.hasClassroomConfigVerified() : true;
+      enabled = !verified || window.hasClassroom();
+    }
     if (!enabled && !o.ignoreSwitch) return '';
 
     // meta 为 encodeURIComponent(JSON) 串，供「课前准备」按钮携带课次时间等展示元数据；

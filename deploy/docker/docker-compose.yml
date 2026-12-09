@@ -45,7 +45,11 @@ services:
   booking:
     <<: *backend
     image: "lesson/booking-api:${BOOKING_TAG:?BOOKING_TAG-not-set}"
+    # ★ 顺序与 booking.service 的 EnvironmentFile 完全一致：keys.env 在前、业务 env 在后。
+    #   Compose 与 systemd 都是「后加载覆盖先加载」，所以 xxx.env 里不得再出现
+    #   JWT_SECRET / AES_KEY / HMAC_KEY —— 写了就会把共用密钥冲掉（2026-11-21 事故）。
     env_file:
+      - /etc/lesson/keys.env
       - /etc/lesson/booking.env
     environment:
       # 容器内没有 home 目录（运行 uid 在容器 /etc/passwd 里查不到，user.home 会退化成 "?"），
@@ -53,10 +57,18 @@ services:
       # 教师头像/资料会写进镜像可写层：容器一重建就全丢，而且宿主机磁盘看不到。
       TEACHER_UPLOAD_PATH: /app/data/teacher-uploads
       HOME: /app
+      # 2026-12-08 补：App 包目录同坑。AppPackageService 默认 ${user.home}/classroom-packages，
+      # 容器内运行 uid 在 /etc/passwd 查不到时 user.home 退化成 "?"（或落到 /home/lesson 这类
+      # 宿主机 home），进程无权在 /home 下建目录 → 上传 500，message 只有 "/home/lesson"。
+      # 必须像 teacher.upload.path 一样显式指定到已挂载的可写目录，否则包写进镜像可写层。
+      APP_PACKAGE_DIR: /app/data/app-packages
     volumes:
       # 路径与 env 里 LOG_PATH=/var/log/lesson/api 保持一致，env 不用改
       - /var/log/lesson/api:/var/log/lesson/api
       - ${TEACHER_UPLOAD_HOST:-/opt/lesson/data/teacher-uploads}:/app/data/teacher-uploads
+      # 2026-12-08：App 包存储必须落宿主机持久目录，容器重建不丢；宿主机侧属主须为
+      # ${LESSON_UID}:${LESSON_GID}（即 lesson 账号），否则 Files.createDirectories 报权限错。
+      - ${APP_PACKAGE_HOST:-/opt/lesson/data/app-packages}:/app/data/app-packages
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/actuator/health/readiness"]
       interval: 15s
@@ -68,7 +80,9 @@ services:
   message:
     <<: *backend
     image: "lesson/message-service:${MESSAGE_TAG:?MESSAGE_TAG-not-set}"
+    # 同 booking：keys.env 必须在前（三服务共用同一套密钥）
     env_file:
+      - /etc/lesson/keys.env
       - /etc/lesson/message.env
     environment:
       HOME: /app
@@ -85,7 +99,9 @@ services:
   classroom:
     <<: *backend
     image: "lesson/classroom-service:${CLASSROOM_TAG:?CLASSROOM_TAG-not-set}"
+    # 同 booking：keys.env 必须在前（课堂还要用它校验跨服务 token）
     env_file:
+      - /etc/lesson/keys.env
       - /etc/lesson/classroom.env
     environment:
       HOME: /app

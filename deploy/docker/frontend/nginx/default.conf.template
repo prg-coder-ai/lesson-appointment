@@ -92,7 +92,14 @@ server {
     location ^~ /api/v1/classrooms/       { include /opt/nginx/proxy_params; proxy_pass ${CLASSROOM_UPSTREAM}; }
     location ^~ /api/v1/attendance/       { include /opt/nginx/proxy_params; proxy_pass ${CLASSROOM_UPSTREAM}; }
     location ^~ /api/v1/recordings/       { include /opt/nginx/proxy_params; proxy_pass ${CLASSROOM_UPSTREAM}; }
-    location ^~ /api/v1/uploads/          { include /opt/nginx/proxy_params; proxy_pass ${CLASSROOM_UPSTREAM}; }
+    location ^~ /api/v1/uploads/ {
+        include /opt/nginx/proxy_params;
+        proxy_pass ${CLASSROOM_UPSTREAM};
+        # classroom-service multipart 上限 100MB/请求 105MB（application.properties）。
+        # 只靠 server 级 20m 会在进入应用前就 413，而前端只看到「上传失败」。
+        client_max_body_size 300m;
+        proxy_read_timeout 300s;
+    }
     location ^~ /api/v1/files/            { include /opt/nginx/proxy_params; proxy_pass ${CLASSROOM_UPSTREAM}; }
     location ^~ /api/v1/rtc/              { include /opt/nginx/proxy_params; proxy_pass ${CLASSROOM_UPSTREAM}; }
 
@@ -119,6 +126,17 @@ server {
         proxy_set_header X-Forwarded-Proto $lesson_fwd_proto;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
+    }
+
+    # 课堂 App 安装包上传/下载（系统配置 → 课堂 App 包管理）—— 2026-11-30 补
+    # 绿色 Windows 包约 108MB、业务层上限 400MB；server 级 20m 会在到达应用前先 413。
+    # 关掉请求缓冲，避免 nginx 先把百 MB 包体落盘再转投上游。
+    location ^~ /api/v1/app-package/ {
+        include /opt/nginx/proxy_params;
+        proxy_pass ${BOOKING_UPSTREAM};
+        client_max_body_size 450m;
+        proxy_read_timeout 300s;
+        proxy_request_buffering off;
     }
 
     # 课堂回调（下课收尾回执等）留在主服务 8081，不在课堂服务。
@@ -175,6 +193,47 @@ server {
     location ^~ /api/v1/ {
         include /opt/nginx/proxy_params;
         proxy_pass ${BOOKING_UPSTREAM};
+    }
+
+    # ==========================================================================
+    # 三点五、课堂 App 静态承接（classroom-app/www）—— 2026-11-30 补
+    #
+    # frontend 侧所有「进入课堂」入口都收敛到 ClassroomLink，产出相对地址
+    #   ./launch.html?scheduleId=…
+    # 而 launch.html 只在 classroom-app/www 里（frontend 没有同名页）。镜像里不放
+    # 这份产物、nginx 不接管这些路径 → 云托管/容器部署下所有「进入课堂」404。
+    #
+    # 只接管 App 版页面 + www 独有路径。**不能**整体把 www 挂成站点：
+    # 它与 frontend 有多个同名页（classroom / classroom-prep / index /
+    # login / student / teacher）；只有 classroom / classroom-prep 由 App 版承接，
+    # index 与登录/工作台仍由 frontend 提供，避免把网页版换成 App 版。
+    # 刻意排除：index / login / student / teacher / legal —— 网页版仍由 frontend 提供
+    #
+    # 回落语义与宿主机 nginx、dev-proxy 一致：www 缺文件才回落 frontend；
+    # login/student/teacher/legal 由 frontend 提供，不在生产 nginx 承接。
+    #
+    # 这几条必须写在下面的静态正则**之前**（正则按出现顺序匹配）。
+    # ==========================================================================
+    location ~ ^/(classroom-prep|my-classroom|classroom|launch|verify|ops)\.html$ {
+        root /var/www/classroom-app;
+        try_files $uri @fe_static;
+    }
+
+    location ~ ^/(app-[a-z-]+\.js|role-router\.js|ops-lite\.js|verify\.js|app\.css)$ {
+        root /var/www/classroom-app;
+        try_files $uri @fe_static;
+    }
+    location ^~ /js/classroom/ {
+        root /var/www/classroom-app;
+        try_files $uri @fe_static;
+    }
+    location = /css/classroom.css {
+        root /var/www/classroom-app;
+        try_files $uri @fe_static;
+    }
+    location @fe_static {
+        root /var/www/frontend;
+        try_files $uri =404;
     }
 
     # ==========================================================================

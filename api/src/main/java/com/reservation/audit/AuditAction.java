@@ -58,7 +58,15 @@ public enum AuditAction {
 
     // 通知规则（上课通知的时间点配置）
     NOTIFY_RULE_UPDATE("修改通知规则"),
-    NOTIFY_RULE_DELETE("删除通知规则");
+    NOTIFY_RULE_DELETE("删除通知规则"),
+
+    // 课堂 App 安装包（系统配置 → 课堂 App 包管理）
+    APP_PACKAGE_UPLOAD("上传课堂App安装包"),
+    APP_PACKAGE_DOWNLOAD("下载课堂App安装包"),
+    APP_PACKAGE_STATUS("课堂App安装包上下架"),
+    // 2026-12-09：物理删除会抹掉包本体和记录，必须单独留一条审计，
+    // 否则「谁传过带毒包」的证据链在删除那一刻断掉。删前由 @Audit 序列化参数留存。
+    APP_PACKAGE_DELETE("删除课堂App安装包");
 
     private final String label;
     AuditAction(String label) { this.label = label; }

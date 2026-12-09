@@ -99,6 +99,11 @@
           self.setMicEnabledDirect(false);
           self.setCamEnabled(false, true);
         }
+        // 引擎就绪后刷新屏幕共享模块的引擎引用（init 早于本异步 join 时拿不到 engine）。
+        // 若引擎是重建的，refreshEngine 会顺带停掉旧引擎上的共享轨，避免轨泄漏。
+        if (window.ClassroomScreenShare && typeof window.ClassroomScreenShare.refreshEngine === 'function') {
+          try { window.ClassroomScreenShare.refreshEngine(); } catch (e) { /* console only */ }
+        }
         // 采集结果会改变控制栏按钮的可用态，重渲染一次
         if (window.ClassroomControls && typeof window.ClassroomControls.render === 'function') {
           try { window.ClassroomControls.render(); } catch (e) { /* console only */ }
@@ -107,6 +112,11 @@
         // 否则课前/暂停时引擎刚采集完就把轨道打开，等于绕过发布门禁。
         if (window.ClassroomMain && typeof window.ClassroomMain.canPublish === 'function') {
           self.applyGate(window.ClassroomMain.canPublish(), window.ClassroomMain.getStatus());
+        }
+        // 音视频诊断：引擎重建（首次/LIVE 恢复/SDK 回落）后 PC 全是新的一批，
+        // 精确层必须重新注入角标与脉冲；放在 join 成功之后，避免绑到采集未完成的首帧。
+        if (window.ClassroomAvProbe && typeof window.ClassroomAvProbe.onEngineReady === 'function') {
+          try { window.ClassroomAvProbe.onEngineReady(); } catch (e) { /* 探针失败不影响媒体链路 */ }
         }
       });
     },
@@ -186,6 +196,19 @@
         return this.engine.broadcastJoin();
       }
       return false;   // 引擎未就绪/未进房，调用方按需退回 rejoin
+    },
+
+    /**
+     * WS 重连/重协商卡住时补发本地 offer/answer（2026-12-03）。
+     * 引擎按 PC 的 signalingState 判定，不再依赖「发送失败缓存」——大 SDP 在服务端
+     * 抛异常关连接时 sendSignal 仍返回 true，缓存拿不到这种丢失。
+     * @param {string} [peerId] 只补一个对端；不传则扫描全部卡住的 PC
+     */
+    resendPendingOffers: function (peerId) {
+      if (this.engine && typeof this.engine.resendPendingOffers === 'function') {
+        return this.engine.resendPendingOffers(peerId);
+      }
+      return false;
     },
 
     setMicEnabled: function (on) {
@@ -291,6 +314,11 @@
     },
 
     leave: function () {
+      // 先停屏幕共享：它持有独立的 getDisplayMedia 流，不随 localStream 一起被 stop，
+      // 漏掉会导致浏览器标签上的「共享中」指示灯一直亮着。
+      if (window.ClassroomScreenShare && window.ClassroomScreenShare.sharing) {
+        try { window.ClassroomScreenShare.stop(true); } catch (e) { /* console only */ }
+      }
       if (this.engine) {
         try { this.engine.leave(); } catch (e) { console.warn('[RTC] leave failed', e); }
         this.engine = null;

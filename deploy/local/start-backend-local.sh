@@ -14,11 +14,12 @@
 #    node doc-develop/90-tools/dev-frontend-local-src.js
 #  想一条命令起全套（后端 + 前端）：bash deploy/local/run-all.sh
 #
-#  产物来源：优先 deploy/jars/（构建脚本统一收口），回退各模块 target/。
+#  产物来源：优先 deploy/docker/target/（与 docker 镜像 COPY 同源），
+#           其次 deploy/jars/（收口目录），最后各模块 target/。
 #  版本一律通配，不写死 2.0.0/1.0.0 —— 那两个文件名在仓库里根本不存在。
 #
 #  变更记录：
-#   2026-10-30 ① jar 名改为通配（原写死 booking_api-2.0.0.jar，而实际产物已到 2.2.0
+#   2026-10-30 ① jar 名改为通配（原写死 booking_api-2.0.0.jar，而实际产物已到 2.2.1
 #              → 脚本直接报"找不到 jar"）；② 补上课堂 8092。
 #   2026-10-31 ③ 起之前先查端口，已被占用就跳过并提示（重复执行/已被前人起过时
 #              不再互相踩端口，也不会误报"启动成功"）。
@@ -30,17 +31,21 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 # 产物定位（两套并存，顺序即优先级）：
-#   ① deploy/jars/    —— 构建脚本统一收口的位置（2026-11-05 起）
-#   ② 各模块 target/  —— 老流程，直接 mvn package 后仍可用
+#   ① deploy/docker/target/ —— 2026-11-30 起的主落点（docker 镜像也从这里 COPY）
+#   ② deploy/jars/    —— 收口目录（上传服务器 / 自建镜像用）
+#   ③ 各模块 target/  —— 老流程，直接 mvn package 后仍可用
 # 版本号一律用通配：pom 的 <version> 会变，写死必踩空（原来写死 2.0.0/1.0.0，
 # 而仓库里根本没有那两个文件名，脚本必然报「找不到 jar」）。
 pick() { ls -1 $1 2>/dev/null | head -1; }
-BK_JAR="$(pick "$ROOT/deploy/jars/booking-api-*.jar")"
+BK_JAR="$(pick "$ROOT/deploy/docker/target/booking-api-*.jar")"
+[ -z "$BK_JAR" ] && BK_JAR="$(pick "$ROOT/deploy/jars/booking-api-*.jar")"
 [ -z "$BK_JAR" ] && BK_JAR="$(pick "$ROOT/api/target/booking-api-*.jar")"
 [ -z "$BK_JAR" ] && BK_JAR="$(pick "$ROOT/api/target/booking_api-*.jar")"
-MS_JAR="$(pick "$ROOT/deploy/jars/message-service-*.jar")"
+MS_JAR="$(pick "$ROOT/deploy/docker/target/message-service-*.jar")"
+[ -z "$MS_JAR" ] && MS_JAR="$(pick "$ROOT/deploy/jars/message-service-*.jar")"
 [ -z "$MS_JAR" ] && MS_JAR="$(pick "$ROOT/api/message-service/target/message-service-*.jar")"
-CLS_JAR="$(pick "$ROOT/deploy/jars/classroom-service-*.jar")"
+CLS_JAR="$(pick "$ROOT/deploy/docker/target/classroom-service-*.jar")"
+[ -z "$CLS_JAR" ] && CLS_JAR="$(pick "$ROOT/deploy/jars/classroom-service-*.jar")"
 [ -z "$CLS_JAR" ] && CLS_JAR="$(pick "$ROOT/api/classroom-service/target/classroom-service-*.jar")"
 
 [ -n "$BK_JAR" ] && [ -f "$BK_JAR" ] || { echo "[X] 找不到 booking jar，请先跑 bash deploy/build-backends.sh（或 api/ 下 mvn package）"; exit 1; }

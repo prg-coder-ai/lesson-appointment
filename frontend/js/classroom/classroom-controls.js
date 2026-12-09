@@ -33,6 +33,17 @@
         var rtc = window.ClassroomRTC;
         html += this._btn('ctrl-mic', 'fas fa-microphone', '麦克风', !!(rtc && rtc.micEnabled));
         html += this._btn('ctrl-cam', 'fas fa-video', '摄像头', !!(rtc && rtc.camEnabled));
+        // 屏幕共享（2026-11-30 角色收口）：
+        //   教师 = 发布端，保留原弹窗/采集/推流按钮；
+        //   学生 = 只读查看端，与「讲稿」同语义，不采集本机屏幕、不弹配置面板、不推流。
+        var ss = window.ClassroomScreenShare;
+        if (role === 'teacher') {
+          if (!ss || ss.supported()) {
+            html += this._btn('ctrl-share', 'fas fa-desktop', '屏幕共享', !!(ss && ss.sharing));
+          }
+        } else {
+          html += this._btn('ctrl-share-view', 'fas fa-desktop', '共享屏幕', false);
+        }
       }
       html += this._btn('ctrl-whiteboard', 'fas fa-chalkboard', '白板', false);
       html += this._btn('ctrl-material', 'fas fa-file-lines', '讲稿', false);
@@ -78,7 +89,7 @@
     applyGate: function (allowed, status) {
       this.gateAllowed = !!allowed;
       var tip = (status === 'PAUSED') ? '课堂已暂停，暂不能发布' : '课堂未开始/已结束，暂不能发布';
-      ['ctrl-mic', 'ctrl-cam', 'ctrl-hand', 'ctrl-upload'].forEach(function (id) {
+      ['ctrl-mic', 'ctrl-cam', 'ctrl-share', 'ctrl-hand', 'ctrl-upload'].forEach(function (id) {
         var el = document.getElementById(id);
         if (!el) return;
         el.disabled = !allowed;
@@ -90,6 +101,11 @@
       var pauseEl = document.getElementById('ctrl-pause');
       if (liveEl) liveEl.classList.toggle('active', status === 'LIVE');
       if (pauseEl) pauseEl.classList.toggle('active', status === 'PAUSED');
+      // 暂停/非 LIVE 时共享必须停掉：服务端 publish guard 会拒新信令，
+      // 但已建立的媒体轨不走信令闸，只能由前端主动停轨（双层门禁的媒体层）。
+      if (!allowed && window.ClassroomScreenShare && window.ClassroomScreenShare.sharing) {
+        window.ClassroomScreenShare.stop(true);
+      }
     },
 
     _applyCurrentGate: function () {
@@ -151,6 +167,31 @@
         var now = window.ClassroomRTC.setCamEnabled(!on);
         cam.classList.toggle('active', now);
       });
+
+      var share = $('ctrl-share');
+      if (share) share.addEventListener('click', function () {
+        if (!window.ClassroomScreenShare) return;
+        // 发布端按钮只给教师：模块内还有一次角色门禁，防止 URL role 伪造绕过 UI。
+        if (!window.ClassroomScreenShare.canPublish()) return;
+        // 共享中再点 = 停止（不弹面板）；未共享则弹配置面板选范围与系统声音
+        if (window.ClassroomScreenShare.sharing) {
+          window.ClassroomScreenShare.stop();
+        } else {
+          if (!self._gateAllowed()) return;
+          window.ClassroomScreenShare.openPanel();
+        }
+      });
+
+      // 学生端只读入口：与讲稿一致，只切换显示/隐藏教师共享画面，绝不采集或发送本机屏幕。
+      var shareView = $('ctrl-share-view');
+      if (shareView) {
+        shareView.title = '查看教师共享的屏幕（只读）';
+        shareView.addEventListener('click', function () {
+          if (!window.ClassroomScreenShare) return;
+          var on = window.ClassroomScreenShare.toggleView();
+          shareView.classList.toggle('active', !!on);
+        });
+      }
 
       var wb = $('ctrl-whiteboard');
       if (wb) wb.addEventListener('click', function () {

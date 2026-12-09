@@ -117,7 +117,14 @@
     .pk-empty { padding: 10px; color: #98a2b3; font-size: 12.5px; text-align: center; }
     .pk-foot { padding: 5px 10px; border-top: 1px solid #f3f4f6; background: #fafbfc; color: #98a2b3; font-size: 11.5px; }
     .pk-foot:empty { display: none; }
+
+    /* embed=1（2026-12-08）：被 admin.html「课堂监控」内嵌到右侧内容区时，
+       隐藏 ops-header（含返回按钮，内嵌时由主框架菜单负责离开），保留 ops-tabs 页签；
+       main 内边距收紧以免在窄内容区里留白过多。直接访问旧书签仍是完整运营台。 */
+    html.embed-mode .ops-header { display: none; }
+    html.embed-mode main { padding: 12px; }
   </style>
+  <script>(function () { if (new URLSearchParams(location.search).get('embed') === '1') { document.documentElement.classList.add('embed-mode'); } })();</script>
 </head>
 <body>
   <header class="ops-header">
@@ -133,6 +140,7 @@
     <button data-tab="reconcile">对账差异</button>
     <button data-tab="audit">内容审核</button>
     <button data-tab="contract">契约联调</button>
+    <button data-tab="performance">音视频性能</button>
   </nav>
 
   <main>
@@ -355,6 +363,39 @@
           </div>
           <div id="ct-resend-result"></div>
         </div>
+      </div>
+    </section>
+
+    <!-- 音视频性能（2026-12-06）：按观察者 × 远端存时序采样，租户管理员可回看。
+         列表当前页可点行展开走势；时间默认最近 1 小时，避免一上来拉全量。 -->
+    <section id="tab-performance" class="tab">
+      <div class="panel">
+        <div class="panel-head">音视频性能采样 <span class="spacer"></span>
+          <span class="muted" id="pf-total"></span></div>
+        <div class="panel-body">
+          <div>
+            <span class="field">课次 <input type="text" id="pf-schedule" placeholder="scheduleId，可留空" style="width:260px"></span>
+            <span class="field">观察者 <input type="text" id="pf-observer" placeholder="observerId，可留空" style="width:150px"></span>
+            <span class="field">远端 <input type="text" id="pf-peer" placeholder="peerId，可留空" style="width:150px"></span>
+          </div>
+          <div style="margin-top:8px">
+            <span class="field">起 <input type="datetime-local" id="pf-start"></span>
+            <span class="field">止 <input type="datetime-local" id="pf-end"></span>
+            <button class="btn primary" id="pf-query">查询</button>
+            <button class="btn" id="pf-prev">上一页</button>
+            <span class="muted" id="pf-page"></span>
+            <button class="btn" id="pf-next">下一页</button>
+          </div>
+          <div class="muted" style="margin-top:6px">点任意一行查看该「观察者 → 远端」的 e2eEst 走势（仅当前页数据）</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">采样明细</div>
+        <div class="table-wrap"><table id="pf-table"></table></div>
+      </div>
+      <div class="panel" id="pf-chart-panel" style="display:none">
+        <div class="panel-head" id="pf-chart-title">走势</div>
+        <div class="panel-body" id="pf-chart-body"></div>
       </div>
     </section>
   </main>

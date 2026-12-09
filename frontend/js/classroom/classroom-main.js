@@ -294,6 +294,8 @@
 
     _initModules: function (ctx) {
       if (window.ClassroomRTC) window.ClassroomRTC.init(ctx);
+      // 屏幕共享模块需在 RTC 之后初始化（拿到门面引用），在 Controls 之前（按钮渲染读它的能力态）
+      if (window.ClassroomScreenShare) window.ClassroomScreenShare.init(ctx);
       if (window.ClassroomRecord) window.ClassroomRecord.init(ctx);
       if (window.ClassroomWhiteboard) window.ClassroomWhiteboard.init(ctx);
       if (window.ClassroomMaterial) window.ClassroomMaterial.init(ctx);
@@ -308,6 +310,14 @@
       if (window.ClassroomStudent) window.ClassroomStudent.init(ctx);
       if (window.ClassroomAdmin) window.ClassroomAdmin.init(ctx);
       if (window.ClassroomControls) window.ClassroomControls.init(ctx);
+      // 四宫格 TITLE 浮窗必须最后初始化：白板/讲稿/共享的 init 会写各自的默认显隐，
+      // 早于它们执行会被覆盖；这里统一改成 fixed 2x2 并清掉 hidden。
+      if (window.ClassroomPanels && typeof window.ClassroomPanels.initQuadTitleLayout === 'function') {
+        window.ClassroomPanels.initQuadTitleLayout();
+      }
+      // 三态交互（点标题聚焦/最大化/复位）必须在 2x2 布局落定后再绑定，
+      // 否则 bind 时 body 还没有 cl-quad-view，模块会直接跳过。
+      if (window.ClassroomQuadFocus) window.ClassroomQuadFocus.init();
     },
 
     _connectWS: function (ctx) {
@@ -318,6 +328,23 @@
           userId: ctx.userId,
           onOpen: function () {
             window.clToast('已连接课堂');
+            // [REFRESH-PROBE] 临时埋点：量「旧页 pagehide → 新页 WS 打开」的真实刷新耗时。
+            // 为什么用 localStorage：pagehide 里发请求不保证送达，同步写本地存储是刷新前后
+            // 唯一可靠的跨页传递；带 sid/uid + 5 分钟上限，避免过期记录污染下一次量测。
+            // 验证完宽限（当前 3000ms）是否够用后可整段删除，不影响业务。
+            try {
+              var probeRaw = localStorage.getItem('classroom.refreshProbe.unloadAt');
+              if (probeRaw) {
+                var probe = JSON.parse(probeRaw);
+                localStorage.removeItem('classroom.refreshProbe.unloadAt');
+                if (probe && probe.sid === ctx.scheduleId && probe.uid === ctx.userId) {
+                  var probeGap = Date.now() - probe.at;
+                  if (probeGap >= 0 && probeGap <= 300000) {
+                    console.info('[REFRESH-PROBE] 刷新到重连(页面) gapMs=' + probeGap);
+                  }
+                }
+              }
+            } catch (e) {}
             // 三通道都 OPEN 了，补发 rtc-peer-join（2026-11-16 C）：
             // 采集若早于握手完成，先前那条 join 已被 sendSignal 丢弃，这里补一次保证必达。
             if (window.ClassroomRTC && typeof window.ClassroomRTC.broadcastJoin === 'function') {
@@ -343,6 +370,19 @@
             if (window.ClassroomRTC && typeof window.ClassroomRTC.broadcastJoin === 'function') {
               window.ClassroomRTC.broadcastJoin();
             }
+            // 2026-12-03：只补 join 救不回「offer 已生成却在断线窗口被丢弃」的连接——
+            // 那种 PC 停在 have-local-offer，对端收到 join 后仍在等我发 offer。
+            // 把缓存的同一份 SDP 重发出去，对端回 answer 后协商才能回到 stable。
+            if (window.ClassroomRTC && typeof window.ClassroomRTC.resendPendingOffers === 'function') {
+              window.ClassroomRTC.resendPendingOffers();
+            }
+            // screen:bind 也是 signal 通道发的，断线窗口里同样会被静默丢弃。
+            // 教师端主动按权威态重发一次自己那条 bind（seq 递增过服务端版本校验）；
+            // 学生端则由上面的 resync 定时器兜底，两边都能恢复映射。
+            if (window.ClassroomScreenShare
+                && typeof window.ClassroomScreenShare.resendBindAfterReconnect === 'function') {
+              window.ClassroomScreenShare.resendBindAfterReconnect();
+            }
           },
           onError: function (ch) { console.warn('[ClassroomMain] WS 错误', ch); },
           onHeartbeat: function () { /* 心跳保活 */ },
@@ -360,7 +400,7 @@
     _dispatchSignal: function (msg) {
       if (!msg || !msg.type) return;
       // 转发给各角色模块（它们各自处理自身的权威消息）
-      var MODULES = ['ClassroomRTC', 'ClassroomChat', 'ClassroomStudent', 'ClassroomTeacher', 'ClassroomWhiteboard', 'ClassroomMaterial'];
+      var MODULES = ['ClassroomRTC', 'ClassroomChat', 'ClassroomStudent', 'ClassroomTeacher', 'ClassroomWhiteboard', 'ClassroomMaterial', 'ClassroomScreenShare'];
       var self = this;
       MODULES.forEach(function (mod) {
         if (window[mod] && typeof window[mod].onSignal === 'function') window[mod].onSignal(msg);
@@ -417,7 +457,16 @@
           this._addParticipant(msg.from, msg.displayName || msg.name, msg.role);
           break;
         case 'rtc-peer-leave':
+          // 名单与网格走同一条宽限（当前 3000ms）：由新版 mesh 引擎（leaveGraceMs 标记）的挂起
+          // 定时器统一回调 onPeerLeft；宽限期内对方 join 回来则撤销，不重绘、不提示。
+          // SFU / 引擎未就绪 / 旧代码都没有这个回调能力，必须立即移除，
+          // 否则名单会永久残留——这次只改 MESH，不能把 SFU 的离场链路一起改坏。
+          var rtc = window.ClassroomRTC;
+          var meshHandlesLeave = rtc && rtc.engine && rtc.engine.leaveGraceMs != null;
+          if (!meshHandlesLeave) this._removeParticipant(msg.to || msg.from);
+          break;
         case 'member-kicked':
+          // 被踢是确定性离场，不能被 join 恢复，也不走宽限。
           this._removeParticipant(msg.to || msg.from);
           break;
         case 'class-start':
@@ -525,7 +574,18 @@
           if (window.confirm('确定要离开课堂吗？')) self.leave();
         });
       }
-      window.addEventListener('pagehide', function () { self._bestEffortLeave(); });
+      window.addEventListener('pagehide', function () {
+        self._bestEffortLeave();
+        // [REFRESH-PROBE] 临时埋点：pagehide 同步写，刷新后新页在 WS onOpen 里读取，
+        // 才能量到真实的「刷新→重连」耗时；只记身份匹配的当前课堂，退出课堂也留着给下次进入比对。
+        try {
+          var c = self.ctx || {};
+          if (c.scheduleId && c.userId) {
+            localStorage.setItem('classroom.refreshProbe.unloadAt',
+              JSON.stringify({ at: Date.now(), sid: c.scheduleId, uid: c.userId }));
+          }
+        } catch (e) {}
+      });
     },
 
     leave: function () {
@@ -568,6 +628,14 @@
       delete this.participants[userId];
       this._renderParticipants();
       this._renderCount();
+    },
+
+    /**
+     * mesh 引擎宽限（当前 3000ms）到期、确认对端真离场后的回调。
+     * 此时网格 tile 已由引擎同步删掉，这里只清参与者名单，保证两处 UI 最终一致。
+     */
+    onPeerLeft: function (userId) {
+      this._removeParticipant(userId);
     },
 
     _renderParticipants: function () {
