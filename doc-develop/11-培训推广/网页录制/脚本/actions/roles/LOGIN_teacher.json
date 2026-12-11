@@ -1,0 +1,70 @@
+{
+  "shot": "LOGIN_teacher",
+  "role": "teacher",
+  "title": "登录片段 教师 选择租户端并进入教师工作台",
+  "targetSeconds": 14.0,
+  "frameTimes": [1.0, 7.75, 13.0],
+  "timeline": [
+    {
+      "at": 1.2,
+      "action": "type",
+      "selector": "#username",
+      "from": "account",
+      "delay": 90,
+      "until": 3.2,
+      "label": "输入教师账号"
+    },
+    {
+      "at": 3.2,
+      "action": "type",
+      "selector": "#password",
+      "from": "password",
+      "delay": 90,
+      "until": 4.6,
+      "label": "输入密码"
+    },
+    {
+      "at": 4.6,
+      "action": "selectOverlay",
+      "selector": "#login-role",
+      "value": "tenant",
+      "items": ["请选择身份", "租户端", "平台管理员"],
+      "index": 1,
+      "hold": 1.4,
+      "settle": 0.35,
+      "until": 6.4,
+      "label": "选择登录身份：租户端"
+    },
+    {
+      "at": 6.4,
+      "action": "type",
+      "selector": "#login-tenant-code",
+      "from": "tenantCode",
+      "delay": 90,
+      "until": 8.4,
+      "label": "填写机构租户编码"
+    },
+    {
+      "at": 8.4,
+      "action": "hover",
+      "selector": "#login-btn",
+      "until": 9.2,
+      "label": "移动到登录按钮"
+    },
+    {
+      "at": 9.2,
+      "action": "click",
+      "selector": "#login-btn",
+      "until": 10.2,
+      "label": "点击登录系统"
+    },
+    {
+      "at": 10.2,
+      "action": "waitUrl",
+      "pattern": "teacher\\.html",
+      "timeout": 10000,
+      "until": 14.0,
+      "label": "等待进入教师工作台"
+    }
+  ]
+}

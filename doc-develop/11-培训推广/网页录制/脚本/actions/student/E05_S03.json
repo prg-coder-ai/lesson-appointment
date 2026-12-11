@@ -1,0 +1,80 @@
+{
+  "shot": "E05_S03",
+  "title": "第5集 5-3 未登录浏览师资与名片页",
+  "level": "B",
+  "guest": true,
+  "targetSeconds": 22.0,
+  "frameTimes": [1.4, 12.1, 20.6],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "click",
+      "selector": "a:has-text(\"先浏览师资\")",
+      "until": 2.0,
+      "label": "点击先浏览师资"
+    },
+    {
+      "at": 2.0,
+      "action": "waitVisible",
+      "selector": "#teacherCardCarousel .tc-card",
+      "until": 4.0,
+      "label": "等待师资卡片加载"
+    },
+    {
+      "at": 4.0,
+      "action": "hover",
+      "selector": "#teacherCardCarousel .tc-card",
+      "until": 6.0,
+      "label": "悬停教师卡片"
+    },
+    {
+      "at": 6.0,
+      "action": "clickFirst",
+      "selector": "#teacherCardCarousel .tc-card",
+      "until": 7.4,
+      "label": "查看教师详情"
+    },
+    {
+      "at": 7.4,
+      "action": "waitVisible",
+      "selector": ".pub-topbar",
+      "until": 9.0,
+      "label": "等待名片页加载"
+    },
+    {
+      "at": 9.0,
+      "action": "hover",
+      "selector": "button[title=\"打印本页\"]",
+      "until": 11.4,
+      "label": "悬停打印按钮"
+    },
+    {
+      "at": 11.4,
+      "action": "hover",
+      "selector": "button[title=\"复制链接分享\"]",
+      "until": 13.8,
+      "label": "悬停复制链接按钮"
+    },
+    {
+      "at": 13.8,
+      "action": "scrollTo",
+      "selector": "#pub-mount",
+      "until": 16.0,
+      "label": "滚动到教师资料区"
+    },
+    {
+      "at": 16.0,
+      "action": "hover",
+      "selector": "#pub-mount",
+      "until": 19.0,
+      "label": "停留教师资料"
+    },
+    {
+      "at": 19.0,
+      "action": "hover",
+      "selector": "button[title=\"关闭页面\"]",
+      "until": 22.0,
+      "label": "悬停关闭按钮"
+    }
+  ]
+}

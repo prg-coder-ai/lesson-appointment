@@ -1,0 +1,825 @@
+# -*- coding: utf-8 -*-
+"""唯一主窗口。全进程只创建一次 tk.Tk()，内容按分区放置，绝不重建根窗口。
+
+分区：① 角色与凭证 ② 镜头清单 ③ 镜头详情 ④ 测试数据注入 ⑤ 结果区
+底部：操作栏（录制 / 顺序录制 / 停止后续 / 进度 / 阶段文本）
+"""
+from __future__ import annotations
+
+import queue
+import re
+import tkinter as tk
+import time
+from pathlib import Path
+from tkinter import messagebox, ttk
+from types import SimpleNamespace
+
+from .. import config_loader
+from .. import settings as cfg
+from . import catalog, inject, lock
+from .models import CredentialState, SHARED_LABEL, SHARED_ROLE, ShotStatus, TEXT
+from ..legacy_runner import session_file
+from .worker import Worker, build_manual_cues
+
+
+class ConsoleApp:
+    def __init__(self, argv: list[str] | None = None):
+        self.argv = list(argv or [])
+        self.q: queue.Queue = queue.Queue()
+        self.cred_key = "platform_admin"
+        self.cred = CredentialState(role=self.cred_key)
+        self.catalog = None
+        self.entries: list = []
+        self.shot_iid: dict[str, str] = {}
+        self.role_profiles = config_loader.load_roles()
+        self.worker = Worker(self.q)
+        self.lock_path: Path | None = None
+        self.recording = False
+        self.group_mode = False
+        self.templates, self.bad_templates = [], []
+        self.param_vars: dict[str, tk.StringVar] = {}
+        self.last_inject: dict[str, dict] = {}
+        self.last_result: dict[str, dict] = {}
+        self._closing = False
+
+        # [FR-C01.2] 全进程唯一根窗口
+        self.root = tk.Tk()
+        self.root.title("培训演示视频 · 交互式录制控制台")
+        self.root.geometry("1280x820+60+40")
+        self.root.minsize(1100, 720)
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+        self._build()
+        self._apply_role_widgets()
+        self._reload_list()
+        self._reload_templates()
+        if not self.argv:                                   # [P9]
+            self.stage.config(text="已进入交互式控制台（带参调用仍走原命令行链路）")
+            self.tip.config(text=TEXT["TIP_DEFAULT_ENTRY"])
+        self.root.after(120, self._pump)
+
+    # ---------------- 构建 ----------------
+    def _build(self) -> None:
+        self._build_cred()
+        middle = ttk.Frame(self.root)
+        middle.pack(fill="both", expand=True, padx=10, pady=6)
+        self._build_list(middle)
+        right = ttk.Frame(middle)
+        right.pack(side="left", fill="both", expand=True)
+        self._build_detail(right)
+        self._build_inject(right)
+        self._build_results(right)
+        self._build_actions()
+
+    def _build_cred(self) -> None:
+        box = ttk.LabelFrame(self.root, text="① 角色与凭证")
+        box.pack(fill="x", padx=10, pady=(10, 0))
+        grid = ttk.Frame(box)
+        grid.pack(fill="x", padx=8, pady=6)
+
+        ttk.Label(grid, text="角色").grid(row=0, column=0, sticky="w")
+        self.var_role = tk.StringVar(value=self.role_profiles[self.cred_key].label)
+        self.cb_role = ttk.Combobox(
+            grid, textvariable=self.var_role, state="readonly", width=20,
+            # 公共镜为虚拟角色（片头/合成类），不属于 roles.json 的登录角色
+            values=[p.label for p in self.role_profiles.values()] + [SHARED_LABEL],
+        )
+        self.cb_role.grid(row=0, column=1, padx=(4, 16), sticky="w")
+        self.cb_role.bind("<<ComboboxSelected>>", self._on_role)
+
+        self.lbl_url = ttk.Label(grid, text="网址")
+        self.lbl_url.grid(row=0, column=2, sticky="w")
+        self.var_url = tk.StringVar(value=cfg.load_local().get("url", ""))
+        self.ent_url = ttk.Entry(grid, textvariable=self.var_url, width=42)
+        self.ent_url.grid(row=0, column=3, columnspan=3, padx=(4, 8), sticky="we")
+
+        self.lbl_account = ttk.Label(grid, text="账号")
+        self.lbl_account.grid(row=1, column=0, sticky="w", pady=(6, 0))
+        self.var_account = tk.StringVar(value=cfg.load_local().get("account", ""))   # [P2]
+        self.ent_account = ttk.Entry(grid, textvariable=self.var_account, width=24)
+        self.ent_account.grid(row=1, column=1, padx=(4, 16), pady=(6, 0), sticky="w")
+
+        self.lbl_password = ttk.Label(grid, text="口令")
+        self.lbl_password.grid(row=1, column=2, sticky="w", pady=(6, 0))
+        self.var_password = tk.StringVar()
+        self.ent_password = ttk.Entry(grid, textvariable=self.var_password, width=24, show="*")
+        self.ent_password.grid(row=1, column=3, padx=(4, 8), pady=(6, 0), sticky="w")
+
+        self.lbl_tenant = ttk.Label(grid, text="租户编码")
+        self.lbl_tenant.grid(row=1, column=4, sticky="w", pady=(6, 0))
+        self.var_tenant = tk.StringVar()
+        self.ent_tenant = ttk.Entry(grid, textvariable=self.var_tenant, width=16)
+        self.ent_tenant.grid(row=1, column=5, padx=(4, 8), pady=(6, 0), sticky="w")
+
+        ttk.Button(grid, text="刷新清单", command=self._reload_list).grid(
+            row=0, column=6, padx=(4, 0), sticky="e")
+        grid.columnconfigure(5, weight=1)
+
+        self.tip = ttk.Label(box, text=TEXT["TIP_NORMAL"], foreground="#64748b")
+        self.tip.pack(fill="x", padx=10, pady=(0, 8))
+
+    def _build_list(self, parent) -> None:
+        box = ttk.LabelFrame(parent, text="② 镜头清单")
+        box.pack(side="left", fill="both", expand=True, padx=(0, 6))
+        top = ttk.Frame(box)
+        top.pack(fill="x", padx=8, pady=(8, 4))
+        ttk.Label(top, text="镜头").pack(side="left")
+        self.cb_shot = ttk.Combobox(top, state="readonly", width=40)
+        self.cb_shot.pack(side="left", padx=6, fill="x", expand=True)
+        self.cb_shot.bind("<<ComboboxSelected>>", self._on_shot_combo)
+
+        columns = ("order", "kind", "episode", "shot", "title", "target", "status")
+        self.tree = ttk.Treeview(box, columns=columns, show="headings", height=18)
+        for name, width, title in (
+            ("order", 42, "序"), ("kind", 52, "类型"), ("episode", 74, "集号"),
+            ("shot", 92, "镜号"), ("title", 196, "标题"),
+            ("target", 62, "目标"), ("status", 126, "状态"),
+        ):
+            self.tree.heading(name, text=title)
+            anchor = "w" if name == "title" else "center"
+            self.tree.column(name, width=width, anchor=anchor)
+        self.tree.pack(fill="both", expand=True, padx=8, pady=(0, 8))
+        for tag, color in (("ok", "#22c55e"), ("fail", "#f87171"),
+                           ("run", "#38bdf8"), ("cxl", "#94a3b8"),
+                           ("dup", "#ef4444")):
+            self.tree.tag_configure(tag, foreground=color)
+        self.tree.bind("<<TreeviewSelect>>", self._on_tree_select)
+
+    def _build_detail(self, parent) -> None:
+        box = ttk.LabelFrame(parent, text="③ 镜头详情")
+        box.pack(fill="both", expand=True, pady=(0, 6))
+        self.detail_text = tk.Text(box, height=15, wrap="word", relief="flat")
+        self.detail_text.pack(fill="both", expand=True, padx=8, pady=8)
+        self.detail_text.configure(state="disabled")
+
+    def _build_inject(self, parent) -> None:
+        box = ttk.LabelFrame(parent, text="④ 测试数据注入")
+        box.pack(fill="x", pady=(0, 6))
+        head = ttk.Frame(box)
+        head.pack(fill="x", padx=8, pady=6)
+        ttk.Label(head, text="模板").pack(side="left")
+        self.cb_tpl = ttk.Combobox(head, state="readonly", width=30)
+        self.cb_tpl.pack(side="left", padx=6)
+        self.cb_tpl.bind("<<ComboboxSelected>>", self._on_tpl)
+        self.btn_inject = ttk.Button(head, text="注入", command=self._do_inject, state="disabled")
+        self.btn_inject.pack(side="left", padx=6)
+        ttk.Button(head, text="校验模板", command=self._check_templates).pack(side="left", padx=(0, 6))
+        self.var_inject_before = tk.BooleanVar(value=False)
+        ttk.Checkbutton(head, text="录制前先注入", variable=self.var_inject_before).pack(
+            side="left", padx=4)
+
+        self.param_box = ttk.Frame(box)
+        self.param_box.pack(fill="x", padx=8)
+        self.var_ignore_inject = tk.BooleanVar(value=False)
+        ttk.Checkbutton(box, text="忽略注入失败继续录制（默认关，开启后该镜可能缺数据）",
+                        variable=self.var_ignore_inject).pack(anchor="w", padx=8, pady=(4, 0))
+        self.inject_out = ttk.Label(box, text="（未注入）", foreground="#64748b",
+                                    wraplength=560, justify="left")
+        self.inject_out.pack(fill="x", padx=8, pady=(4, 8))
+
+    def _build_results(self, parent) -> None:
+        box = ttk.LabelFrame(parent, text="⑤ 结果区（倒序，最近 20 条）")
+        box.pack(fill="both", expand=True)
+        columns = ("t", "role", "shot", "res", "target", "actual", "delta", "art", "log", "why")
+        self.res_tree = ttk.Treeview(box, columns=columns, show="headings", height=6)
+        for name, width, title in (
+            ("t", 64, "时间"), ("role", 74, "角色"), ("shot", 88, "镜号"),
+            ("res", 112, "结果"), ("target", 56, "目标"), ("actual", 56, "实测"),
+            ("delta", 58, "偏差"), ("art", 190, "产物或取证"), ("log", 180, "日志"),
+            ("why", 210, "失败阶段与原因"),
+        ):
+            self.res_tree.heading(name, text=title)
+            self.res_tree.column(name, width=width,
+                                 anchor="w" if name in ("art", "log", "why") else "center")
+        self.res_tree.pack(fill="both", expand=True, padx=8, pady=8)
+
+    def _build_actions(self) -> None:
+        bar = ttk.Frame(self.root)
+        bar.pack(fill="x", padx=10, pady=(0, 8))
+        self.btn_rec = ttk.Button(bar, text="录制", command=self._do_record)
+        self.btn_rec.pack(side="left")
+        self.btn_group = ttk.Button(bar, text="顺序录制本角色", command=self._do_group)
+        self.btn_group.pack(side="left", padx=6)
+        self.var_policy = tk.StringVar(value="失败继续")
+        ttk.Combobox(bar, textvariable=self.var_policy, state="readonly", width=10,
+                     values=["失败继续", "失败即停"]).pack(side="left", padx=6)
+        self.var_skip = tk.BooleanVar(value=False)
+        ttk.Checkbutton(bar, text="跳过已通过", variable=self.var_skip).pack(side="left", padx=6)
+        self.btn_stop = ttk.Button(bar, text="停止后续", command=self._do_stop, state="disabled")
+        self.btn_stop.pack(side="left", padx=6)
+        self.progress = ttk.Progressbar(bar, mode="determinate", length=240)
+        self.progress.pack(side="left", padx=10)
+        self.stage = ttk.Label(bar, text=TEXT["STAGE_IDLE"])
+        self.stage.pack(side="left", fill="x", expand=True)
+
+    # ---------------- 选择与详情 ----------------
+    def _selected(self):
+        selection = self.tree.selection()
+        if not selection:
+            return None
+        iid = selection[0]
+        return next((e for e in self.entries if e.uid == iid), None)
+
+    def _selected_tpl(self):
+        name = self.cb_tpl.get()
+        return next((t for t in self.templates if t.name == name), None)
+
+    @staticmethod
+    def _fmt(value) -> str:
+        if value is None:
+            return ""
+        if isinstance(value, (int, float)):
+            return f"{float(value):.1f}s"
+        return str(value)
+
+    # ---------------- 凭证（就地校验，不弹窗） ----------------
+    def _profile(self, key: str | None = None):
+        """当前角色档案；公共镜是虚拟角色，没有登录档案。"""
+        key = key or self.cred_key
+        if key == SHARED_ROLE:
+            return SimpleNamespace(key=SHARED_ROLE, label=SHARED_LABEL,
+                                   entry="", tenant_code=None)
+        return self.role_profiles[key]
+
+    def _read_cred(self, manual: bool = False) -> CredentialState | None:
+        url = self.var_url.get().strip()
+        if not url.startswith(("http://", "https://")):
+            self.tip.config(text=TEXT["ERR_URL"], foreground="#f87171")
+            return None
+        profile = self._profile()
+        account = self.var_account.get().strip()
+        password = self.var_password.get()
+        tenant = self.var_tenant.get().strip()
+        if profile.key not in ("guest", SHARED_ROLE) and not manual:
+            if not account:
+                self.tip.config(text=TEXT["ERR_ACCOUNT"], foreground="#f87171")
+                return None
+            if not password:
+                self.tip.config(text=TEXT["ERR_PASSWORD"], foreground="#f87171")
+                return None
+        tenant_spec = profile.tenant_code or {}
+        if not manual:
+            if tenant_spec.get("mode") == "input":
+                if not tenant:
+                    self.tip.config(text=TEXT["ERR_TENANT_REQUIRED"], foreground="#f87171")
+                    return None
+                if not re.fullmatch(r"[a-z0-9_-]+", tenant):
+                    self.tip.config(text=TEXT["ERR_TENANT_FORMAT"], foreground="#f87171")
+                    return None
+            elif tenant_spec.get("mode") == "readonly":
+                tenant = str(tenant_spec.get("expect", ""))
+        self.tip.config(text=TEXT["TIP_MANUAL_RECORD"] if manual else TEXT["TIP_NORMAL"],
+                        foreground="#64748b")
+        self.cred = CredentialState(role=profile.key, url=url, account=account,
+                                    password=password, tenant_code=tenant)
+        return self.cred
+
+    # ---------------- 角色三态控件 ----------------
+    def _apply_role_widgets(self) -> None:                        # [P2]
+        profile = self._profile()
+        tenant_spec = profile.tenant_code or {}
+        if profile.key in ("guest", SHARED_ROLE):
+            for widget in (self.lbl_account, self.ent_account,
+                           self.lbl_password, self.ent_password,
+                           self.lbl_tenant, self.ent_tenant):
+                widget.grid_remove()
+            return
+        for widget in (self.lbl_account, self.ent_account,
+                       self.lbl_password, self.ent_password):
+            widget.grid()
+        if not tenant_spec:
+            self.lbl_tenant.grid_remove()
+            self.ent_tenant.grid_remove()
+            return
+        self.lbl_tenant.grid()
+        self.ent_tenant.grid()
+        if tenant_spec.get("mode") == "readonly":
+            self.var_tenant.set(str(tenant_spec.get("expect", "")))
+            self.ent_tenant.configure(state="readonly")
+        else:
+            self.var_tenant.set("")
+            self.ent_tenant.configure(state="normal")
+
+    def _on_role(self, _event=None) -> None:                       # [FR-C02.5]
+        label = self.var_role.get()
+        key = next((k for k, p in self.role_profiles.items() if p.label == label), None)
+        self.cred_key = key or SHARED_ROLE
+        self.cred = CredentialState(role=self.cred_key, url=self.var_url.get())
+        self.var_account.set("")
+        self.var_password.set("")
+        self.var_tenant.set("")
+        self._apply_role_widgets()
+        self.tip.config(
+            text=TEXT["TIP_SHARED"] if self.cred_key == SHARED_ROLE else TEXT["TIP_NORMAL"],
+            foreground="#64748b")
+        self._reload_list()
+        self._reload_templates()
+
+    # ---------------- 清单与模板 ----------------
+    def _kind_text(self, entry) -> str:
+        if entry.is_login:
+            return entry.kind.value
+        return {"auto": entry.kind.value,
+                "manual": TEXT["KIND_MANUAL"],
+                "composite": TEXT["KIND_COMPOSITE"]}.get(entry.record_mode, entry.kind.value)
+
+    def _role_label(self, key: str) -> str:
+        if key == SHARED_ROLE:
+            return SHARED_LABEL
+        profile = self.role_profiles.get(key)
+        return profile.label if profile else key
+
+    def _reload_list(self) -> None:                               # [P3 / P3b]
+        self.catalog = catalog.scan(self.role_profiles)
+        self.entries = catalog.for_role(self.catalog, self.cred_key)
+        self.shot_iid.clear()
+        self.tree.delete(*self.tree.get_children())
+        for entry in self.entries:
+            episode = "登录片段" if entry.is_login else str(entry.episode or "—")
+            target = f"{entry.target_seconds:.1f}s" if entry.target_seconds else "—"
+            status = f"配置错误：{entry.error}" if entry.error else entry.status.value
+            self.tree.insert(
+                "", "end", iid=entry.uid,
+                values=(entry.order, self._kind_text(entry), episode, entry.shot,
+                        entry.title, target, status),
+                tags=("dup" if entry.error else self._status_tag(status)),
+            )
+            self.shot_iid.setdefault(entry.shot, entry.uid)
+        self.cb_shot["values"] = [f"{e.shot}｜{e.title}" for e in self.entries]
+        if self.entries:
+            first = self.entries[0]
+            self.cb_shot.current(0)
+            self.tree.selection_set(first.uid)      # 未选中时“录制”会被误判为空目标
+            self._show_detail(first)
+        else:
+            self.cb_shot.set("")
+            self._set_detail_text("该角色当前没有可用镜头。")
+        self._refresh_buttons()
+
+    def _reload_templates(self) -> None:                          # [FR-C09.4]
+        self.templates, self.bad_templates = inject.load_templates(self.role_profiles)
+        mine = [t.name for t in inject.templates_for(self.templates, self.cred_key)]
+        self.cb_tpl["values"] = mine
+        self.cb_tpl.set(mine[0] if mine else "")
+        self._on_tpl()
+
+    def _on_tpl(self, _event=None) -> None:                       # [FR-C09.3]
+        for child in self.param_box.winfo_children():
+            child.destroy()
+        self.param_vars = {}
+        template = self._selected_tpl()
+        if template is None:
+            self.btn_inject.configure(state="disabled")
+            self.inject_out.config(text="（当前角色无可用模板）", foreground="#64748b")
+            return
+        for index, param in enumerate(template.params):
+            row, col = index // 2, (index % 2) * 2
+            ttk.Label(self.param_box, text=param.label).grid(
+                row=row, column=col, sticky="w", padx=4, pady=3)
+            var = tk.StringVar(value=str(param.default if param.default != "" else param.example))
+            if param.type == "enum":
+                widget = ttk.Combobox(self.param_box, textvariable=var, values=param.options,
+                                      state="readonly", width=18)
+            else:
+                widget = ttk.Entry(self.param_box, textvariable=var, width=20)
+            widget.grid(row=row, column=col + 1, padx=4, pady=3)
+            self.param_vars[param.name] = var
+        self.btn_inject.configure(state="normal")
+        self.inject_out.config(
+            text=f"说明：{template.notes or template.precondition or '—'}", foreground="#64748b")
+        self._refresh_buttons()
+
+    def _check_templates(self) -> None:                           # [P8] 只做静态校验
+        valid, bad = inject.load_templates(self.role_profiles)
+        self._reload_templates()      # [FR-C09.6] 增删改后无需重启即可刷新
+        message = f"可用 {len(valid)} 份，非法 {len(bad)} 份"
+        if bad:
+            message += "\n" + "\n".join(f"{name}：{why}" for name, why in bad[:5])
+        self.inject_out.config(text=message, foreground="#22c55e" if not bad else "#f87171")
+
+    # ---------------- 详情 ----------------
+    def _set_detail_text(self, text: str) -> None:
+        self.detail_text.configure(state="normal")
+        self.detail_text.delete("1.0", "end")
+        self.detail_text.insert("1.0", text)
+        self.detail_text.configure(state="disabled")
+
+    def _show_detail(self, entry) -> None:                        # [P4 / P11]
+        detail = catalog.detail(entry, self.var_url.get(), self.role_profiles)
+        lines = [
+            f"镜号：{entry.shot}    类型：{self._kind_text(entry)}    角色：{self._role_label(entry.role)}"
+            + (f"    集内镜号：{detail.shot_no}" if detail.shot_no else ""),
+        ]
+        if entry.is_manual:
+            lines.append(f"录制方式：{entry.mode_text}（可点“录制”开窗播旁白并按节奏录屏/演练）")
+            cues = self._manual_cues(entry, detail)
+            if cues:
+                lines.append(f"旁白提词（{len(cues)} 条，录制中按此逐句播报）：")
+                for at, text in cues:
+                    lines.append(f"    {at:4.1f}s  {text}")
+            elif detail.narration:
+                lines.append("旁白提词：无字幕入点，录制时只播整段旁白，请按详情里的旁白文字自行控节奏")
+        if detail.scene:
+            lines.append(f"画面要点：{detail.scene}")
+        lines += [
+            f"入口页：{detail.entry_name}  {detail.entry_path}",
+            (f"目标时长 {self._fmt(detail.target_seconds)} ｜ 音频实际 {self._fmt(detail.audio_seconds)}"
+             f" ｜ 建议朗读 {self._fmt(detail.read_seconds)}"
+             f" ｜ 镜头秒 {self._fmt(detail.delay_seconds)}"
+             f" ｜ 字数 {detail.char_count if detail.char_count is not None else '—'}"),
+        ]
+        if entry.is_login:
+            lines.append("登录类型：不录制（登录片段不进成片；每组 S01 的登录界面镜头照常可录，如 E03_S01）")
+        elif entry.role not in ("shared", "guest"):
+            session_name = (entry.raw.get("session") or entry.role)
+            note = ("已检测到 %s.json" % session_name) if session_file(session_name).exists() else "未检测到会话文件"
+            lines.append(f"登录态：不判断（默认操作者已登录；{note}，页面若回登录页会静默续登一次）")
+        if detail.srt_to is not None:
+            lines.append(
+                f"字幕区间（全集）：{catalog.range_text(detail.srt_from, detail.srt_to)}"
+                f"    集内：{catalog.range_text(max(0.0, detail.srt_from - detail.srt_offset), detail.srt_to - detail.srt_offset)}"
+            )
+        else:
+            lines.append("字幕区间：未知（配音分段清单缺该镜入点/出点）")
+        for start, end, text in detail.srt_lines:
+            lines.append(f"    {catalog.hms(start)} - {catalog.hms(end)}：{text}")
+        if detail.narration:
+            seconds = detail.narration_seconds if detail.narration_seconds else detail.read_seconds
+            lines.append(f"配音旁白（{self._fmt(seconds)}）：{detail.narration}")
+        for media in detail.media:
+            lines.append(f"{media.kind.upper()}：{media.path}  "
+                         f"[{'存在' if media.exists else '缺失'}] {media.detail}")
+        for warning in detail.warnings:
+            lines.append(f"⚠ {warning}")
+        if entry.error:
+            lines.append(f"✖ {entry.error}")
+
+        last_inject = self.last_inject.get(entry.shot)
+        last_result = self.last_result.get(entry.shot)
+        lines.append(
+            "最近注入：" + ("未注入" if not last_inject else
+                            f"{last_inject.get('template')}｜"
+                            f"{'成功' if last_inject.get('ok') else '失败'}｜"
+                            f"影响 {last_inject.get('affected_rows')}")
+        )
+        lines.append(
+            "最近录制：" + ("未录制" if not last_result else
+                            f"{'通过' if last_result.get('ok') else '失败'}｜"
+                            f"偏差 {self._fmt(last_result.get('delta'))}")
+        )
+        self._set_detail_text("\n".join(lines))
+
+    def _manual_cues(self, entry, detail) -> list[tuple[float, str]]:
+        try:
+            return build_manual_cues(
+                detail.narration, detail.srt_lines,
+                (detail.srt_from or 0.0) - (detail.srt_offset or 0.0),
+                float(detail.narration_seconds or detail.read_seconds or 0.0),
+                float(entry.target_seconds or 0.0),
+            )
+        except Exception:
+            return []
+
+    def _on_tree_select(self, _event=None) -> None:
+        selection = self.tree.selection()
+        if not selection:
+            return
+        entry = next((e for e in self.entries if e.uid == selection[0]), None)
+        if entry is None:
+            return
+        index = self.entries.index(entry)
+        self.cb_shot.current(index)
+        self._show_detail(entry)
+
+    def _on_shot_combo(self, _event=None) -> None:
+        index = self.cb_shot.current()
+        if 0 <= index < len(self.entries):
+            entry = self.entries[index]
+            self.tree.selection_set(entry.uid)
+            self.tree.see(entry.uid)
+            self._show_detail(entry)
+
+    # ---------------- 按钮与状态 ----------------
+    def _status_tag(self, status: str) -> str:
+        if status.startswith("失败"):
+            return "fail"
+        if status.startswith("配置错误"):
+            return "dup"
+        return {"通过": "ok", "录制中": "run", "已演练": "ok",
+                "已取消": "cxl"}.get(status, "cxl" if status.startswith("跳过") else "")
+
+    def _set_locked(self, locked: bool) -> None:                  # [FR-C05.4]
+        self.cb_role.configure(state="disabled" if locked else "readonly")
+        self.cb_shot.configure(state="disabled" if locked else "readonly")
+        for widget in (self.btn_rec, self.btn_group, self.btn_inject):
+            widget.configure(state="disabled" if locked else "normal")
+        self.btn_stop.configure(
+            state="normal" if (locked and self.group_mode) else "disabled")
+
+    def _refresh_buttons(self) -> None:                           # [FR-C05.3]
+        if self.recording:
+            return
+        # 有镜头（无论自动/人工）就放开“录制”；顺序录制只跑自动镜且跳过登录类型
+        has_any = bool(self.entries)
+        has_auto = any(not entry.is_manual and not entry.is_login for entry in self.entries)
+        self.btn_rec.configure(state="normal" if has_any else "disabled")
+        self.btn_group.configure(
+            state="normal" if (has_auto and not catalog.has_config_error(self.entries)) else "disabled")
+        self.btn_stop.configure(state="disabled")
+
+    # ---------------- 任务发起 ----------------
+    def _overwrite_guard(self, entry) -> bool:
+        if entry.is_login:                       # 登录镜产物是会话文件，重录即刷新，无害
+            return False
+        output = cfg.DIR_OUT / f"{entry.shot}.mp4"
+        if not output.exists():
+            return False
+        return not messagebox.askyesno("确认重录", TEXT["CONFIRM_OVERWRITE"])
+
+    def _current_inject_task(self, entry) -> dict | None:
+        template = self._selected_tpl()
+        if template is None:
+            return None
+        values = {name: var.get().strip() for name, var in self.param_vars.items()}
+        if inject.missing_required(template, values):
+            return None
+        if template.role != entry.role:
+            return None
+        return {
+            "template": template,
+            "values": values,
+            "ignore_failure": self.var_ignore_inject.get(),
+            "confirmed": True,
+        }
+
+    def _do_record(self) -> None:
+        if self.recording:                       # [FR-C05.3] 并发启动必须被忽略并有提示
+            self.stage.config(text=TEXT["STATUS_RUNNING_ACTIVE"])
+            return
+        entry = self._selected()
+        if entry is None:
+            self.stage.config(text=TEXT["ERR_SHOT_EMPTY"])
+            return
+        if entry.is_login:                      # 登录类型不录制；每组 S01 的登录界面照常可录
+            self.stage.config(text=TEXT["ERR_LOGIN_NOT_RECORDED"])
+            messagebox.showinfo("登录类型不录制", TEXT["ERR_LOGIN_NOT_RECORDED"])
+            return
+        if entry.is_manual:                     # 人工/合成镜：开窗 + 播旁白 + 计时录屏，画面人工操作
+            credentials = self._read_cred(manual=True)
+            if credentials is None or self._overwrite_guard(entry):
+                return
+            self.recording, self.group_mode = True, False
+            self._set_locked(True)
+            self.stage.config(text=TEXT["STAGE_MANUAL_PREPARE"].format(
+                sec=entry.target_seconds or 12))
+            self.worker.post({"kind": "manual_run", "entry": entry, "cred": credentials})
+            return
+        credentials = self._read_cred()
+        if credentials is None or self._overwrite_guard(entry):
+            return
+        inject_task = None
+        if self.var_inject_before.get() and self._selected_tpl() is not None:
+            inject_task = self._current_inject_task(entry)
+            if inject_task is None:
+                self.inject_out.config(
+                    text="注入参数不完整或模板角色不匹配：请补齐必填项，或取消勾选「录制前先注入」",
+                    foreground="#f87171")
+                return
+            if inject_task["template"].consumable and not messagebox.askyesno(
+                    "确认注入", TEXT["CONFIRM_CONSUMABLE"]):
+                return
+        self.recording, self.group_mode = True, False
+        self._set_locked(True)
+        self.stage.config(text=f"准备录制 {entry.shot}")
+        self.worker.post({"kind": "record_one", "entry": entry,
+                          "cred": credentials, "inject": inject_task})
+
+    def _do_group(self) -> None:
+        credentials = self._read_cred()
+        if credentials is None:
+            return
+        if not self.entries:
+            self.stage.config(text=TEXT["ERR_SHOT_EMPTY"])
+            return
+        # 从“当前选中的镜头”开始向下排：选中之前的镜头不参与本轮顺序录制
+        current = self._selected()
+        start = self.entries.index(current) if current is not None else 0
+        ordered = self.entries[start:]
+        auto = [entry for entry in ordered
+                if not entry.is_manual and not entry.is_login]
+        if not auto:
+            messagebox.showinfo("无可自动录制镜头", TEXT["GROUP_ONLY_MANUAL"])
+            self.stage.config(text=TEXT["GROUP_ONLY_MANUAL"])
+            return
+        if catalog.has_config_error(auto):
+            first = next(e for e in auto if e.error)
+            messagebox.showerror("配置错误", f"存在配置错误，不能顺序录制：\n{first.error}")
+            return
+        if self.var_inject_before.get():
+            messagebox.showinfo("顺序录制说明", TEXT["TIP_GROUP_NO_INJECT"])
+        self.recording, self.group_mode = True, True
+        self._set_locked(True)
+        self.progress.configure(maximum=len(auto), value=0)
+        from .. import settings as _cfg
+        live = bool(getattr(_cfg, "LIVE_WINDOW", True)) and len(auto) >= 2
+        tail = "；全程一个 Edge 窗口，组末统一出片" if live else "；逐镜开窗录制"
+        head = f"从 {auto[0].shot} 开始向下"
+        skipped = len(ordered) - len(auto)
+        self.stage.config(
+            text=f"顺序录制{head}：{len(auto)} 镜自动镜（跳过人工/登录镜 {skipped} 个{tail}）")
+        self.worker.post({"kind": "record_group", "entries": ordered,
+                          "cred": credentials, "policy": self.var_policy.get(),
+                          "skip_passed": self.var_skip.get(), "inject_map": {}})
+
+    def _do_stop(self) -> None:
+        self.worker.stop_after_current()
+        self.btn_stop.configure(state="disabled")
+        self.stage.config(text="已请求停止后续：当前镜收尾后不再启动新镜")
+
+    def _do_inject(self) -> None:                                 # [FR-C08.7]
+        template, entry = self._selected_tpl(), self._selected()
+        if template is None or entry is None:
+            return
+        values = {name: var.get().strip() for name, var in self.param_vars.items()}
+        missing = inject.missing_required(template, values)
+        if missing:
+            self.inject_out.config(text="必填参数为空：" + "、".join(missing), foreground="#f87171")
+            return
+        if template.role != entry.role:
+            self.inject_out.config(
+                text=f"该模板适用角色为 {template.role}，与当前镜头角色 {entry.role} 不一致",
+                foreground="#f87171")
+            return
+        credentials = self._read_cred()
+        if credentials is None:
+            return
+        confirmed = True
+        if template.consumable:
+            if not messagebox.askyesno("确认注入", TEXT["CONFIRM_CONSUMABLE"]):
+                return
+        self.inject_out.config(text=f"注入中（{template.name}）…", foreground="#38bdf8")
+        self.worker.post({"kind": "inject_only", "entry": entry, "cred": credentials,
+                          "template": template, "values": values, "confirmed": confirmed})
+
+    # ---------------- 事件泵 ----------------
+    def _pump(self) -> None:
+        try:
+            if not self.root.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        for _ in range(200):
+            try:
+                event = self.q.get_nowait()
+            except queue.Empty:
+                break
+            self._handle(event)
+        try:
+            self.root.after(120, self._pump)
+        except tk.TclError:
+            pass
+
+    def _handle(self, event: dict) -> None:                        # [FR-C07]
+        kind = event.get("kind")
+        if kind == "stage":
+            text = event.get("text", "")
+            elapsed = event.get("elapsed")
+            if elapsed:
+                text = f"{text}（已用 {elapsed}s）"
+            self.stage.config(text=text)
+            if event.get("total"):
+                self.progress.configure(maximum=event["total"], value=event.get("index", 0))
+        elif kind == "shot_status":
+            self._update_row(event.get("shot"), event.get("status"), event.get("reason", ""))
+        elif kind == "result":
+            self.last_result[event.get("shot", "")] = event
+            self._append_result(event)
+            if not self.group_mode:
+                self.recording = False
+                self._set_locked(False)
+                self._refresh_buttons()
+                self._refresh_detail()
+        elif kind == "summary":
+            self.last_result.setdefault("__summary__", event)
+            self._finish_group(event)
+        elif kind == "inject_result":
+            self.last_inject[event.get("shot", "")] = event
+            self._show_inject_result(event)
+            self._refresh_detail()
+
+    def _update_row(self, shot: str, status: str, reason: str = "") -> None:
+        iid = self.shot_iid.get(shot or "")
+        if not iid or not self.tree.exists(iid):
+            return
+        values = list(self.tree.item(iid, "values"))
+        if len(values) >= 7:
+            values[6] = status if not reason else f"{status}｜{reason}"
+            self.tree.item(iid, values=values, tags=(self._status_tag(status),))
+
+    def _append_result(self, event: dict) -> None:
+        fail_stage = event.get("failStage") or ""
+        res = "通过" if event.get("ok") else (f"失败（{fail_stage}）" if fail_stage else "失败")
+        if event.get("over"):
+            res = "超差"
+        row = (
+            time.strftime("%H:%M:%S"),
+            event.get("role", ""),
+            event.get("shot", ""),
+            res,
+            self._fmt(event.get("target")),
+            self._fmt(event.get("duration")),
+            ("超差" if event.get("over") else self._fmt(event.get("delta"))),
+            event.get("video") or event.get("evidence") or "",
+            event.get("log") or "",
+            (f"{fail_stage}｜{event.get('error')}" if event.get("error") else ""),
+        )
+        self.res_tree.insert("", 0, values=row)
+        for extra in self.res_tree.get_children()[20:]:
+            self.res_tree.delete(extra)
+
+    def _show_inject_result(self, event: dict) -> None:
+        ok = bool(event.get("ok"))
+        text = (f"{'成功' if ok else '失败'}｜模板 {event.get('template')}｜"
+                f"HTTP {event.get('http_status')}｜影响 {event.get('affected_rows')}｜"
+                f"{event.get('duration_ms')}ms")
+        if not ok:
+            text += f"｜{event.get('error')}"
+        if event.get("http_status_note"):
+            text += f"｜{event['http_status_note']}"
+        self.inject_out.config(text=text, foreground="#22c55e" if ok else "#f87171")
+
+    def _finish_group(self, event: dict) -> None:
+        self.recording, self.group_mode = False, False
+        self._set_locked(False)
+        self._refresh_buttons()
+        head = (f"通过 {event.get('passed', 0)} ｜ 失败 {event.get('failed', 0)} ｜ "
+                f"已取消 {event.get('cancelled', 0)} ｜ 未执行 {event.get('notrun', 0)} ｜ "
+                f"人工镜跳过 {event.get('skipped', 0)} ｜ "
+                f"耗时 {event.get('total_ms', 0) / 1000:.1f}s")
+        detail = ""
+        if event.get("note"):
+            detail += "\n" + event["note"]
+        if event.get("fail_list"):
+            detail += "\n失败：" + "；".join(f"{s}（{r}）" for s, r in event["fail_list"])
+        self.stage.config(text=head)
+        messagebox.showinfo("顺序录制汇总", head + detail)
+
+    def _refresh_detail(self) -> None:
+        entry = self._selected()
+        if entry is not None and self.recording is False:
+            self._show_detail(entry)
+
+    # ---------------- 生命周期 ----------------
+    def _write_start_log(self) -> None:                            # [P13]
+        try:
+            cfg.DIR_LOG.mkdir(parents=True, exist_ok=True)
+            with (cfg.DIR_LOG / "控制台启动.log").open("a", encoding="utf-8") as handle:
+                handle.write(f"{time.strftime('%F %T')} pid={__import__('os').getpid()} "
+                             f"hwnd={self.root.winfo_id()} argv={self.argv}\n")
+        except Exception:
+            pass
+
+    def run(self) -> int:
+        self.lock_path, error, cleaned = lock.acquire()
+        if self.lock_path is None:
+            messagebox.showwarning("已在运行", TEXT["SINGLE_INSTANCE"].format(msg=error))
+            self.root.destroy()
+            return 0                                               # [Q-C02] 不改退出码语义
+        if cleaned:
+            self.stage.config(text="检测到上次异常退出遗留的锁文件，已清理")
+        orphans = lock.orphan_edge_count()                         # [P1b]
+        if orphans:
+            messagebox.showwarning(
+                "残留浏览器",
+                f"检测到 {orphans} 个 msedge.exe 进程，可能是上次异常退出遗留。\n"
+                "建议先在任务管理器结束这些进程，再开始录制（否则可能出现双窗口抢焦点）。")
+        self._write_start_log()
+        try:
+            self.root.mainloop()
+        finally:
+            self.worker.shutdown()
+            lock.release(self.lock_path)
+        return 0
+
+    def _on_close(self) -> None:                                   # [P1] 先收尾再退出
+        if self._closing:
+            return
+        if not self.recording:
+            self._destroy()
+            return
+        if not messagebox.askyesno("确认退出", TEXT["CONFIRM_CLOSE_RECORDING"]):
+            return
+        self._closing = True
+        self.worker.stop_after_current()
+        self.stage.config(text="当前镜收尾中，完成后自动退出…")
+        self.btn_stop.configure(state="disabled")
+        self.root.after(400, self._close_when_idle)
+
+    def _close_when_idle(self) -> None:
+        if self.recording:
+            self.root.after(400, self._close_when_idle)
+            return
+        self._destroy()
+
+    def _destroy(self) -> None:
+        self._closing = True
+        self.root.destroy()

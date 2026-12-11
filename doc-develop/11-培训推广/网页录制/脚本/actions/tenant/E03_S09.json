@@ -1,0 +1,199 @@
+{
+  "shot": "E03_S09",
+  "title": "第3集 3-9 左侧预订审核· 状态下拉预定待确认· 行操作确认占座",
+  "shotNo": "3-9",
+  "recordMode": "auto",
+  "scene": "左侧「预订审核」→ 状态筛「预定已确认」并点「搜索」→ 行内「撤回」变待确认 → 筛「预定待确认」→「确认」占座 → 再筛「预定已确认」看结果；「取消待确认 / 候补」只切下拉看列表，不点会释放席位或改派候补的按钮",
+  "narrationSeconds": 17.0,
+  "targetSeconds": 28.0,
+  "session": "tenant_admin",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    2.8,
+    4.4,
+    6.6
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位预订审核",
+      "selector": "div.menu-item[key=\"booking_audit\"]"
+    },
+    {
+      "at": 1.8,
+      "action": "click",
+      "label": "打开预订审核",
+      "selector": "div.menu-item[key=\"booking_audit\"]"
+    },
+    {
+      "at": 2.4,
+      "action": "waitVisible",
+      "label": "等待预订审核页",
+      "selector": "#booking-status-select",
+      "timeout": 20000
+    },
+    {
+      "at": 2.8,
+      "action": "selectReal",
+      "label": "状态选预定已确认",
+      "selector": "#booking-status-select",
+      "value": "booked"
+    },
+    {
+      "at": 3.2,
+      "action": "clickFirst",
+      "label": "点搜索",
+      "selector": "#dynamic-content-center button",
+      "text": "搜索"
+    },
+    {
+      "at": 3.6,
+      "action": "waitVisible",
+      "label": "等待已确认预订行",
+      "selector": "#pending-reservations tr",
+      "timeout": 15000
+    },
+    {
+      "at": 4.0,
+      "action": "hover",
+      "label": "已确认行",
+      "selector": "#pending-reservations tr:has-text(\"2026-11-30\")",
+      "index": 0
+    },
+    {
+      "at": 4.4,
+      "action": "click",
+      "label": "撤回为待确认（直接生效）",
+      "selector": "#pending-reservations tr:has-text(\"2026-11-30\") button",
+      "text": "撤回",
+      "index": 0
+    },
+    {
+      "at": 5.0,
+      "action": "selectReal",
+      "label": "状态选预定待确认",
+      "selector": "#booking-status-select",
+      "value": "booking"
+    },
+    {
+      "at": 5.4,
+      "action": "clickFirst",
+      "label": "点搜索",
+      "selector": "#dynamic-content-center button",
+      "text": "搜索"
+    },
+    {
+      "at": 5.8,
+      "action": "waitVisible",
+      "label": "等待待确认行",
+      "selector": "#pending-reservations tr",
+      "timeout": 15000
+    },
+    {
+      "at": 6.2,
+      "action": "hover",
+      "label": "待确认行",
+      "selector": "#pending-reservations tr",
+      "index": 0
+    },
+    {
+      "at": 6.6,
+      "action": "click",
+      "label": "确认占座（直接生效）",
+      "selector": "#pending-reservations tr button",
+      "text": "确认",
+      "index": 0
+    },
+    {
+      "at": 7.2,
+      "action": "hover",
+      "label": "预订列表已刷新",
+      "selector": "#pending-reservations"
+    },
+    {
+      "at": 7.6,
+      "action": "selectReal",
+      "label": "状态选预定已确认",
+      "selector": "#booking-status-select",
+      "value": "booked"
+    },
+    {
+      "at": 8.0,
+      "action": "clickFirst",
+      "label": "点搜索",
+      "selector": "#dynamic-content-center button",
+      "text": "搜索"
+    },
+    {
+      "at": 8.4,
+      "action": "waitVisible",
+      "label": "等待已确认行",
+      "selector": "#pending-reservations tr",
+      "timeout": 15000
+    },
+    {
+      "at": 8.8,
+      "action": "hover",
+      "label": "已确认行",
+      "selector": "#pending-reservations tr:has-text(\"2026-11-30\")",
+      "index": 0
+    },
+    {
+      "at": 9.2,
+      "action": "hover",
+      "label": "取消按钮（只看不点）",
+      "selector": "#pending-reservations tr button",
+      "text": "取消",
+      "index": 0
+    },
+    {
+      "at": 9.6,
+      "action": "selectReal",
+      "label": "状态选取消待确认",
+      "selector": "#booking-status-select",
+      "value": "cancelling"
+    },
+    {
+      "at": 10.0,
+      "action": "clickFirst",
+      "label": "点搜索",
+      "selector": "#dynamic-content-center button",
+      "text": "搜索"
+    },
+    {
+      "at": 10.4,
+      "action": "hover",
+      "label": "取消待确认列表",
+      "selector": "#pending-reservations"
+    },
+    {
+      "at": 10.8,
+      "action": "selectReal",
+      "label": "状态选候补",
+      "selector": "#booking-status-select",
+      "value": "waiting"
+    },
+    {
+      "at": 11.2,
+      "action": "clickFirst",
+      "label": "点搜索",
+      "selector": "#dynamic-content-center button",
+      "text": "搜索"
+    },
+    {
+      "at": 11.6,
+      "action": "hover",
+      "label": "候补列表",
+      "selector": "#pending-reservations"
+    },
+    {
+      "at": 12.0,
+      "action": "hover",
+      "label": "状态下拉收尾",
+      "selector": "#booking-status-select",
+      "until": 17.0
+    }
+  ]
+}

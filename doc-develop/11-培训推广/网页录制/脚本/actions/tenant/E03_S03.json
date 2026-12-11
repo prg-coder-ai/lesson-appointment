@@ -1,0 +1,182 @@
+{
+  "shot": "E03_S03",
+  "title": "第3集 3-3 左侧用户管理·教师管理· 状态筛选选待审核（暂不可登",
+  "shotNo": "3-3",
+  "recordMode": "auto",
+  "scene": "左侧「用户管理 → 教师管理」→（录制前经注册接口准备一位待审核教师，不占画面）→ 状态筛选「待审核（暂不可登录）」并点「搜索」→ 行内「启用」→ 状态转正常；再筛选「正常」演示「禁用」→ 重置筛选后对同一教师「重置密码」（原生 confirm）",
+  "narrationSeconds": 14.0,
+  "targetSeconds": 23.0,
+  "session": "tenant_admin",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    5.8,
+    8.4,
+    11.0
+  ],
+  "timeline": [
+    {
+      "at": 0.4,
+      "action": "fetch",
+      "label": "准备一位待审核教师（后台注册，不改画面）",
+      "url": "/api/v1/user/register",
+      "method": "POST",
+      "body": {
+        "account": "seed_t_{{stamp}}",
+        "password": "123456",
+        "role": "teacher",
+        "phone": "1{{stamp}}",
+        "email": "seed_t_{{stamp}}@example.com",
+        "name": "演示待审教师{{stamp}}",
+        "tenantCode": "demo"
+      },
+      "expectStatus": 200,
+      "expectCode": 200
+    },
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位教师管理",
+      "selector": "div.menu-item[key=\"teacher\"]"
+    },
+    {
+      "at": 1.8,
+      "action": "click",
+      "label": "打开教师管理",
+      "selector": "div.menu-item[key=\"teacher\"]"
+    },
+    {
+      "at": 2.4,
+      "action": "waitVisible",
+      "label": "等待教师列表",
+      "selector": "#user-table-body",
+      "timeout": 20000
+    },
+    {
+      "at": 2.6,
+      "action": "type",
+      "label": "按本次账号过滤",
+      "selector": "#user-account-input",
+      "value": "seed_t_{{stamp}}",
+      "delay": 60
+    },
+    {
+      "at": 4.6,
+      "action": "selectReal",
+      "label": "状态筛待审核",
+      "selector": "#user-status-select",
+      "value": "pending"
+    },
+    {
+      "at": 5.0,
+      "action": "clickFirst",
+      "label": "点搜索应用筛选",
+      "selector": "#dynamic-content-center button",
+      "text": "搜索"
+    },
+    {
+      "at": 5.4,
+      "action": "waitVisible",
+      "label": "等本次待审教师出现",
+      "selector": "#user-table-body tr:has-text(\"演示待审教师{{stamp}}\")",
+      "timeout": 15000
+    },
+    {
+      "at": 5.8,
+      "action": "hover",
+      "label": "待审核行操作列",
+      "selector": "#user-table-body tr:has-text(\"演示待审教师{{stamp}}\")"
+    },
+    {
+      "at": 6.2,
+      "action": "click",
+      "label": "启用（审核通过）",
+      "selector": "#user-table-body tr:has-text(\"演示待审教师{{stamp}}\") button",
+      "text": "启用"
+    },
+    {
+      "at": 6.8,
+      "action": "hover",
+      "label": "状态已转正常",
+      "selector": "#user-table-body"
+    },
+    {
+      "at": 7.2,
+      "action": "selectReal",
+      "label": "状态筛正常",
+      "selector": "#user-status-select",
+      "value": "active"
+    },
+    {
+      "at": 7.6,
+      "action": "clickFirst",
+      "label": "点搜索看正常态",
+      "selector": "#dynamic-content-center button",
+      "text": "搜索"
+    },
+    {
+      "at": 8.0,
+      "action": "waitVisible",
+      "label": "等该教师回到正常列表",
+      "selector": "#user-table-body tr:has-text(\"演示待审教师{{stamp}}\")",
+      "timeout": 15000
+    },
+    {
+      "at": 8.4,
+      "action": "hover",
+      "label": "正常行操作列",
+      "selector": "#user-table-body tr:has-text(\"演示待审教师{{stamp}}\")"
+    },
+    {
+      "at": 8.8,
+      "action": "click",
+      "label": "禁用（直接生效，无确认框）",
+      "selector": "#user-table-body tr:has-text(\"演示待审教师{{stamp}}\") button",
+      "text": "禁用"
+    },
+    {
+      "at": 9.4,
+      "action": "selectReal",
+      "label": "重置筛选看全部",
+      "selector": "#user-status-select",
+      "value": ""
+    },
+    {
+      "at": 9.8,
+      "action": "clickFirst",
+      "label": "点搜索",
+      "selector": "#dynamic-content-center button",
+      "text": "搜索"
+    },
+    {
+      "at": 10.2,
+      "action": "waitVisible",
+      "label": "等该教师仍在列表",
+      "selector": "#user-table-body tr:has-text(\"演示待审教师{{stamp}}\")",
+      "timeout": 15000
+    },
+    {
+      "at": 10.6,
+      "action": "hover",
+      "label": "已禁用行",
+      "selector": "#user-table-body tr:has-text(\"演示待审教师{{stamp}}\")"
+    },
+    {
+      "at": 11.0,
+      "action": "clickDialog",
+      "label": "重置密码确认（原生 confirm）",
+      "selector": "#user-table-body tr:has-text(\"演示待审教师{{stamp}}\") button",
+      "text": "重置密码",
+      "accept": true,
+      "waitSeconds": 8,
+      "require": true
+    },
+    {
+      "at": 11.8,
+      "action": "hover",
+      "label": "教师列表收尾",
+      "selector": "#user-table-body",
+      "until": 16.0
+    }
+  ]
+}

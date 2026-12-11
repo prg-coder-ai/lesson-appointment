@@ -1,0 +1,106 @@
+{
+  "shot": "E05_S04",
+  "title": "第5集 5-4 学生端课程筛选",
+  "level": "B",
+  "entry": "student.home",
+  "session": "student",
+  "readySelector": "#dynamic-content-center",
+  "targetSeconds": 27.5,
+  "frameTimes": [1.8, 15.1, 25.7],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "click",
+      "selector": "div.menu-item[key=\"booking\"]",
+      "until": 1.4,
+      "label": "进入课程预订"
+    },
+    {
+      "at": 1.4,
+      "action": "waitVisible",
+      "selector": "#btn-search-course",
+      "until": 2.4,
+      "label": "等待筛选行渲染"
+    },
+    {
+      "at": 2.4,
+      "action": "type",
+      "selector": "#course-name-input",
+      "value": "英语",
+      "delay": 120,
+      "until": 4.6,
+      "label": "输入课程名称"
+    },
+    {
+      "at": 4.6,
+      "action": "selectOverlay",
+      "selector": "#course-workLanguage-select",
+      "value": "",
+      "items": ["授课语言：全部", "英语", "日语", "韩语"],
+      "index": 0,
+      "hold": 1.2,
+      "settle": 0.3,
+      "until": 7.4,
+      "label": "授课语言筛选"
+    },
+    {
+      "at": 7.4,
+      "action": "selectOverlay",
+      "selector": "#course-difficulty-select",
+      "value": "",
+      "items": ["难度：全部", "入门", "进阶", "中级", "高级"],
+      "index": 0,
+      "hold": 1.2,
+      "settle": 0.3,
+      "until": 10.2,
+      "label": "难度筛选"
+    },
+    {
+      "at": 10.2,
+      "action": "selectOverlay",
+      "selector": "#course-classForm-select",
+      "value": "",
+      "items": ["授课形式：全部", "一对一", "小班课"],
+      "index": 0,
+      "hold": 1.2,
+      "settle": 0.3,
+      "until": 13.0,
+      "label": "授课形式筛选"
+    },
+    {
+      "at": 13.0,
+      "action": "click",
+      "selector": "#btn-search-course",
+      "until": 14.4,
+      "label": "点击搜索"
+    },
+    {
+      "at": 14.4,
+      "action": "click",
+      "selector": "#btn-reset-course",
+      "until": 15.8,
+      "label": "点击重置"
+    },
+    {
+      "at": 15.8,
+      "action": "scrollTo",
+      "selector": "#courseCardList",
+      "until": 18.0,
+      "label": "滚动到课程卡片"
+    },
+    {
+      "at": 18.0,
+      "action": "hover",
+      "selector": "#courseCardList",
+      "until": 23.0,
+      "label": "停留课程卡片"
+    },
+    {
+      "at": 23.0,
+      "action": "hover",
+      "selector": "#coursePagebar",
+      "until": 27.5,
+      "label": "查看课程分页"
+    }
+  ]
+}

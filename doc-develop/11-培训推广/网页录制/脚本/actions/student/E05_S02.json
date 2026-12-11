@@ -1,0 +1,150 @@
+{
+  "shot": "E05_S02",
+  "title": "第5集 5-2 特写注册成功后的审核提示条·再切登录页，用未审核账号",
+  "shotNo": "5-2",
+  "recordMode": "auto",
+  "scene": "特写注册成功后的审核提示条；再切登录页，用未审核账号点「登录系统」，展示待审核提示文案；角标\"不是密码错误\"",
+  "narrationSeconds": 7.0,
+  "targetSeconds": 15.0,
+  "session": "student",
+  "noRelogin": true,
+  "entry": "login.register",
+  "readySelector": "#show-register",
+  "frameTimes": [
+    3.8,
+    8.4,
+    12.6
+  ],
+  "timeline": [
+    {
+      "at": 0.8,
+      "action": "click",
+      "label": "打开注册弹窗",
+      "selector": "#show-register",
+      "until": 1.6
+    },
+    {
+      "at": 1.6,
+      "action": "waitVisible",
+      "label": "等待注册弹窗",
+      "selector": "#register-modal",
+      "timeout": 15000
+    },
+    {
+      "at": 2.2,
+      "action": "selectReal",
+      "label": "身份选学生",
+      "selector": "#register-role",
+      "value": "student",
+      "until": 3.2
+    },
+    {
+      "at": 3.2,
+      "action": "type",
+      "label": "填账号",
+      "selector": "#register-username",
+      "value": "stu{{stamp}}",
+      "until": 4.4
+    },
+    {
+      "at": 4.4,
+      "action": "type",
+      "label": "填姓名",
+      "selector": "#register-name",
+      "value": "演示学生",
+      "until": 5.4
+    },
+    {
+      "at": 5.4,
+      "action": "type",
+      "label": "填密码",
+      "selector": "#register-password",
+      "value": "Demo123456",
+      "until": 6.4
+    },
+    {
+      "at": 6.4,
+      "action": "type",
+      "label": "填确认密码",
+      "selector": "#register-confirm-pwd",
+      "value": "Demo123456",
+      "until": 7.4
+    },
+    {
+      "at": 7.4,
+      "action": "type",
+      "label": "填租户编码",
+      "selector": "#tenant-code",
+      "value": "demo",
+      "until": 8.2
+    },
+    {
+      "at": 8.2,
+      "action": "click",
+      "label": "勾选协议",
+      "selector": "#register-agree-legal",
+      "force": true,
+      "until": 8.8
+    },
+    {
+      "at": 8.8,
+      "action": "click",
+      "label": "提交注册",
+      "selector": "#register-btn",
+      "until": 9.6
+    },
+    {
+      "at": 9.6,
+      "action": "assertText",
+      "label": "审核提示条",
+      "selector": "#register-success",
+      "expect": "注册申请提交成功",
+      "name": "registerTip"
+    },
+    {
+      "at": 10.6,
+      "action": "click",
+      "label": "关闭注册弹窗",
+      "selector": "#close-modal",
+      "until": 11.4
+    },
+    {
+      "at": 11.4,
+      "action": "type",
+      "label": "填待审核账号",
+      "selector": "#username",
+      "value": "stu{{stamp}}",
+      "until": 12.4
+    },
+    {
+      "at": 12.4,
+      "action": "type",
+      "label": "填密码",
+      "selector": "#password",
+      "value": "Demo123456",
+      "until": 13.2
+    },
+    {
+      "at": 13.2,
+      "action": "selectReal",
+      "label": "身份选学生",
+      "selector": "#login-role",
+      "value": "tenant",
+      "until": 14.0
+    },
+    {
+      "at": 14.0,
+      "action": "click",
+      "label": "点登录",
+      "selector": "#login-btn",
+      "until": 14.8
+    },
+    {
+      "at": 14.8,
+      "action": "assertText",
+      "label": "待审核提示文案",
+      "selector": "#login-error",
+      "name": "pendingMsg"
+    }
+  ]
+}

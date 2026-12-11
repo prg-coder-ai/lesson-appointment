@@ -1,0 +1,11 @@
+{
+  "shot": "E01_S02",
+  "title": "第1集 1-2 学生端登录页与课程预订页左右分屏·右侧用行业词替换示",
+  "shotNo": "1-2",
+  "recordMode": "composite",
+  "manual": true,
+  "role": "shared",
+  "scene": "学生端登录页与课程预订页左右分屏；右侧用行业词替换示意（如\"教师/学生\"换成法律行业称呼），播放器右下角角标「界面词汇可配置」",
+  "narrationSeconds": 10.0,
+  "targetSeconds": 13.5
+}

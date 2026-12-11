@@ -1,0 +1,101 @@
+{
+  "shot": "E03_S02",
+  "title": "第3集 3-2 左侧第 1 项数据总览· 统计卡教师总数、学生总数、",
+  "shotNo": "3-2",
+  "recordMode": "auto",
+  "scene": "左侧第 1 项「数据总览」→ 统计卡依次扫过「教师总数、学生总数、课程总数、本月预订数、本月课程预约人次」→ 右侧「待审核 / 预订 / 取消预订 / 学生改期 / 教师改期 / 今日课程数」指标",
+  "narrationSeconds": 13.5,
+  "targetSeconds": 22.5,
+  "session": "tenant_admin",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    4.4,
+    10.6,
+    15.8
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位数据总览",
+      "selector": "div.menu-item[key=\"overview\"]",
+      "until": 1.8
+    },
+    {
+      "at": 1.8,
+      "action": "click",
+      "label": "打开数据总览",
+      "selector": "div.menu-item[key=\"overview\"]",
+      "until": 2.6
+    },
+    {
+      "at": 2.7,
+      "action": "waitVisible",
+      "label": "等待统计卡渲染",
+      "selector": ".stats-panel",
+      "timeout": 15000
+    },
+    {
+      "at": 3.0,
+      "action": "hover",
+      "label": "统计卡区",
+      "selector": ".stats-panel",
+      "until": 4.2
+    },
+    {
+      "at": 4.2,
+      "action": "hover",
+      "label": "教师总数",
+      "selector": ".stats-item",
+      "index": 0,
+      "until": 5.6
+    },
+    {
+      "at": 5.6,
+      "action": "hover",
+      "label": "学生总数",
+      "selector": ".stats-item",
+      "index": 1,
+      "until": 6.8
+    },
+    {
+      "at": 6.8,
+      "action": "hover",
+      "label": "课程总数",
+      "selector": ".stats-item",
+      "index": 2,
+      "until": 8.0
+    },
+    {
+      "at": 8.0,
+      "action": "hover",
+      "label": "本月预订数",
+      "selector": ".stats-item",
+      "index": 3,
+      "until": 9.2
+    },
+    {
+      "at": 9.2,
+      "action": "hover",
+      "label": "本月课程预约人次",
+      "selector": ".stats-item",
+      "index": 4,
+      "until": 10.6
+    },
+    {
+      "at": 10.6,
+      "action": "scrollTo",
+      "label": "滚到统计卡底部（待审核/改期指标）",
+      "selector": ".stats-panel",
+      "until": 12.0
+    },
+    {
+      "at": 12.0,
+      "action": "hover",
+      "label": "统计卡收尾",
+      "selector": ".stats-panel",
+      "until": 21.0
+    }
+  ]
+}

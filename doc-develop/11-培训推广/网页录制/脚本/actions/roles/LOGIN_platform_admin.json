@@ -1,0 +1,69 @@
+{
+  "shot": "LOGIN_platform_admin",
+  "role": "platform_admin",
+  "title": "登录片段 平台管理员 登录身份与租户编码联动",
+  "targetSeconds": 14.5,
+  "frameTimes": [1.0, 8.0, 13.5],
+  "timeline": [
+    {
+      "at": 1.2,
+      "action": "type",
+      "selector": "#username",
+      "from": "account",
+      "delay": 90,
+      "until": 3.2,
+      "label": "输入平台管理员账号"
+    },
+    {
+      "at": 3.2,
+      "action": "type",
+      "selector": "#password",
+      "from": "password",
+      "delay": 90,
+      "until": 4.6,
+      "label": "输入密码"
+    },
+    {
+      "at": 4.6,
+      "action": "selectOverlay",
+      "selector": "#login-role",
+      "value": "platform_admin",
+      "items": ["请选择身份", "租户端", "平台管理员"],
+      "index": 2,
+      "hold": 1.4,
+      "settle": 0.35,
+      "until": 6.6,
+      "label": "选择登录身份：平台管理员"
+    },
+    {
+      "at": 6.6,
+      "action": "assertReadonly",
+      "selector": "#login-tenant-code",
+      "expect": "platform",
+      "until": 9.6,
+      "label": "租户编码自动锁定为 platform"
+    },
+    {
+      "at": 9.6,
+      "action": "hover",
+      "selector": "#login-btn",
+      "until": 10.6,
+      "label": "移动到登录按钮"
+    },
+    {
+      "at": 10.6,
+      "action": "click",
+      "selector": "#login-btn",
+      "until": 11.6,
+      "label": "点击登录系统"
+    },
+    {
+      "at": 11.6,
+      "action": "waitUrl",
+      "pattern": "platform_admin\\.html",
+      "timeout": 10000,
+      "until": 14.5,
+      "label": "等待跳转平台管理端"
+    }
+  ]
+}

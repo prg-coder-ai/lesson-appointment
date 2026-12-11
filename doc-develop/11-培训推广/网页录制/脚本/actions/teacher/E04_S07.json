@@ -1,0 +1,11 @@
+{
+  "shot": "E04_S07",
+  "title": "第4集 4-7 左右分屏：左屏教师端预订管理预订卡片（状态、排期详情",
+  "shotNo": "4-7",
+  "recordMode": "composite",
+  "manual": true,
+  "role": "teacher",
+  "scene": "左右分屏：左屏教师端「预订管理」预订卡片（状态、排期详情、取消课次、撤回申请）；右屏租户端「预订审核」行操作依次点「确认」「拒绝」「撤回」，左屏刷新后状态同步",
+  "narrationSeconds": 14.5,
+  "targetSeconds": 24.5
+}

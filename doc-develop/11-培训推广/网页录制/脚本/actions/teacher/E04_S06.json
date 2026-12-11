@@ -1,0 +1,11 @@
+{
+  "shot": "E04_S06",
+  "title": "第4集 4-6 教师端排期详情卡片：镜头扫过课时列表、剩余席位等只读",
+  "shotNo": "4-6",
+  "recordMode": "manual",
+  "manual": true,
+  "role": "teacher",
+  "scene": "教师端「排期详情」卡片：镜头扫过课时列表、剩余席位等只读字段；切租户端「课程排期」工具栏点「删除」→ 确认框\"该排期存在预订，是否继续删除？\"→ 再确认一次",
+  "narrationSeconds": 13.5,
+  "targetSeconds": 23.0
+}

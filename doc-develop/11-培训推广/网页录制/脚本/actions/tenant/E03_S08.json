@@ -1,0 +1,148 @@
+{
+  "shot": "E03_S08",
+  "title": "第3集 3-8 保存后切顶部页签排期结果看课时列表·回排期设置改员额",
+  "shotNo": "3-8",
+  "recordMode": "auto",
+  "scene": "左侧「排期与预订 → 课程排期」→ 选一条已有排期 → 切顶部页签「排期结果」看课时列表 → 回「排期设置」看「员额 / 剩余员额」联动与状态下拉 → 切「候补 / 指定学生」高级页签；本镜只浏览不保存",
+  "narrationSeconds": 11.5,
+  "targetSeconds": 19.0,
+  "session": "tenant_admin",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    5.0,
+    6.8,
+    12.4
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位课程排期",
+      "selector": "div.menu-item[key=\"schedule\"]"
+    },
+    {
+      "at": 1.8,
+      "action": "click",
+      "label": "打开课程排期",
+      "selector": "div.menu-item[key=\"schedule\"]"
+    },
+    {
+      "at": 2.4,
+      "action": "waitVisible",
+      "label": "等待排期下拉",
+      "selector": "#scheduleSelect",
+      "timeout": 20000
+    },
+    {
+      "at": 2.8,
+      "action": "selectReal",
+      "label": "选择第一门课程",
+      "selector": "#courseSelect",
+      "selectIndex": 1
+    },
+    {
+      "at": 4.8,
+      "action": "selectReal",
+      "label": "选一条已有排期",
+      "selector": "#scheduleSelect",
+      "selectIndex": 1
+    },
+    {
+      "at": 5.4,
+      "action": "waitVisible",
+      "label": "等待排期表单",
+      "selector": "#scheduleName",
+      "timeout": 15000
+    },
+    {
+      "at": 5.8,
+      "action": "click",
+      "label": "切排期结果页签",
+      "selector": "button[data-tab=\"tab-result\"]"
+    },
+    {
+      "at": 6.4,
+      "action": "waitVisible",
+      "label": "等待排期结果面板",
+      "selector": "#tab-result",
+      "timeout": 15000
+    },
+    {
+      "at": 6.8,
+      "action": "hover",
+      "label": "课时结果表",
+      "selector": ".sched-table"
+    },
+    {
+      "at": 7.2,
+      "action": "click",
+      "label": "回排期设置",
+      "selector": "button[data-tab=\"tab-set\"]"
+    },
+    {
+      "at": 7.8,
+      "action": "waitVisible",
+      "label": "等待排期设置面板",
+      "selector": "#tab-set",
+      "timeout": 15000
+    },
+    {
+      "at": 8.2,
+      "action": "hover",
+      "label": "员额输入框",
+      "selector": "#availableSites"
+    },
+    {
+      "at": 9.4,
+      "action": "hover",
+      "label": "剩余员额只读联动",
+      "selector": "#now_availableSites"
+    },
+    {
+      "at": 10.6,
+      "action": "hover",
+      "label": "状态下拉",
+      "selector": "#status"
+    },
+    {
+      "at": 11.4,
+      "action": "click",
+      "label": "切高级设置页签",
+      "selector": "button[data-tab=\"tab-advanced\"]"
+    },
+    {
+      "at": 12.0,
+      "action": "waitVisible",
+      "label": "等待高级设置面板",
+      "selector": "#tab-advanced",
+      "timeout": 15000
+    },
+    {
+      "at": 12.4,
+      "action": "hover",
+      "label": "高级设置区",
+      "selector": "#tab-advanced"
+    },
+    {
+      "at": 12.8,
+      "action": "click",
+      "label": "回排期设置收尾",
+      "selector": "button[data-tab=\"tab-set\"]"
+    },
+    {
+      "at": 13.2,
+      "action": "waitVisible",
+      "label": "等待排期设置",
+      "selector": "#tab-set",
+      "timeout": 15000
+    },
+    {
+      "at": 13.6,
+      "action": "hover",
+      "label": "排期名称收尾",
+      "selector": "#scheduleName",
+      "until": 16.0
+    }
+  ]
+}

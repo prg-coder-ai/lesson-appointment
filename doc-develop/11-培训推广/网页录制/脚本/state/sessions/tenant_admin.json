@@ -1,0 +1,37 @@
+{
+  "cookies": [
+    {
+      "name": "currentUser",
+      "value": "%7B%22userId%22%3A%22e4f95f33232d4243b922f35f2ca3d3de%22%2C%22account%22%3A%22admin%22%2C%22name%22%3A%22%E7%AE%A1%E7%90%86%E5%91%98%22%2C%22role%22%3A%22admin%22%2C%22token%22%3A%22eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJlNGY5NWYzMzIzMmQ0MjQzYjkyMmYzNWYyY2EzZDNkZSIsInJvbGUiOiJhZG1pbiIsInRlbmFudElkIjoxOCwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc5NTk1MzIxMSwiZXhwIjoxNzk1OTU2ODExfQ.M0fXzWVs_PcCgoXvvTM1ttdYBmQf_TB8pXNOGmxYTrMdIpNUL4eqq7B2tbltiQ-ez9Jjx2epACXg3qiA1K9qoA%22%2C%22tenantCode%22%3A%22demo%22%7D",
+      "domain": "152.136.254.127",
+      "path": "/",
+      "expires": 1796025211,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": [
+    {
+      "origin": "https://152.136.254.127",
+      "localStorage": [
+        {
+          "name": "currentUser",
+          "value": "{\"userId\":\"e4f95f33232d4243b922f35f2ca3d3de\",\"account\":\"admin\",\"role\":\"admin\",\"token\":\"eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJlNGY5NWYzMzIzMmQ0MjQzYjkyMmYzNWYyY2EzZDNkZSIsInJvbGUiOiJhZG1pbiIsInRlbmFudElkIjoxOCwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc5NTk1MzIxMSwiZXhwIjoxNzk1OTU2ODExfQ.M0fXzWVs_PcCgoXvvTM1ttdYBmQf_TB8pXNOGmxYTrMdIpNUL4eqq7B2tbltiQ-ez9Jjx2epACXg3qiA1K9qoA\",\"name\":\"管理员\",\"tenantCode\":\"demo\"}"
+        },
+        {
+          "name": "eclassroomConfig",
+          "value": "{\"apiBaseUrl\":null,\"wsBaseUrl\":null,\"config\":null,\"enabled\":false}"
+        },
+        {
+          "name": "refreshToken",
+          "value": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJlNGY5NWYzMzIzMmQ0MjQzYjkyMmYzNWYyY2EzZDNkZSIsInRlbmFudElkIjoxOCwidHlwZSI6InJlZnJlc2giLCJleHAiOjE3OTY1NTgwMTF9.0ufhn58cHvcEwAj0hxpE2ARJi1XHspIpes1fs9vGrus"
+        },
+        {
+          "name": "token",
+          "value": "eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJlNGY5NWYzMzIzMmQ0MjQzYjkyMmYzNWYyY2EzZDNkZSIsInJvbGUiOiJhZG1pbiIsInRlbmFudElkIjoxOCwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc5NTk1MzIxMSwiZXhwIjoxNzk1OTU2ODExfQ.M0fXzWVs_PcCgoXvvTM1ttdYBmQf_TB8pXNOGmxYTrMdIpNUL4eqq7B2tbltiQ-ez9Jjx2epACXg3qiA1K9qoA"
+        }
+      ]
+    }
+  ]
+}

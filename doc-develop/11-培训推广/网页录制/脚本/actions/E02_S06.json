@@ -1,0 +1,106 @@
+{
+  "shot": "E02_S06",
+  "title": "第2集 2-6 左侧套餐管理· 顶部左侧页签套餐模板· 右上新增模板",
+  "shotNo": "2-6",
+  "recordMode": "auto",
+  "scene": "左侧「套餐管理」→ 顶部左侧页签「套餐模板」→ 右上「新增模板」→ 弹窗字段「模板名称、模板编码、课程上限(0不限)、排期上限(0不限)、用户上限(0不限)、教师上限(0不限)、学生上限(0不限)、状态、备注」→ 底部「保存」「取消」；再切「租户套餐」页签看余量",
+  "narrationSeconds": 14.0,
+  "targetSeconds": 21.0,
+  "session": "platform_admin",
+  "entry": "platform.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    4.6,
+    9.8,
+    14.6
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位套餐管理",
+      "selector": "div.menu-item[key=\"package\"]",
+      "until": 1.7999999999999998
+    },
+    {
+      "at": 1.7999999999999998,
+      "action": "click",
+      "label": "打开套餐管理",
+      "selector": "div.menu-item[key=\"package\"]",
+      "until": 2.5999999999999996
+    },
+    {
+      "at": 2.6999999999999997,
+      "action": "waitVisible",
+      "label": "等待套餐模板页签",
+      "selector": "#pkg-tab-template",
+      "timeout": 15000
+    },
+    {
+      "at": 2.8,
+      "action": "click",
+      "label": "切套餐模板",
+      "selector": "#pkg-tab-template",
+      "until": 3.4
+    },
+    {
+      "at": 3.4,
+      "action": "hover",
+      "label": "模板列表",
+      "selector": "#pkgtpl-body",
+      "until": 4.6
+    },
+    {
+      "at": 4.6,
+      "action": "click",
+      "label": "新增模板",
+      "selector": "#pkg-add-tpl-btn",
+      "until": 5.6
+    },
+    {
+      "at": 5.6,
+      "action": "waitVisible",
+      "label": "等待模板弹窗",
+      "selector": "#pkgTplFormContainer",
+      "timeout": 15000
+    },
+    {
+      "at": 6.2,
+      "action": "hover",
+      "label": "模板名称字段",
+      "selector": "#pkgTplForm input",
+      "index": 0,
+      "until": 7.4
+    },
+    {
+      "at": 7.4,
+      "action": "hover",
+      "label": "状态字段",
+      "selector": "#pkgTplForm select",
+      "index": 0,
+      "until": 8.6
+    },
+    {
+      "at": 8.6,
+      "action": "click",
+      "label": "取消不收尾",
+      "selector": "#pkgTplCloseBtn",
+      "optional": true,
+      "until": 9.6
+    },
+    {
+      "at": 9.6,
+      "action": "click",
+      "label": "切租户套餐看余量",
+      "selector": "#pkg-tab-tenant",
+      "until": 10.8
+    },
+    {
+      "at": 10.8,
+      "action": "hover",
+      "label": "租户套餐表",
+      "selector": "#tpkg-body",
+      "until": 14.0
+    }
+  ]
+}

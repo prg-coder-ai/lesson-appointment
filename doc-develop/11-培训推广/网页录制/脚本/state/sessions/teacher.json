@@ -1,0 +1,18 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "https://152.136.254.127",
+      "localStorage": [
+        {
+          "name": "auth_redirect_info",
+          "value": "{\"url\":\"./teacher.html\",\"title\":\"语言教学预约系统 - 教师端\",\"ts\":1795921155454,\"reason\":\"401\"}"
+        },
+        {
+          "name": "eclassroomConfig",
+          "value": "{\"apiBaseUrl\":null,\"wsBaseUrl\":null,\"config\":null,\"enabled\":false}"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "shot": "E02_S05",
+  "title": "第2集 2-5 左侧套餐管理· 顶部页签切租户套餐· 表格下方从模板",
+  "shotNo": "2-5",
+  "recordMode": "auto",
+  "scene": "左侧「套餐管理」→ 顶部页签切「租户套餐」→ 表格下方「从模板为租户创建套餐」→ 三步选择卡：①选租户 ②选套餐模板 ③右下「指定套餐」（未选完置灰）→ 左侧「取消」收起；「指定套餐」点击后额度绑定成功",
+  "narrationSeconds": 14.0,
+  "targetSeconds": 21.0,
+  "session": "platform_admin",
+  "entry": "platform.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    4.0,
+    8.6,
+    13.4
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位套餐管理",
+      "selector": "div.menu-item[key=\"package\"]",
+      "until": 1.7999999999999998
+    },
+    {
+      "at": 1.7999999999999998,
+      "action": "click",
+      "label": "打开套餐管理",
+      "selector": "div.menu-item[key=\"package\"]",
+      "until": 2.5999999999999996
+    },
+    {
+      "at": 2.6999999999999997,
+      "action": "waitVisible",
+      "label": "等待套餐页签",
+      "selector": "#pkg-tab-tenant",
+      "timeout": 15000
+    },
+    {
+      "at": 2.8,
+      "action": "click",
+      "label": "切租户套餐",
+      "selector": "#pkg-tab-tenant",
+      "until": 3.4
+    },
+    {
+      "at": 3.4,
+      "action": "hover",
+      "label": "租户套餐表",
+      "selector": "#tpkg-body",
+      "until": 4.6
+    },
+    {
+      "at": 4.6,
+      "action": "click",
+      "label": "从模板创建",
+      "selector": "#tpkg-create-btn",
+      "until": 5.6
+    },
+    {
+      "at": 5.6,
+      "action": "waitVisible",
+      "label": "等待三步选择卡",
+      "selector": "#tpkg-picker",
+      "timeout": 15000
+    },
+    {
+      "at": 6.2,
+      "action": "click",
+      "label": "①选租户",
+      "selector": "#tpkg-pick-tenants input",
+      "index": 0,
+      "force": true,
+      "until": 7.4
+    },
+    {
+      "at": 7.4,
+      "action": "click",
+      "label": "②选套餐模板",
+      "selector": "#tpkg-pick-templates input",
+      "index": 0,
+      "force": true,
+      "until": 8.6
+    },
+    {
+      "at": 8.6,
+      "action": "assertText",
+      "label": "核对所选摘要",
+      "selector": "#tpkg-pick-summary",
+      "name": "pickSummary"
+    },
+    {
+      "at": 9.6,
+      "action": "hover",
+      "label": "③指定套餐按钮",
+      "selector": "#tpkg-pick-confirm",
+      "until": 10.8
+    },
+    {
+      "at": 10.8,
+      "action": "click",
+      "label": "指定套餐",
+      "selector": "#tpkg-pick-confirm",
+      "optional": true,
+      "until": 11.8
+    },
+    {
+      "at": 11.8,
+      "action": "click",
+      "label": "取消收起",
+      "selector": "#tpkg-pick-cancel",
+      "optional": true,
+      "until": 12.8
+    },
+    {
+      "at": 12.8,
+      "action": "hover",
+      "label": "租户套餐表收尾",
+      "selector": "#tpkg-body",
+      "until": 16.0
+    }
+  ]
+}

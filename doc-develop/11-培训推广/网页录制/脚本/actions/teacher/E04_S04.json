@@ -1,0 +1,11 @@
+{
+  "shot": "E04_S04",
+  "title": "第4集 4-4 左右分屏：左屏租户端课程管理·课程列表· 卡片右上添",
+  "shotNo": "4-4",
+  "recordMode": "composite",
+  "manual": true,
+  "role": "teacher",
+  "scene": "左右分屏：左屏租户端「课程管理 → 课程列表」→ 卡片右上「添加课程」→ 弹窗填课程名称与教学内容 → 底部「提交」；右屏教师端「我的课程」刷新，看到新课程与状态标签",
+  "narrationSeconds": 12.0,
+  "targetSeconds": 20.5
+}

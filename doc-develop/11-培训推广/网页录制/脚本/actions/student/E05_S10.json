@@ -1,0 +1,101 @@
+{
+  "shot": "E05_S10",
+  "title": "第5集 5-10 学生端今日课程与消息",
+  "level": "B",
+  "entry": "student.home",
+  "session": "student",
+  "readySelector": "#dynamic-content-center",
+  "targetSeconds": 18.0,
+  "frameTimes": [1.2, 9.9, 16.8],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "click",
+      "selector": "div.menu-item[key=\"today_course\"]",
+      "until": 1.4,
+      "label": "进入今日课程"
+    },
+    {
+      "at": 1.4,
+      "action": "waitVisible",
+      "selector": "#btn-search-appoint",
+      "until": 2.4,
+      "label": "等待筛选行渲染"
+    },
+    {
+      "at": 2.4,
+      "action": "selectOverlay",
+      "selector": "#appoint-days-select",
+      "value": "7",
+      "items": ["全部", "未来1天", "未来3天", "未来7天"],
+      "index": 3,
+      "hold": 1.2,
+      "settle": 0.3,
+      "until": 5.0,
+      "label": "天数选择未来7天"
+    },
+    {
+      "at": 5.0,
+      "action": "click",
+      "selector": "#btn-search-appoint",
+      "until": 6.0,
+      "label": "点击搜索"
+    },
+    {
+      "at": 6.0,
+      "action": "click",
+      "selector": "div.menu-item[key=\"messages\"]",
+      "until": 7.0,
+      "label": "切换到消息中心"
+    },
+    {
+      "at": 7.0,
+      "action": "waitVisible",
+      "selector": "#msg-list",
+      "until": 8.4,
+      "label": "等待消息列表加载"
+    },
+    {
+      "at": 8.4,
+      "action": "click",
+      "selector": ".msg-tab[data-folder=\"inbox\"]",
+      "until": 9.6,
+      "label": "切到收件箱"
+    },
+    {
+      "at": 9.6,
+      "action": "scrollTo",
+      "selector": "#msg-list",
+      "until": 11.4,
+      "label": "滚动消息列表"
+    },
+    {
+      "at": 11.4,
+      "action": "hover",
+      "selector": "#msg-list",
+      "until": 14.0,
+      "label": "停留消息列表"
+    },
+    {
+      "at": 14.0,
+      "action": "clickFirst",
+      "selector": "#msg-list .msg-item",
+      "until": 15.4,
+      "label": "打开第一条消息"
+    },
+    {
+      "at": 15.4,
+      "action": "waitVisible",
+      "selector": "#msg-mask",
+      "until": 16.2,
+      "label": "等待消息详情弹层"
+    },
+    {
+      "at": 16.2,
+      "action": "hover",
+      "selector": "#msg-detail-close",
+      "until": 18.0,
+      "label": "悬停关闭按钮"
+    }
+  ]
+}

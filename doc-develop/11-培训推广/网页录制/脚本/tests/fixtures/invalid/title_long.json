@@ -1,0 +1,8 @@
+{
+  "shot": "E99_S01",
+  "title": "这个标题被故意写得很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长",
+  "targetSeconds": 5.0,
+  "timeline": [
+    { "at": 0.0, "until": 1.0, "action": "hold", "duration": 1.0, "label": "停留" }
+  ]
+}
