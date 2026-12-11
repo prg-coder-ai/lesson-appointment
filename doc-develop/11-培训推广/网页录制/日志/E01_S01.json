@@ -1,0 +1,94 @@
+{
+  "shot": "E01_S01",
+  "role": null,
+  "title": "manual smoke",
+  "startedAt": "2026-11-29T15:24:20+08:00",
+  "url": "data:text/html,<h1 style='font-family:sans-serif'>manual rehearsal</h1>",
+  "account": "",
+  "targetSeconds": 3.0,
+  "actualTargetSeconds": 3.0,
+  "overrun": false,
+  "durationSeconds": 2.96,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E01_S01.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E01_S01.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E01_S01_frame_01_1.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E01_S01_frame_02_1.5s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E01_S01_frame_03_2.5s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 1.203,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "人工操作窗口",
+      "action": "hold",
+      "at": 0.0,
+      "spent": 2.984
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E01_S01.wav",
+      "played": true,
+      "error": ""
+    },
+    "sessionReused": false,
+    "sessionRelogin": false,
+    "sessionSaved": false,
+    "duration": 2.96,
+    "offsetSeconds": 1.203,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": true,
+  "error": null
+}

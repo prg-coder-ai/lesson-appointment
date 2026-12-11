@@ -1,0 +1,124 @@
+{
+  "shot": "LOGIN_teacher",
+  "role": "teacher",
+  "title": "登录片段 教师 选择租户端并进入教师工作台",
+  "startedAt": "2026-11-28T21:38:26+08:00",
+  "url": "https://152.136.254.127",
+  "account": "student2",
+  "targetSeconds": 14.0,
+  "actualTargetSeconds": 79.637,
+  "overrun": true,
+  "durationSeconds": 79.6,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\LOGIN_teacher.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\LOGIN_teacher.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\LOGIN_teacher_frame_01_1.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\LOGIN_teacher_frame_02_7.8s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\LOGIN_teacher_frame_03_13.0s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 2.094,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "输入教师账号",
+      "action": "type",
+      "at": 1.2,
+      "spent": 2.0
+    },
+    {
+      "label": "输入密码",
+      "action": "type",
+      "at": 3.2,
+      "spent": 1.406
+    },
+    {
+      "label": "选择登录身份：租户端",
+      "action": "selectOverlay",
+      "at": 4.6,
+      "spent": 1.797
+    },
+    {
+      "label": "填写机构租户编码",
+      "action": "type",
+      "at": 6.4,
+      "spent": 1.985
+    },
+    {
+      "label": "移动到登录按钮",
+      "action": "hover",
+      "at": 8.4,
+      "spent": 0.985
+    },
+    {
+      "label": "点击登录系统",
+      "action": "click",
+      "at": 9.2,
+      "spent": 0.812
+    },
+    {
+      "label": "等待进入教师工作台",
+      "action": "waitUrl",
+      "at": 10.2,
+      "spent": 68.234
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "manualChallenge": true,
+    "redirectOk": true,
+    "redirectUrl": "https://152.136.254.127/teacher.html",
+    "duration": 79.6,
+    "offsetSeconds": 2.094,
+    "linkage": false,
+    "overrun": true
+  },
+  "ok": true,
+  "error": null
+}

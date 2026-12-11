@@ -1,0 +1,140 @@
+{
+  "shot": "E05_S03",
+  "role": null,
+  "title": "第5集 5-3 未登录浏览师资与名片页",
+  "startedAt": "2026-11-28T22:54:26+08:00",
+  "url": "https://152.136.254.127",
+  "account": "",
+  "targetSeconds": 22.0,
+  "actualTargetSeconds": 22.0,
+  "overrun": false,
+  "durationSeconds": 21.96,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E05_S03.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E05_S03.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S03_frame_01_1.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S03_frame_02_12.1s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S03_frame_03_20.6s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 1.969,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "点击先浏览师资",
+      "action": "click",
+      "at": 0.6,
+      "spent": 1.391
+    },
+    {
+      "label": "等待师资卡片加载",
+      "action": "waitVisible",
+      "at": 2.0,
+      "spent": 2.016
+    },
+    {
+      "label": "悬停教师卡片",
+      "action": "hover",
+      "at": 4.0,
+      "spent": 2.0
+    },
+    {
+      "label": "查看教师详情",
+      "action": "clickFirst",
+      "at": 6.0,
+      "spent": 1.39
+    },
+    {
+      "label": "等待名片页加载",
+      "action": "waitVisible",
+      "at": 7.4,
+      "spent": 1.594
+    },
+    {
+      "label": "悬停打印按钮",
+      "action": "hover",
+      "at": 9.0,
+      "spent": 2.422
+    },
+    {
+      "label": "悬停复制链接按钮",
+      "action": "hover",
+      "at": 11.4,
+      "spent": 2.391
+    },
+    {
+      "label": "滚动到教师资料区",
+      "action": "scrollTo",
+      "at": 13.8,
+      "spent": 2.203
+    },
+    {
+      "label": "停留教师资料",
+      "action": "hover",
+      "at": 16.0,
+      "spent": 3.0
+    },
+    {
+      "label": "悬停关闭按钮",
+      "action": "hover",
+      "at": 19.0,
+      "spent": 3.0
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "duration": 21.96,
+    "offsetSeconds": 1.969,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": true,
+  "error": null
+}

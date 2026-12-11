@@ -1,0 +1,129 @@
+{
+  "shot": "E03_S12",
+  "role": null,
+  "title": "第3集 3-12 左侧系统维护·租户信息· 只读页：基本信息 + 资源",
+  "startedAt": "2026-11-29T20:10:28+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***n",
+  "targetSeconds": 14.0,
+  "actualTargetSeconds": 14.0,
+  "overrun": false,
+  "durationSeconds": 13.96,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E03_S12.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E03_S12.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S12_frame_01_2.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S12_frame_02_5.6s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S12_frame_03_9.4s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 2.016,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位租户信息",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 1.437
+    },
+    {
+      "label": "打开租户信息",
+      "action": "click",
+      "at": 1.8,
+      "spent": 0.547
+    },
+    {
+      "label": "等待租户信息页",
+      "action": "waitVisible",
+      "at": 2.7,
+      "spent": 0.015
+    },
+    {
+      "label": "基本信息区",
+      "action": "hover",
+      "at": 2.8,
+      "spent": 1.484
+    },
+    {
+      "label": "滚动到资源额度表",
+      "action": "scrollTo",
+      "at": 3.6,
+      "spent": 0.516
+    },
+    {
+      "label": "资源额度行",
+      "action": "hover",
+      "at": 4.8,
+      "spent": 2.594
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E03_S12.wav",
+      "played": true,
+      "error": ""
+    },
+    "sessionReused": true,
+    "sessionRelogin": false,
+    "sessionSaved": true,
+    "duration": 13.96,
+    "offsetSeconds": 2.016,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": true,
+  "error": null,
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}
