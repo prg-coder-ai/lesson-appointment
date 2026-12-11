@@ -62,15 +62,12 @@ if [ $SKIP_BE -eq 0 ]; then
     echo "  📦 classroom-service (classroom-service-1.0.0.jar) ..."
     (cd "$CLS_DIR" && mvn clean package -DskipTests -q) || fail "classroom-service Maven 构建失败"
 
-    # ★ 2026-11-30 统一产物落点：三个 jar 一律进 deploy/docker/target/
-    #   历史：api 与 classroom 放上下文根、只有 message 放 target/，同一套产物两种位置，
-    #   本地运行脚本（run-api/msg/clas.bat）与镜像各取一份，极易跑到不同版本。
-    #   Dockerfile.cloudbase-api / -classroom 的 COPY 已同步改成 target/xxx.jar，两边必须一起改。
-    #   deploy/jars 仍由 build-backends.sh / collect-artifacts 收口（上传服务器、自建镜像用）。
-    mkdir -p "$DOCKER_DIR" "$DOCKER_DIR/target"
-    cp "$API_DIR/target/booking-api-2.2.1.jar"       "$DOCKER_DIR/target/"
-    cp "$MSG_DIR/target/message-service-1.1.0.jar"   "$DOCKER_DIR/target/"
-    cp "$CLS_DIR/target/classroom-service-1.0.0.jar" "$DOCKER_DIR/target/"
+    # ★ 2026-12-11 产物去重：这里不再 cp jar 到 docker/target/。
+    #   此前三份 jar 在 deploy/jars 与 docker/target 各存一份独立副本（137MB×2），
+    #   且两条构建链（build-all.sh / build-backends.sh）各写一处，极易版本漂移。
+    #   现在统一由 Step 2.5 的 collect-artifacts.js 收口到 deploy/jars/，
+    #   再硬链接到 docker/target/ —— 同一 inode、0 额外磁盘，Dockerfile 的
+    #   COPY target/xxx.jar 照常命中，一行镜像配置都不用改。
 
     ok "后端打包完成"
 else
@@ -83,10 +80,11 @@ fi
 if [ $SKIP_FE -eq 0 ]; then
     step "Step 2 — 前端构建 (node build.js)"
 
+    # ★ 2026-12-11 产物去重：这里不再 rm + cp dist 到 docker/dist。
+    #   node build.js 内部已调 collect-artifacts.js 把 frontend/dist 收口到 deploy/dist，
+    #   并由 Step 2.5 硬链接到 docker/dist。旧的 cp -r 会覆盖掉硬链接、重新变成独立副本，
+    #   同时把运维手工放在 docker/dist 的 app-config.json 一并抹掉（collect 已对该文件保留）。
     (cd "$FE_DIR" && node build.js) || fail "前端构建失败"
-
-    rm -rf "$DOCKER_DIR/dist"
-    cp -r "$FE_DIR/dist" "$DOCKER_DIR/"
 
     ok "前端构建完成"
 else

@@ -28,6 +28,10 @@ rem 说明：本文件用 GBK + CRLF 保存，避免设为 UTF-8 后 cmd 显示乱码
 rem ============================================================================
 
 setlocal enabledelayedexpansion
+rem 2026-12-11 修复：参数解析里的 shift 会连 %0 一起左移，解析后 %~dp0 不再指向脚本目录
+rem （带两个参数时 %0 变成第二个参数，%~dp0 退化成「当前目录」，再拼 .. 就跑到上一级）。
+rem 所以先在 shift 之前把脚本所在目录存到 SCRIPT_DIR，路径推导一律用它。
+set "SCRIPT_DIR=%~dp0"
 
 rem ---------------------------------------------------------------- 参数解析
 set "SKIP_FE=0"
@@ -105,12 +109,12 @@ exit /b 1
 :args_done
 
 rem ---------------------------------------------------------------- 路径推导
-rem %~dp0 是脚本所在目录（结尾带反斜杠）；上一层就是项目根（deploy\ 与 api\ 并列的目录）
-rem 注意：本文件在 deploy\ 只有一层，项目根是 ..；若从同源仓库的
-rem       deploy\scripts\ 另存过来，必须改成 ..\..，否则删不掉旧副本会从此处运行。
-pushd "%~dp0.." >nul 2>nul
+rem SCRIPT_DIR 是 shift 前保存的脚本所在目录（结尾带反斜杠）；上一层就是项目根。
+rem 注意：本文件在 deploy\ 只有一层，项目根是 %SCRIPT_DIR%..；若从 deploy\scripts\ 另存过来要再退一层。
+rem 绝不能在这里直接用 %~dp0：参数解析的 shift 已经把它改成了当前目录。
+pushd "%SCRIPT_DIR%.." >nul 2>nul
 if errorlevel 1 (
-    set "ERRMSG=无法进入项目根目录：%~dp0.."
+    set "ERRMSG=无法进入项目根目录：%SCRIPT_DIR%.."
     goto :die
 )
 set "PROJECT_ROOT=%CD%"
@@ -183,30 +187,12 @@ if not "!RC!"=="0" (
     goto :die
 )
 
-rem 2026-11-30 统一产物落点：三个 jar 一律放 deploy\docker\target\
-rem   历史：api 与 classroom 曾放上下文根、只有 message 放 target\，同一套产物两种位置，
-rem   本地运行脚本与镜像各取一份，极易跑到不同版本（2026-11-30 的 403 就是旧包没更新）。
-rem   Dockerfile.cloudbase-api / Dockerfile.cloudbase-classroom 的 COPY 已同步改成 target\xxx.jar。
-rem   deploy\jars\ 仍由 Step 2.5 的 collect-artifacts 自动收口（上传服务器 / 自建镜像用）。
+rem 2026-12-11 产物去重：不再逐个 cp jar 到 docker\target\。
+rem 原因：三份 jar 在 deploy\jars 与 docker\target 各存一份独立副本（137MB×2），
+rem 两条构建链各写一处极易版本漂移。现在由 Step 2.5 的 collect-artifacts.js 统一收口到
+rem deploy\jars\ 后硬链接到 docker\target\ —— 同一 inode、0 额外磁盘，
+rem Dockerfile 的 COPY target\xxx.jar 照常命中，镜像配置一行不用改。
 if not exist "%DOCKER_DIR%" mkdir "%DOCKER_DIR%"
-if not exist "%DOCKER_DIR%\target" mkdir "%DOCKER_DIR%\target"
-if not exist "%DOCKER_DIR%" mkdir "%DOCKER_DIR%"
-
-copy /y "%API_DIR%\target\booking-api-%VER_API%.jar"        "%DOCKER_DIR%\target\booking-api-%VER_API%.jar" >nul
-if errorlevel 1 (
-    set "ERRMSG=复制 api jar 失败：%API_DIR%\target\booking-api-%VER_API%.jar"
-    goto :die
-)
-copy /y "%MSG_DIR%\target\message-service-%VER_MSG%.jar"    "%DOCKER_DIR%\target\message-service-%VER_MSG%.jar" >nul
-if errorlevel 1 (
-    set "ERRMSG=复制 message-service jar 失败"
-    goto :die
-)
-copy /y "%CLS_DIR%\target\classroom-service-%VER_CLS%.jar"  "%DOCKER_DIR%\target\classroom-service-%VER_CLS%.jar" >nul
-if errorlevel 1 (
-    set "ERRMSG=复制 classroom-service jar 失败"
-    goto :die
-)
 
 call :ok "后端构建完成（3 个 jar 已就位 deploy\docker\target\）"
 goto :step2
@@ -228,7 +214,8 @@ if "%SKIP_FE%"=="1" (
     goto :step2b
 )
 
-echo   [1/2] frontend -> dist\ ...
+rem 2026-12-11 修复：cmd 里大于号是重定向符，裸写箭头会被当成重定向并报「文件名、目录名或卷标语法不正确」；下方用转义写法输出箭头
+echo   [1/2] frontend -^> dist\ ...
 pushd "%FE_DIR%"
 call node build.js
 set "RC=!errorlevel!"
@@ -238,31 +225,10 @@ if not "!RC!"=="0" (
     goto :die
 )
 
-rem app-config.json 是部署侧手工维护的"小程序自动建站"配置，存在 frontend\ 源码里，
-rem build.js 不生成它。若直接 rmdir 后整体覆盖，后台配好的租户地址就没了，
-rem 小程序会静默回退到 env.js 里的默认值 —— 线上多租户自动建站失效，且难发现。
-rem 所以覆盖前先备份，复制后原样还原。
-set "APPCFG_BAK="
-if exist "%DOCKER_DIR%\dist\app-config.json" (
-    set "APPCFG_BAK=%TEMP%\booking-app-config.bak"
-    copy /y "%DOCKER_DIR%\dist\app-config.json" "!APPCFG_BAK!" >nul
-)
-
-if exist "%DOCKER_DIR%\dist" rmdir /s /q "%DOCKER_DIR%\dist"
-if not exist "%DOCKER_DIR%" mkdir "%DOCKER_DIR%"
-xcopy "%FE_DIR%\dist" "%DOCKER_DIR%\dist\" /e /i /q /y >nul
-if errorlevel 1 (
-    set "ERRMSG=复制前端 dist 到 deploy\docker 失败"
-    goto :die
-)
-
-if defined APPCFG_BAK (
-    if exist "!APPCFG_BAK!" (
-        copy /y "!APPCFG_BAK!" "%DOCKER_DIR%\dist\app-config.json" >nul
-        del /q "!APPCFG_BAK!" >nul 2>nul
-        call :ok "已还原 app-config.json"
-    )
-)
+rem 2026-12-11 产物去重：不再 rmdir + xcopy dist 到 docker\dist。
+rem node build.js 内部已调 collect-artifacts.js 把 frontend\dist 收口到 deploy\dist
+rem 并硬链接到 docker\dist；旧的 xcopy 会把硬链接覆盖成独立副本，还会抹掉运维
+rem 手工维护的 app-config.json。该手工文件现由 collect-artifacts.js 的保留名单接管。
 call :ok "frontend 构建完成（dist 已收口 deploy\docker）"
 
 rem ---- 2b) classroom-app（课堂 App 的 Web 资源）----
@@ -272,7 +238,8 @@ if "%SKIP_APP%"=="1" (
     goto :step2done
 )
 
-echo   [2/2] classroom-app -> www\ ...
+rem 同上：大于号必须转义，避免这一行被 cmd 当重定向吞掉
+echo   [2/2] classroom-app -^> www\ ...
 if not exist "%APP_DIR%\package.json" (
     set "ERRMSG=找不到 %APP_DIR%\package.json"
     goto :die

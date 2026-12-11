@@ -19,6 +19,9 @@ rem 说明：本文件以 GBK + CRLF 保存，请勿另存为 UTF-8 或 LF，否则 cmd 解析会错乱
 rem ============================================================================
 
 setlocal enabledelayedexpansion
+rem 2026-12-11 修复：参数解析里的 shift 会连 %0 一起左移，解析后 %~dp0 不再指向脚本目录
+rem （带两个参数时 %0 变成第二个参数，%~dp0 退化成「当前目录」）。先在 shift 之前存下来。
+set "SCRIPT_DIR=%~dp0"
 
 rem ---------------------------------------------------------------- 参数解析
 set "SKIP_FE=0"
@@ -62,11 +65,11 @@ exit /b 1
 :args_done
 
 rem ---------------------------------------------------------------- 路径推导
-rem 本文件就在仓库根目录，%~dp0 即项目根（带尾反斜杠）；去掉末尾反斜杠。
-rem 注意：deploy\build-all.bat 才用 %~dp0..（它在 deploy\ 里），两者路径深度不同，勿互拷。
-pushd "%~dp0" >nul 2>nul
+rem 本文件就在仓库根目录，SCRIPT_DIR（= shift 前的 %~dp0）即项目根，带尾反斜杠。
+rem 注意：deploy\build-all.bat 才用 %SCRIPT_DIR%..（它在 deploy\ 里），两者深度不同，勿互拷。
+pushd "%SCRIPT_DIR%" >nul 2>nul
 if errorlevel 1 (
-    set "ERRMSG=无法进入项目根目录（%~dp0）"
+    set "ERRMSG=无法进入项目根目录（%SCRIPT_DIR%）"
     goto :die
 )
 set "PROJECT_ROOT=%CD%"
@@ -116,24 +119,12 @@ if not "!RC!"=="0" (
     goto :die
 )
 
-rem 两个服务的落点故意不同，别"统一"：
-rem   Dockerfile.cloudbase-api / -classroom -> COPY target\xxx.jar （2026-11-30 统一落点）
-rem   message-service/Dockerfile         -> COPY target/message-service-1.1.0.jar
-rem 曾经 api 也往 target\ 拷，而 Dockerfile 读的是根目录那份，镜像里装的是仓库遗留的
-rem 旧 jar，改代码不生效，排查时极易误判。
+rem 2026-12-11 产物去重：不再逐个 cp jar 到 docker\target\。
+rem 原因：三份 jar 在 deploy\jars 与 docker\target 各存一份独立副本（137MB×2），
+rem 两条构建链各写一处极易版本漂移。现在由 Step 2.5 的 collect-artifacts.js 统一收口到
+rem deploy\jars\ 后硬链接到 docker\target\ —— 同一 inode、0 额外磁盘，
+rem Dockerfile 的 COPY target\xxx.jar 照常命中，镜像配置一行不用改。
 if not exist "%DOCKER_DIR%" mkdir "%DOCKER_DIR%"
-if not exist "%DOCKER_DIR%\target" mkdir "%DOCKER_DIR%\target"
-
-copy /y "%API_DIR%\target\booking-api-2.2.1.jar"     "%DOCKER_DIR%\target\booking-api-2.2.1.jar" >nul
-if errorlevel 1 (
-    set "ERRMSG=复制 api jar 失败：%API_DIR%\target\booking-api-2.2.1.jar"
-    goto :die
-)
-copy /y "%MSG_DIR%\target\message-service-1.1.0.jar" "%DOCKER_DIR%\target\message-service-1.1.0.jar" >nul
-if errorlevel 1 (
-    set "ERRMSG=复制 message-service jar 失败"
-    goto :die
-)
 
 call :ok "后端打包完成"
 goto :step2
@@ -158,31 +149,10 @@ if not "!RC!"=="0" (
     goto :die
 )
 
-rem app-config.json 是部署侧手工维护的「小程序远程配置」，不在 frontend\ 源码树里，
-rem build.js 不会产出它。如果直接 rmdir 再整体覆盖，控制台里配好的上游地址就没了，
-rem 小程序会静默回落到 env.js 内置默认值 —— 表面正常、实际远程配置失效，很难发现。
-rem 所以复制前先备份，复制后还原。
-set "APPCFG_BAK="
-if exist "%DOCKER_DIR%\dist\app-config.json" (
-    set "APPCFG_BAK=%TEMP%\booking-app-config.bak"
-    copy /y "%DOCKER_DIR%\dist\app-config.json" "!APPCFG_BAK!" >nul
-)
-
-if exist "%DOCKER_DIR%\dist" rmdir /s /q "%DOCKER_DIR%\dist"
-if not exist "%DOCKER_DIR%" mkdir "%DOCKER_DIR%"
-xcopy "%FE_DIR%\dist" "%DOCKER_DIR%\dist\" /e /i /q /y >nul
-if errorlevel 1 (
-    set "ERRMSG=复制前端 dist 到 deploy\docker 失败"
-    goto :die
-)
-
-if defined APPCFG_BAK (
-    if exist "!APPCFG_BAK!" (
-        copy /y "!APPCFG_BAK!" "%DOCKER_DIR%\dist\app-config.json" >nul
-        del /q "!APPCFG_BAK!" >nul 2>nul
-        call :ok "已还原 app-config.json"
-    )
-)
+rem 2026-12-11 产物去重：不再 rmdir + xcopy dist 到 docker\dist。
+rem node build.js 内部已调 collect-artifacts.js 收口到 deploy\dist 并硬链接到 docker\dist；
+rem 旧的 xcopy 会把硬链接覆盖成独立副本，还会抹掉运维手工放的 app-config.json。
+rem 该手工文件现由 collect-artifacts.js 的保留名单接管，无需在这里备份/还原。
 
 call :ok "前端构建完成"
 goto :step25
