@@ -14,6 +14,7 @@
  *   ② nginx 里指向上游 8092 的 location 集合，与 dev 代理的前缀清单一一对应；
  *   ③ 「前缀去掉尾斜杠本身就是完整路径」的那些（如 /api/v1/admin/classrooms），
  *      nginx 必须有 `location = ...` 精确块 —— 前缀 location 匹配不到它。
+ *   ④ nginx 的 X-Frame-Options 口径与前端 iframe 内嵌页清单是否一致（检查 C）。
  *
  * 用法：node tools/check-proxy-routes.mjs
  * 紧急跳过：不提供（这条守卫命中即线上必错，没有"先跳过"的合理场景）。
@@ -299,6 +300,122 @@ for (const file of NGINX_FILES) {
       bad++;
     }
   }
+}
+
+/* -------------------------------------------------------------------------
+ * 检查 C：X-Frame-Options 与前端 iframe 内嵌页的一致性（2026-12-13）
+ *
+ * 真实事故：前端 2026-12-08 把「我的推广 / 课堂监控 / 审计日志」改为 iframe 内嵌
+ * （js/public/embed-page.js），另有 2026-11-04 起手写 iframe 的「协议与政策」。
+ * 五份 booking*.conf 的 server 级一直是 add_header X-Frame-Options "DENY" always；
+ * 静态 HTML 命中 `location ~* \.html$`（只有 expires，不写 add_header），按 nginx
+ * 覆盖式继承原样继承 DENY → 浏览器拒绝在 frame 中显示。本地 dev-proxy 不下发安全头，
+ * 于是「本地好、云端坏」，且只有内嵌页受影响。唯一的 SAMEORIGIN 特例是
+ * /api/v1/files/（讲稿 PDF / 回放内联），并不覆盖静态页。
+ *
+ * 为什么首版只 WARN 不 FAIL：补这条守卫时线上 conf 还没放行，一上来 fail 会让
+ * pre-commit（本文件被 hooks 调用）反过来挡住守卫自身提交。判据：任一 conf 出现
+ * 「针对 .html 的 SAMEORIGIN 放行块」即视为已开始修，此后升级为强校验，
+ * WARN 不会长期挂成摆设。
+ *
+ * 清单不抄第二份：内嵌页从 frontend/*.html 的调用方抽，改页面即自动跟上。
+ * ------------------------------------------------------------------------- */
+function warn(msg) { console.log('  ! ' + msg); }
+
+function stripCommentLines(src) {
+  return src.split(/\r?\n/).map((l) => (/^\s*#/.test(l) ? '' : l)).join('\n');
+}
+
+/** 抽出被 iframe 内嵌的独立页文件名 */
+function extractEmbedPages() {
+  const dir = path.join(ROOT, 'frontend');
+  const pages = new Set();
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.html'))) {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    // ① 走 embed-page.js：embedPageInCenter(container, 'promo.html', ...)
+    for (const m of src.matchAll(/embedPageInCenter\(\s*[^,]+,\s*'([A-Za-z0-9_-]+\.html)'/g)) pages.add(m[1]);
+    // ② 手写 iframe（legal_view）：_base = pageUrl('legal.html') → _url → <iframe src="' + _url
+    if (/<iframe src="'\s*\+\s*_url/.test(src)) {
+      for (const m of src.matchAll(/var\s+_base\s*=[^;]*?pageUrl\('([A-Za-z0-9_-]+\.html)'\)/g)) pages.add(m[1]);
+    }
+  }
+  return Array.from(pages).sort();
+}
+
+/** nginx 一侧的 XFO 口径：server 级 DENY + 针对 .html 的 SAMEORIGIN 放行块 */
+function framePolicy(src) {
+  const clean = stripCommentLines(src);
+  const allow = listLocations(clean)
+    .filter((L) => /add_header\s+X-Frame-Options\s+"SAMEORIGIN"/.test(L.body))
+    .filter((L) => /\.html/.test(L.pat))
+    .map((L) => ({
+      pat: L.pat,
+      body: L.body,
+      // `location ~* \.html$` 通配覆盖所有页面，pat 里抽不出具体文件名
+      wildcard: /\.html\$/.test(L.pat),
+      pages: (L.pat.match(/[A-Za-z0-9_-]+\.html/g) || [])
+    }));
+  return { deny: /add_header\s+X-Frame-Options\s+"DENY"\s+always/.test(clean), allow: allow };
+}
+
+const EMBED_PAGES = extractEmbedPages();
+if (!EMBED_PAGES.length) {
+  fail('没能从 frontend/*.html 抽出任何 iframe 内嵌页（守卫的抽取逻辑需要跟着改）');
+} else {
+  ok(`抽出 iframe 内嵌页 ${EMBED_PAGES.length} 个：${EMBED_PAGES.join('、')}`);
+}
+
+const framePolicies = NGINX_FILES.map((file) => ({
+  file: file, policy: framePolicy(fs.readFileSync(path.join(ROOT, file), 'utf8'))
+}));
+
+// C1：五份（双栈版有两处 server）口径必须一致 —— 同一时间只启用一份，
+// 不一致就等于「换一份 conf 内嵌页表现就变」，而这种漂移本地复现不出来。
+const frameShape = (p) => JSON.stringify({
+  deny: p.deny,
+  allow: p.allow.map((a) => ({ pat: a.pat, wildcard: a.wildcard, pages: a.pages.slice().sort() }))
+});
+const frameShapes = new Set(framePolicies.map((x) => frameShape(x.policy)));
+if (frameShapes.size > 1) {
+  fail(`X-Frame-Options 口径在 ${frameShapes.size} 种版本间不一致，切 conf 时 iframe 内嵌页表现会漂移`);
+} else {
+  ok(`X-Frame-Options 口径 ${framePolicies.length} 份一致`);
+}
+
+// C2：内嵌页必须有 SAMEORIGIN 放行；放行块还得整套重发其余安全头
+const SAFETY_HEADERS = ['X-Content-Type-Options', 'X-XSS-Protection', 'Referrer-Policy', 'Permissions-Policy'];
+const frameProblems = [];
+for (const { file, policy } of framePolicies) {
+  const covered = new Set(policy.allow.flatMap((a) => a.wildcard ? EMBED_PAGES : a.pages));
+  const missing = EMBED_PAGES.filter((x) => !covered.has(x));
+  if (!policy.allow.length) {
+    if (policy.deny) frameProblems.push(`${file}: server 级 DENY 且无 .html 放行块`);
+  } else if (missing.length) {
+    frameProblems.push(`${file}: 放行块漏了 ${missing.join('、')}`);
+  }
+  for (const a of policy.allow) {
+    const lost = SAFETY_HEADERS.filter((h) => !new RegExp('add_header\\s+' + h).test(a.body));
+    if (lost.length) {
+      frameProblems.push(`${file}: ${a.pat} 放行块缺整套重发的 ${lost.join('、')}`
+        + '（nginx add_header 覆盖式继承，写了就丢 server 级其余头）');
+    }
+  }
+}
+const frameHead = `XFO DENY 会拒绝 iframe 内嵌：${EMBED_PAGES.join('、')}`
+  + '（本地 dev-proxy 不下发安全头，云端这些页面会空白/报错）';
+// 渐进式判据：只要有人开始加放行块，就不再 WARN，一律升级为 fail 强校验
+const frameFixStarted = framePolicies.some((x) => x.policy.allow.length > 0);
+if (frameProblems.length) {
+  if (frameFixStarted) {
+    frameProblems.forEach(fail);
+    fail(frameHead);
+  } else {
+    warn(frameHead);
+    frameProblems.forEach((x) => warn('  ' + x));
+    warn('放行块一旦出现，本检查自动升级为 fail 强校验');
+  }
+} else {
+  ok(`${EMBED_PAGES.length} 个 iframe 内嵌页在 ${framePolicies.length} 份 conf 均有 SAMEORIGIN 放行且安全头整套重发`);
 }
 
 // 五份（booking-ip-dual 有两处）必须逐字一致：同一时间只启用一份，
