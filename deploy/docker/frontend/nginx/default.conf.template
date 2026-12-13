@@ -265,6 +265,19 @@ server {
 
     # HTML 每次回源校验：多页应用的 html 一改就要立刻生效，缓存 7d 会让用户
     # 在新版本上线后仍然拿到旧页面（而 js 是新 hash 的，出现白屏）。
+    # 内嵌页 iframe 放行（2026-12-13）：这 4 页自 2026-12-08 起由主框架 iframe 内嵌，
+    # server 级 X-Frame-Options DENY 会让浏览器拒绝在 frame 中显示。
+    # 必须放在 location ~* \.html$ 之前（正则 location 按配置顺序首个命中）。
+    # nginx add_header 覆盖式继承：本块一旦写 add_header，其余安全头必须整套重发。
+    location ~ ^/(promo|auditLog|classroom-ops|legal)\.html$ {
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-XSS-Protection "1; mode=block" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "geolocation=(), microphone=(self), camera=(self)" always;
+        try_files $uri =404;
+    }
+
     location ~* \.html$ {
         expires -1;
     }

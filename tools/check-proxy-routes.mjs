@@ -34,8 +34,11 @@ const toClassroomService = proxy.toClassroomService;
 const NGINX_FILES = ['deploy/nginx/booking.conf', 'deploy/nginx/booking-ip.conf',
                      'deploy/nginx/booking-https.conf',
                      'deploy/nginx/booking-ip-https.conf',   // 2026-11-22 补：纯 IP + 自签（仅 HTTPS）
-                     'deploy/nginx/booking-ip-dual.conf'];   // 2026-11-22 补：纯 IP + 自签（HTTP/HTTPS 双栈）
-// 五份同一时间只启用一份，但**分流清单必须逐条一致**，所以全部纳入校验。
+                     'deploy/nginx/booking-ip-dual.conf',   // 2026-11-22 补：纯 IP + 自签（HTTP/HTTPS 双栈）
+                     'deploy/nginx/booking-ip-dual-onsite.conf']; // 2026-12-13 补：线上现场版，只与 dual 差 client_max_body_size
+// 六份同一时间只启用一份，但**分流清单必须逐条一致**，所以全部纳入校验。
+// onsite 版此前漏在守卫外：它与 booking-ip-dual.conf 同源（仅 /api/v1/files 的
+// client_max_body_size 300m vs 110m），线上若启用它，XFO / 分流漂移本地完全抓不到。
 
 let failed = 0;
 function fail(msg) { failed++; console.log('  ✗ ' + msg); }
@@ -152,7 +155,7 @@ for (const file of NGINX_FILES) {
 }
 
 /* -------------------------------------------------------------------------
- * ④ 课堂 App 静态承接块：五份齐备 + 逐字一致 + 回落不兜登录页
+ * ④ 课堂 App 静态承接块：六份齐备 + 逐字一致 + 回落不兜登录页
  *
  * 为什么加（2026-11-26）：frontend 侧所有「进入课堂」入口都收敛到
  * ClassroomLink，产出相对地址 ./launch.html?scheduleId=…，而 launch.html
@@ -194,7 +197,7 @@ function extractWwwBlocks(src) {
   return out;
 }
 
-/** 行首空白归一化：五份 conf 缩进可能不同，语义相同即可 */
+/** 行首空白归一化：六份 conf 缩进可能不同，语义相同即可 */
 function normalizeBlock(b) {
   return b.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join('\n');
 }
@@ -227,7 +230,7 @@ for (const file of NGINX_FILES) {
 /* -------------------------------------------------------------------------
  * 检查 B：API 前缀必须 `^~` 或 `=`；SSE / WS / 大文件上传的关键指令必须在
  *
- * 为什么（2026-11-30）：五份 booking*.conf 里的 API location 全是**普通前缀**，
+ * 为什么（2026-11-30）：六份 booking*.conf 里的 API location 全是**普通前缀**，
  * 而站点里有一条静态资源正则 `~* \.(js|css|...|mp4|webp)$`。nginx 的优先级是
  *   `=` > `^~`(命中即止) > 正则 > 普通前缀
  * 所以 `GET /api/v1/files/x.mp4` 会先命中正则 → 被当成"在 /var/www/frontend 下
@@ -307,7 +310,7 @@ for (const file of NGINX_FILES) {
  *
  * 真实事故：前端 2026-12-08 把「我的推广 / 课堂监控 / 审计日志」改为 iframe 内嵌
  * （js/public/embed-page.js），另有 2026-11-04 起手写 iframe 的「协议与政策」。
- * 五份 booking*.conf 的 server 级一直是 add_header X-Frame-Options "DENY" always；
+ * 六份 booking*.conf 的 server 级一直是 add_header X-Frame-Options "DENY" always；
  * 静态 HTML 命中 `location ~* \.html$`（只有 expires，不写 add_header），按 nginx
  * 覆盖式继承原样继承 DENY → 浏览器拒绝在 frame 中显示。本地 dev-proxy 不下发安全头，
  * 于是「本地好、云端坏」，且只有内嵌页受影响。唯一的 SAMEORIGIN 特例是
@@ -379,7 +382,7 @@ const framePolicies = NGINX_FILES.map((file) => ({
   file: file, policy: framePolicy(fs.readFileSync(path.join(ROOT, file), 'utf8'))
 }));
 
-// C1：五份（双栈版有两处 server）口径必须一致 —— 同一时间只启用一份，
+// C1：六份（双栈版有两处 server）口径必须一致 —— 同一时间只启用一份，
 // 不一致就等于「换一份 conf 内嵌页表现就变」，而这种漂移本地复现不出来。
 // 双栈版（booking-ip-dual.conf）有 80/443 **两个** server 段，同一放行块会出现两次；
 // 按数组长度比会把「正常的两段」误判成口径漂移。先按块形态去重再比。
@@ -431,7 +434,7 @@ if (frameProblems.length) {
   ok(`${EMBED_PAGES.length} 个 iframe 内嵌页在 ${framePolicies.length} 份 conf 均有 SAMEORIGIN 放行且安全头整套重发`);
 }
 
-// 五份（booking-ip-dual 有两处）必须逐字一致：同一时间只启用一份，
+// 六份（booking-ip-dual 有两处）必须逐字一致：同一时间只启用一份，
 // 不一致就等于"换一份 conf 行为就变"，而这种漂移不会在本地暴露。
 if (wwwBlocks.length) {
   const uniq = new Set(wwwBlocks.map((x) => x.hash));
