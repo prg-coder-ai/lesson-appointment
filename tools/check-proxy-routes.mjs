@@ -363,6 +363,10 @@ function framePolicy(src) {
       return {
         pat: L.pat,
         body: L.body,
+        // 放行块排在 `location ~* \.html$` 之前且先命中，会把它里的 `expires -1` 一起吞掉。
+        // 没有 expires -1 就没有 Cache-Control: no-cache，浏览器按 Last-Modified 启发式缓存
+        // 旧的 DENY 响应 → 上传新 conf 后 iframe 依旧被拒，且服务端一切正常、极难联想到缓存。
+        noCache: /expires\s+-1\s*;/.test(L.body),
         // 抽不出任何具体文件名、且 pat 是 `\.html$` 形态，才是「通配覆盖所有页面」
         wildcard: pages.length === 0 && /\.html\$/.test(L.pat),
         pages: pages
@@ -414,6 +418,10 @@ for (const { file, policy } of framePolicies) {
     if (lost.length) {
       frameProblems.push(`${file}: ${a.pat} 放行块缺整套重发的 ${lost.join('、')}`
         + '（nginx add_header 覆盖式继承，写了就丢 server 级其余头）');
+    }
+    if (!a.noCache) {
+      frameProblems.push(`${file}: ${a.pat} 放行块缺 expires -1（正则首个命中吞掉 ~* \\.html$ `
+        + '的 no-cache，浏览器会启发式缓存旧 DENY 响应，配置改了也不生效）');
     }
   }
 }
