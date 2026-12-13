@@ -17,8 +17,12 @@
  * 用法：
  *   1. 打开主框架页（admin.html 等），F12 → Console，整段粘贴回车
  *   2. 看到「▶ 现在去点『我的推广』」后去点菜单
- *   3. 30 秒后（或检测到登录跳转后 2 秒）自动输出 JSON、复制到剪贴板、下载 .json
- *   4. 把 Console 里的 JSON（或下载的文件内容）回贴即可
+ *   3. 30 秒后（或检测到登录跳转后 2 秒）自动把 JSON 打印到 Console 并复制到剪贴板
+ *   4. 直接 Ctrl+V 回贴 JSON 即可
+ *
+ * 为什么不做自动下载（2026-12-13 12:37 修）：HTTP 页面用 blob: URL 触发下载会被
+ * Chrome 判为不安全下载（"loaded over an insecure connection"）并可能直接拦掉，
+ * 文件根本不落盘，还会在 Console 多发一条看着像故障的警告。改为只走剪贴板 + 打印。
  *   随时手动导出： __xfoDiag.dump()     停止： __xfoDiag.stop()
  * ========================================================================== */
 (function () {
@@ -36,7 +40,11 @@
   var hooked = new WeakSet();
   var dumped = false;
   var earlyTimer = null;
-  var timer = setInterval(scanFrames, 150);
+  // 钩子时机决定能不能抓到 iframe 内的 API：150ms 轮询会漏掉 promo.html 在
+  // DOMContentLoaded 里立刻发出的请求，改成 MutationObserver 微任务 + 50ms 轮询双保险。
+  var timer = setInterval(scanFrames, 50);
+  var mo = new MutationObserver(function () { scanFrames(); });
+  mo.observe(document.documentElement || document.body, { childList: true, subtree: true });
   var endTimer = setTimeout(function () { dump('超时自动结束'); }, MAX_MS);
 
   var INTERESTING = /promo\.html|login\.html|\/api\/v1\/promo|\/api\/v1\/auth|^\/$|\/\?/i;
@@ -138,6 +146,9 @@
         frames.push(existing);
         log('iframe-added', { src: f.getAttribute('src'), title: f.getAttribute('title') });
         f.addEventListener('load', function () {
+          // 新文档的 window 与 about:blank 阶段不是同一个，必须重新装一次 hook；
+          // PromoPage.init() 的 API 在 DOMContentLoaded 之后仍会陆续发出，此刻补装仍有效。
+          installHooks(this.contentWindow);
           var l = null;
           try { l = this.contentWindow.location.href; } catch (e) { l = 'cross-origin'; }
           log('iframe-load', { url: l });
@@ -209,14 +220,14 @@
     if (nav.length) v.push('捕获到 iframe 导航到登录页/根 ' + nav.length + ' 次 → 已锁定「框中跳登录」');
     if (s.hasToken === false) v.push('localStorage 无 token → guardPromoPage / forceEntryLogin 会直接跳登录');
     if (s.tenantCode && s.tenantCode !== 'TENANT_B') v.push('tenantCode=' + s.tenantCode + ' 与 iframe URL 的 tCode=TENANT_B 不一致 → guardEntryPage 第 3 条会 forceEntryLogin');
-    if (!api401.length && !nav.length && s.hasToken) v.push('未捕获到 401 或登录导航：钩子可能装晚了，请用 HAR 导出或在 iframe 上下文再跑一次');
+    if (!api401.length && !nav.length && s.hasToken) v.push('仍未捕获到 401 或登录导航 → 把完整 JSON 回贴（events/resourceTimings 会说明钩子是否装晚）；若 events 为空，改用 Network → Export HAR 导出');
     return v;
   }
 
   function dump(reason) {
     if (dumped) return;
     dumped = true;
-    clearInterval(timer); clearTimeout(endTimer); clearTimeout(earlyTimer);
+    clearInterval(timer); clearTimeout(endTimer); clearTimeout(earlyTimer); mo.disconnect();
     scanFrames();
     var s = session();
     var wins = [window];
@@ -239,16 +250,14 @@
         verdict: verdict(s, hdrs, events)
       };
       var text = JSON.stringify(report, null, 2);
-      console.log('%c[XFO-DIAG] 采集完成，JSON 已复制到剪贴板并下载', 'color:#0a0;font-weight:bold');
+      console.log('%c[XFO-DIAG] 采集完成，JSON 已复制到剪贴板（直接 Ctrl+V 回贴）', 'color:#0a0;font-weight:bold');
       console.log(text);
-      try { if (typeof copy === 'function') copy(text); else navigator.clipboard.writeText(text); } catch (e) {}
       try {
-        var blob = new Blob([text], { type: 'application/json' });
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'xfo-diag-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json';
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      } catch (e) {}
+        if (typeof copy === 'function') copy(text);
+        else if (navigator.clipboard) navigator.clipboard.writeText(text);
+      } catch (e) {
+        console.warn('[XFO-DIAG] 剪贴板写入失败，请手动选中上面这段 JSON 复制：', e);
+      }
       console.log('%c[XFO-DIAG] 结论：', 'font-weight:bold', report.verdict);
     });
   }
@@ -257,7 +266,7 @@
   scanFrames();
   window.__xfoDiag = {
     dump: function () { dump('手动调用'); },
-    stop: function () { clearInterval(timer); clearTimeout(endTimer); clearTimeout(earlyTimer); },
+    stop: function () { clearInterval(timer); clearTimeout(endTimer); clearTimeout(earlyTimer); mo.disconnect(); },
     events: events
   };
   console.log('%c[XFO-DIAG] 已启动 ▶ 现在去点「我的推广」；30 秒内自动导出 JSON', 'color:#06c;font-weight:bold');
