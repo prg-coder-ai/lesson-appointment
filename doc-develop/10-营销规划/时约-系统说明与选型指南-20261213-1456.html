@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>时约 · 系统说明与选型指南</title>
+<style>
+  :root{
+    --ink:#1f2430; --sub:#5b6472; --line:#e8ebf0; --bg:#f5f7fa;
+    --brand:#2b6cb0; --brand2:#1a4f86; --accent:#0f9d8a; --warn:#c0392b;
+    --chip:#eef4fb; --chip2:#e9f7f3; --gold:#b8860b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.75;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:960px;margin:0 auto;padding:20px}
+  .banner{background:linear-gradient(120deg,var(--brand2),var(--brand));border-radius:16px 16px 0 0;padding:24px 28px 22px;color:#fff}
+  .banner .brand-tag{font-size:12px;letter-spacing:1.5px;opacity:.85;margin-bottom:10px}
+  .banner h1{font-size:24px;font-weight:700;letter-spacing:.5px}
+  .banner .sub{font-size:14px;opacity:.92;margin-top:8px}
+  .banner .meta{font-size:12px;opacity:.78;margin-top:12px}
+  .nav{background:#fff;border:1px solid var(--line);border-top:none;padding:12px 28px;display:flex;flex-wrap:wrap;gap:8px;font-size:12.5px}
+  .nav a{color:var(--brand2);text-decoration:none;background:var(--chip);padding:3px 11px;border-radius:20px;font-weight:600}
+  .nav a:hover{background:var(--chip2)}
+  .card{background:#fff;border:1px solid var(--line);border-top:none;padding:22px 28px}
+  .card.foot-card{border-radius:0 0 16px 16px}
+  .sec{margin-bottom:30px;scroll-margin-top:12px}
+  .sec:last-child{margin-bottom:0}
+  .sec-h{display:flex;align-items:center;gap:11px;margin-bottom:14px}
+  .sec-no{background:var(--brand);color:#fff;width:29px;height:29px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:none}
+  .sec-h h2{font-size:18px;font-weight:700}
+  p.txt{font-size:13.8px;margin-bottom:9px}
+  ul.li{list-style:none;margin:4px 0}
+  ul.li li{position:relative;padding-left:21px;margin-bottom:8px;font-size:13.6px}
+  ul.li li::before{content:"";position:absolute;left:4px;top:9px;width:7px;height:7px;border-radius:2px;background:var(--accent)}
+  b,strong{color:var(--brand2)}
+  .lead{background:var(--chip);border-left:4px solid var(--brand);border-radius:0 10px 10px 0;padding:14px 16px;font-size:14px;margin-bottom:16px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  @media(max-width:760px){.grid2,.grid3{grid-template-columns:1fr}}
+  .feat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 15px}
+  .feat .h{font-weight:700;color:var(--brand2);font-size:14px;margin-bottom:5px;display:flex;align-items:center;gap:7px}
+  .feat .h .ic{background:var(--chip2);color:var(--accent);width:24px;height:24px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+  .feat .d{font-size:12.8px;color:var(--sub)}
+  table.t{width:100%;border-collapse:collapse;font-size:12.8px;margin:6px 0}
+  table.t th,table.t td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+  table.t th{background:var(--chip);color:var(--brand2);font-weight:700}
+  table.t tr:nth-child(even) td{background:#fafcfe}
+  table.t td.price{color:var(--warn);font-weight:700;white-space:nowrap}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;font-weight:600;margin-right:4px}
+  .tag.g{background:var(--chip2);color:var(--accent)}
+  .tag.b{background:var(--chip);color:var(--brand2)}
+  .tag.y{background:#fff8e6;color:var(--gold)}
+  .tag.r{background:#fdecea;color:var(--warn)}
+  .note{background:#f3f6fb;border-radius:10px;padding:12px 15px;font-size:12.8px;color:var(--sub);margin:10px 0}
+  .warn{background:#fdecea;border:1px solid #f5c6c0;border-radius:10px;padding:12px 15px;font-size:13px;color:#7a241c}
+  .warn b{color:var(--warn)}
+  .tip{background:#fff8e6;border:1px solid #f3e2b3;border-radius:10px;padding:12px 15px;font-size:12.8px;color:#7a5b00}
+  .step{display:flex;gap:12px;margin-bottom:12px;align-items:flex-start}
+  .step .n{background:var(--brand);color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none}
+  .step .c b{display:block;font-size:13.8px;margin-bottom:2px}
+  .step .c span{font-size:12.8px;color:var(--sub)}
+  .decision{background:var(--chip2);border:1px solid #cfe9e2;border-radius:10px;padding:14px 16px;font-size:13.4px;margin:8px 0}
+  .decision .q{font-weight:700;color:var(--accent);margin-bottom:6px}
+  .foot{text-align:center;color:var(--sub);font-size:12px;padding:18px}
+  h3.mini{font-size:14px;color:var(--brand2);margin:14px 0 8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="banner">
+    <p class="brand-tag">时约 · SHIYUE ｜ 预约经营系统</p>
+    <h1>系统说明与选型指南</h1>
+    <div class="sub">面向潜在客户：系统功能 · 部署方式 · 交付方式 · 版本定价 · 选型建议</div>
+    <div class="meta">适用对象：教培 / 律师 / 心理咨询 / 健身私教 等服务业者　｜　文档版本 2026.12　｜　源码自有 · 支持公有云与私有部署</div>
+  </div>
+
+  <div class="nav">
+    <a href="#s1">① 认识系统</a>
+    <a href="#s2">② 功能清单</a>
+    <a href="#s3">③ 核心特点</a>
+    <a href="#s4">④ 部署方式</a>
+    <a href="#s5">⑤ 交付方式</a>
+    <a href="#s6">⑥ 版本与定价</a>
+    <a href="#s7">⑦ 如何选型</a>
+    <a href="#s8">⑧ 服务与合规</a>
+    <a href="#s9">⑨ 下一步</a>
+  </div>
+
+  <div class="card">
+
+    <!-- 1 -->
+    <div class="sec" id="s1">
+      <div class="sec-h"><span class="sec-no">1</span><h2>认识「时约」</h2></div>
+      <div class="lead">时约是一套面向<strong>服务业者</strong>的预约经营系统：5 分钟建好属于你自己的预约主页，客户自助选时间，系统自动提醒，把"排期乱、爽约多、手动催"的重复劳动交给系统。</div>
+      <p class="txt">很多老师、律师、咨询师、私教现在靠微信来回确认时间——一条条问、一次次改、别忘了还要手动提醒。时约把这件事标准化：你设好可服务时间，客户自己挑、自己约，到点系统自动提醒，后台一眼看清谁预约了、谁该续费。</p>
+      <div class="grid3">
+        <div class="feat"><div class="h"><span class="ic">教</span>教培</div><div class="d">课程 / 师资页、体验课预约、学员续费提醒</div></div>
+        <div class="feat"><div class="h"><span class="ic">法</span>律师咨询</div><div class="d">咨询时段管理、案件类型分流、到访提醒</div></div>
+        <div class="feat"><div class="h"><span class="ic">心</span>心理咨询</div><div class="d">咨询师排期、来访者自助预约、隐私数据本地</div></div>
+        <div class="feat"><div class="h"><span class="ic">健</span>健身私教</div><div class="d">教练排班、课时预约、会员到期跟进</div></div>
+        <div class="feat"><div class="h"><span class="ic">更</span>更多行业</div><div class="d">术语可自定义，一套系统适配不同服务场景</div></div>
+        <div class="feat"><div class="h"><span class="ic">构</span>机构 / 连锁</div><div class="d">多门店、多席位、角色权限统一管控</div></div>
+      </div>
+    </div>
+
+    <!-- 2 -->
+    <div class="sec" id="s2">
+      <div class="sec-h"><span class="sec-no">2</span><h2>系统功能清单</h2></div>
+      <table class="t">
+        <thead><tr><th style="width:20%">功能模块</th><th>能力说明</th><th style="width:22%">谁最常用</th></tr></thead>
+        <tbody>
+          <tr><td><b>预约主页</b></td><td>5 分钟建好专属预约页，可放服务介绍、价格、师资、可预约时段；一个链接 / 二维码分享给客户</td><td>全部用户</td></tr>
+          <tr><td><b>可视化排期</b></td><td>日历式管理可服务时间，设好后客户自助挑时段，系统自动防冲突</td><td>全部用户</td></tr>
+          <tr><td><b>自助预约</b></td><td>客户自助下单选择时间，减少来回沟通；支持预约确认与变更</td><td>客户侧</td></tr>
+          <tr><td><b>自动提醒</b></td><td>预约确认、到期、续费等提醒按模板自动发出，支持消息模板与投递追踪</td><td>服务者 / 管理员</td></tr>
+          <tr><td><b>客户 / 会员管理</b></td><td>客户档案、预约历史、分组标签，谁快到期一眼看清，便于跟进续费</td><td>团队 / 机构</td></tr>
+          <tr><td><b>团队协作</b></td><td>多人排班放一页，按角色分配权限；加一位老师 = 加一个席位，按人分摊</td><td>团队 / 连锁</td></tr>
+          <tr><td><b>多行业术语</b></td><td>同一套系统按行业切换术语（课程 / 咨询 / 课时等），不用改系统就能对不同客户说行话</td><td>多行业经营者</td></tr>
+          <tr><td><b>消息收件箱</b></td><td>预约、提醒、系统通知三级分类归集，重要消息不遗漏</td><td>全部用户</td></tr>
+          <tr><td><b>数据统计</b></td><td>预约量、客户数、到期 / 续费概况，辅助经营判断</td><td>管理员</td></tr>
+        </tbody>
+      </table>
+      <div class="note">以上为通用能力概览。实际开放功能随版本与部署方式略有差异，详见<a href="#s6" style="color:var(--brand2)">版本与定价</a>。</div>
+    </div>
+
+    <!-- 3 -->
+    <div class="sec" id="s3">
+      <div class="sec-h"><span class="sec-no">3</span><h2>核心特点</h2></div>
+      <div class="grid2">
+        <div class="feat"><div class="h"><span class="ic">轻</span>上手轻、门槛低</div><div class="d">不用安装、不用培训，免费注册即可建第一个预约页；体验版长期免费，14 天全功能试用不绑卡。</div></div>
+        <div class="feat"><div class="h"><span class="ic">懂</span>懂你的行业术语</div><div class="d">教培、律师、心理、健身各有各的"预约语言"，时约按行业切术语，客户看到的文案贴合你的场景，而不是通用模板。</div></div>
+        <div class="feat"><div class="h"><span class="ic">省</span>把重复劳动自动化</div><div class="d">时间 once 设好、客户自助约、系统自动提醒——把"来回十几条微信"压缩成一次设置。</div></div>
+        <div class="feat"><div class="h"><span class="ic">稳</span>数据可控、可私有</div><div class="d">既有开箱即用的公有云，也支持把系统部署到你自己的服务器 / 内网，数据留在你的环境里。</div></div>
+        <div class="feat"><div class="h"><span class="ic">伸</span>随规模伸缩</div><div class="d">一个人用到连锁机构：从标准版到团队版、私有部署，加席位即可扩容，不用换系统。</div></div>
+        <div class="feat"><div class="h"><span class="ic">源</span>源码自有 · 可合作</div><div class="d">我们拥有完整源码，除 SaaS 订阅外，还提供私有授权、白标、代理、联合运营等系统级合作方式。</div></div>
+      </div>
+    </div>
+
+    <!-- 4 -->
+    <div class="sec" id="s4">
+      <div class="sec-h"><span class="sec-no">4</span><h2>部署方式</h2></div>
+      <p class="txt">按"数据放在哪里、谁来运维"区分，提供四类部署选择。这是选型时最关键的一步。</p>
+      <table class="t">
+        <thead><tr><th style="width:17%">部署方式</th><th>数据位置</th><th>谁运维</th><th>适合谁</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><b>① 公有云 SaaS</b><br><span class="tag b">默认推荐</span></td>
+            <td>托管在云端（多租户隔离）</td>
+            <td>我们负责运维、升级、安全</td>
+            <td>个体、小团队，数据敏感度一般，想最快用上</td>
+          </tr>
+          <tr>
+            <td><b>② 私有部署<br>（我们代运维）</b><br><span class="tag g">交钥匙</span></td>
+            <td>部署在客户指定环境，数据留在客户侧</td>
+            <td>我们部署 + 包年运维服务</td>
+            <td>多门店 / 连锁、强隐私要求、但不想养 IT 团队</td>
+          </tr>
+          <tr>
+            <td><b>③ 私有授权<br>（客户自运维）</b><br><span class="tag y">授权交付</span></td>
+            <td>部署在客户自有服务器 / 内网</td>
+            <td>客户自行运维，我们提供部署包与授权</td>
+            <td>有 IT 团队、要求数据不出内网 / 完全自主掌控</td>
+          </tr>
+          <tr>
+            <td><b>④ 白标 / OEM</b><br><span class="tag r">品牌合作</span></td>
+            <td>可按合作约定（云或私有）</td>
+            <td>按合作协议约定</td>
+            <td>有客群、想用自己的品牌提供预约服务的机构 / 平台方</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="tip"><b>怎么理解"多租户隔离"：</b>公有云下，不同客户的数据逻辑隔离、互不可见；系统按租户切换行业术语与配置。若你要求物理层面独立，请选私有部署。</div>
+      <div class="warn"><b>合规提示：</b>心理咨询、法律咨询等场景，我们只承诺"辅助管理 + 数据本地 / 数据可留在你的环境"，<b>不作"帮你获客""帮你合规"等承诺</b>；具体数据合规责任以合同约定与部署形态为准。</div>
+    </div>
+
+    <!-- 5 -->
+    <div class="sec" id="s5">
+      <div class="sec-h"><span class="sec-no">5</span><h2>交付方式</h2></div>
+      <p class="txt">不同部署方式对应不同的交付物与结算结构。下表帮你看清"付了钱到底拿到什么"。</p>
+      <table class="t">
+        <thead><tr><th style="width:15%">交付类型</th><th style="width:30%">你拿到的交付物</th><th>结算结构</th><th style="width:14%">周期</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><b>账号开通</b><br><span class="tag b">SaaS</span></td>
+            <td>开通即用的账号 + 预约主页 + 后台权限</td>
+            <td>按月 / 按年订阅，随时升级</td>
+            <td>当天可用</td>
+          </tr>
+          <tr>
+            <td><b>交钥匙部署</b><br><span class="tag g">私有代运维</span></td>
+            <td>在客户环境完成部署、初始化、培训 + 包年运维与升级</td>
+            <td>一次性实施费 + 年服务费</td>
+            <td>数周</td>
+          </tr>
+          <tr>
+            <td><b>部署包 + 授权</b><br><span class="tag y">私有自运维</span></td>
+            <td>部署包 + 授权许可 + 部署文档 + 管理员培训</td>
+            <td>一次性授权费 + 年维护费</td>
+            <td>数周</td>
+          </tr>
+          <tr>
+            <td><b>源码交割</b><br><span class="tag r">买断 · 顶级个案</span></td>
+            <td>源码交割（含第三方托管保障）+ 部署文档</td>
+            <td>一次性买断，后续迭代另议</td>
+            <td>专项评估</td>
+          </tr>
+          <tr>
+            <td><b>白标 / 联合运营</b><br><span class="tag r">战略合作</span></td>
+            <td>贴牌系统 + 运营后台 + 分账支持</td>
+            <td>年费 + 坐席 / 流水分成</td>
+            <td>专项评估</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="note">所有私有 / 授权类交付均<b>明确 SLA 与服务边界</b>：维护费对应约定内的运维与升级，超范围需求按人天计费，避免售后无底洞。</div>
+    </div>
+
+    <!-- 6 -->
+    <div class="sec" id="s6">
+      <div class="sec-h"><span class="sec-no">6</span><h2>版本与定价参考</h2></div>
+      <h3 class="mini">A · 按"使用"付费（SaaS 订阅 / 私有部署）</h3>
+      <table class="t">
+        <thead><tr><th style="width:16%">版本</th><th>核心内容</th><th style="width:22%">参考价</th></tr></thead>
+        <tbody>
+          <tr><td><b>体验版</b></td><td>1 位服务者、1 个预约页、品牌页脚；长期免费</td><td class="price">¥0</td></tr>
+          <tr><td><b>标准版</b></td><td>去页脚、无限预约 / 提醒、课程 / 师资页、续费提醒</td><td class="price">¥29 / 月<br>（年付 ¥299）</td></tr>
+          <tr><td><b>团队版</b></td><td>多人排班、会员自助约、按人提醒、到期跟进；按席位计</td><td class="price">¥99 起<br>+ ¥19 / 席</td></tr>
+          <tr><td><b>私有部署</b></td><td>功能同 SaaS，部署在客户环境；多门店统一管控、角色权限</td><td class="price">项目制 ¥8,000 起<br>+ 年服</td></tr>
+        </tbody>
+      </table>
+      <p class="txt" style="font-size:12.8px;color:var(--sub);margin-top:6px">新账号 <b>14 天全功能试用、不绑卡</b>；到期自动降级为体验版，不催不封。</p>
+
+      <h3 class="mini">B · 按"系统 / 权利"付费（系统级合作，源码自有）</h3>
+      <table class="t">
+        <thead><tr><th style="width:16%">模式</th><th>你得到什么</th><th style="width:26%">参考价</th></tr></thead>
+        <tbody>
+          <tr><td><b>私有化授权</b></td><td>部署包 + 授权，客户自运维；按坐席阶梯定价</td><td class="price">1–10 席 ¥20,000<br>11–30 席 ¥28,000<br>31–80 席 ¥36,000<br>81–200 席 ¥40,000（封顶）<br>年维护 15–20%</td></tr>
+          <tr><td><b>源码买断</b></td><td>完全拥有源码，可自行迭代 / 转售（顶级个案）</td><td class="price">¥60,000–200,000+</td></tr>
+          <tr><td><b>白标 / OEM</b></td><td>贴自己的品牌对外提供服务</td><td class="price">年费 ¥20,000–50,000<br>+ 坐席 / 流水分成</td></tr>
+          <tr><td><b>代理经销</b></td><td>在区域 / 行业转售赚差价</td><td class="price">进货 4–6 折<br>+ 阶梯返点</td></tr>
+          <tr><td><b>联合运营</b></td><td>低前置投入，按流水分成合作</td><td class="price">前置 ¥5,000–20,000<br>+ 分成 15–30%</td></tr>
+          <tr><td><b>平台特许</b></td><td>在某一行业做平台运营方（顶级个案）</td><td class="price">¥80,000–200,000<br>+ 分成</td></tr>
+        </tbody>
+      </table>
+      <div class="tip">以上价格为<b>参考区间</b>，最终报价以正式沟通与合同约定为准。年维护 / 年服务费为持续性收入的底线项，用于保障升级与运维，一般不因成交而免除。</div>
+    </div>
+
+    <!-- 7 -->
+    <div class="sec" id="s7">
+      <div class="sec-h"><span class="sec-no">7</span><h2>如何选型（决策指引）</h2></div>
+      <p class="txt">按顺序回答三个问题，基本就能锁定方案：</p>
+      <div class="decision"><div class="q">问题 1：几个人用？</div>一个人 → 体验版 / 标准版；2–10 人 → 团队版；多门店 / 大量席位 → 私有部署或授权。</div>
+      <div class="decision"><div class="q">问题 2：数据要不要留在自己的环境？</div>不敏感 → 公有云 SaaS，最省事；必须本地 / 内网 → 私有部署（代运维或自运维）。</div>
+      <div class="decision"><div class="q">问题 3：只是自己用，还是想拿这套系统做点生意？</div>自己用 → 订阅 / 私有部署；想贴牌对外服务或做代理 / 平台 → 白标、代理、联合运营等系统级合作。</div>
+      <h3 class="mini">典型画像对照</h3>
+      <table class="t">
+        <thead><tr><th style="width:34%">你是谁</th><th>推荐方案</th></tr></thead>
+        <tbody>
+          <tr><td>独立老师 / 咨询师 / 私教</td><td>标准版 ¥29/月，先免费试用 14 天</td></tr>
+          <tr><td>2–10 人的工作室 / 小机构</td><td>团队版 ¥99 起，按席位扩充</td></tr>
+          <tr><td>多门店连锁、重视数据</td><td>私有部署（我们代运维）或私有化授权（自运维）</td></tr>
+          <tr><td>有客群、想用自己的品牌</td><td>白标 / OEM 合作</td></tr>
+          <tr><td>想做区域代理 / 行业平台</td><td>代理经销 / 联合运营 / 平台特许（专项评估）</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 8 -->
+    <div class="sec" id="s8">
+      <div class="sec-h"><span class="sec-no">8</span><h2>服务、保障与合规边界</h2></div>
+      <ul class="li">
+        <li><b>试用与降级：</b>14 天全功能、不绑卡；到期自动降级为体验版，不催不封，数据按约定保留。</li>
+        <li><b>运维与升级：</b>公有云由我们负责；私有 / 授权类按年服 / 年维护提供约定范围内的运维与版本升级。</li>
+        <li><b>服务边界：</b>SLA 对应明确的服务项；超范围定制按人天单独计费，写进合同，避免后期争议。</li>
+        <li><b>数据归属：</b>客户业务数据归客户；私有部署下数据留在客户环境，具体以合同约定为准。</li>
+        <li><b>合规表述：</b>心理 / 法律等行业一律表述为"辅助管理 + 数据本地 / 数据可留在你的环境"，<b>不作获客或合规承诺</b>。</li>
+        <li><b>条款终审：</b>价格与合同条款为参考初稿，最终以正式合同与授权协议为准；敏感行业对外表述需经合规审阅。</li>
+      </ul>
+    </div>
+
+    <!-- 9 -->
+    <div class="sec" id="s9">
+      <div class="sec-h"><span class="sec-no">9</span><h2>下一步</h2></div>
+      <div class="step"><div class="n">1</div><div class="c"><b>先免费试用</b><span>注册即用，5 分钟建好第一个预约页，感受"客户自助约、系统自动提醒"。</span></div></div>
+      <div class="step"><div class="n">2</div><div class="c"><b>带着三个答案来沟通</b><span>使用人数、数据是否要本地、只是自己用还是想做合作——这三点决定方案与报价。</span></div></div>
+      <div class="step"><div class="n">3</div><div class="c"><b>拿到针对性方案</b><span>我们按你的规模与部署要求出方案、报价与交付计划，再进入签约与交付。</span></div></div>
+      <div class="lead" style="margin-top:14px">联系方式：［请填写商务微信 / 电话 / 邮箱］　｜　体验版入口：［请填写链接或二维码］</div>
+      <div class="note">本指南为系统说明与选型参考，不构成要约；具体功能、价格、SLA 与数据责任以正式沟通及合同约定为准。</div>
+    </div>
+
+  </div>
+
+  <div class="foot">时约 · 系统说明与选型指南 ｜ 2026.12 ｜ 功能与定价口径以最终合同为准</div>
+
+</div>
+</body>
+</html>
