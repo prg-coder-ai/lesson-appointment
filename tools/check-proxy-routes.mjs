@@ -348,13 +348,23 @@ function framePolicy(src) {
   const allow = listLocations(clean)
     .filter((L) => /add_header\s+X-Frame-Options\s+"SAMEORIGIN"/.test(L.body))
     .filter((L) => /\.html/.test(L.pat))
-    .map((L) => ({
-      pat: L.pat,
-      body: L.body,
-      // `location ~* \.html$` 通配覆盖所有页面，pat 里抽不出具体文件名
-      wildcard: /\.html\$/.test(L.pat),
-      pages: (L.pat.match(/[A-Za-z0-9_-]+\.html/g) || [])
-    }));
+    .map((L) => {
+      // 放行块有两种写法，都要能精确抽出页面名，否则「只放行了一页」会被误判成通配放行：
+      //   · location = /promo.html                        → pat 里直接有 promo.html
+      //   · location ~ ^/(promo|auditLog|legal)\.html$     → 页面名在括号分组里、点被转义
+      // nginx 正则里的 `\.html` 是反斜杠+点，用 /名字+\.html/ 抽不到，必须先解分组。
+      const group = (L.pat.match(/\(([^)]*)\)/) || [])[1];
+      const pages = group
+        ? group.split('|').filter((x) => /^[A-Za-z0-9_-]+$/.test(x)).map((x) => x + '.html')
+        : (L.pat.match(/[A-Za-z0-9_-]+\.html/g) || []);
+      return {
+        pat: L.pat,
+        body: L.body,
+        // 抽不出任何具体文件名、且 pat 是 `\.html$` 形态，才是「通配覆盖所有页面」
+        wildcard: pages.length === 0 && /\.html\$/.test(L.pat),
+        pages: pages
+      };
+    });
   return { deny: /add_header\s+X-Frame-Options\s+"DENY"\s+always/.test(clean), allow: allow };
 }
 
@@ -371,10 +381,13 @@ const framePolicies = NGINX_FILES.map((file) => ({
 
 // C1：五份（双栈版有两处 server）口径必须一致 —— 同一时间只启用一份，
 // 不一致就等于「换一份 conf 内嵌页表现就变」，而这种漂移本地复现不出来。
-const frameShape = (p) => JSON.stringify({
-  deny: p.deny,
-  allow: p.allow.map((a) => ({ pat: a.pat, wildcard: a.wildcard, pages: a.pages.slice().sort() }))
-});
+// 双栈版（booking-ip-dual.conf）有 80/443 **两个** server 段，同一放行块会出现两次；
+// 按数组长度比会把「正常的两段」误判成口径漂移。先按块形态去重再比。
+const frameShape = (p) => {
+  const shapes = new Set(p.allow.map((a) =>
+    JSON.stringify({ pat: a.pat, wildcard: a.wildcard, pages: a.pages.slice().sort() })));
+  return JSON.stringify({ deny: p.deny, allow: Array.from(shapes).sort() });
+};
 const frameShapes = new Set(framePolicies.map((x) => frameShape(x.policy)));
 if (frameShapes.size > 1) {
   fail(`X-Frame-Options 口径在 ${frameShapes.size} 种版本间不一致，切 conf 时 iframe 内嵌页表现会漂移`);
