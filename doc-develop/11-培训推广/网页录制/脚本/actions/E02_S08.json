@@ -1,0 +1,91 @@
+{
+  "shot": "E02_S08",
+  "title": "第2集 2-8 左侧运营统计· 卡片右上刷新·平台汇总统计卡 ·租户",
+  "shotNo": "2-8",
+  "recordMode": "auto",
+  "scene": "左侧「运营统计」→ 卡片右上「刷新」→「平台汇总」统计卡 →「租户用量」筛选框「机构名/编码」+ 表头「课程、排期、用户、教师、学生」→ 下拉到「到期预警」表，镜头停在临近到期行",
+  "narrationSeconds": 13.5,
+  "targetSeconds": 20.5,
+  "session": "platform_admin",
+  "entry": "platform.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    3.8,
+    9.4,
+    14.2
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位运营统计",
+      "selector": "div.menu-item[key=\"statistics\"]",
+      "until": 1.7999999999999998
+    },
+    {
+      "at": 1.7999999999999998,
+      "action": "click",
+      "label": "打开运营统计",
+      "selector": "div.menu-item[key=\"statistics\"]",
+      "until": 2.5999999999999996
+    },
+    {
+      "at": 2.6999999999999997,
+      "action": "waitVisible",
+      "label": "等待统计页",
+      "selector": "#statistics-refresh-btn",
+      "timeout": 15000
+    },
+    {
+      "at": 2.8,
+      "action": "click",
+      "label": "刷新统计",
+      "selector": "#statistics-refresh-btn",
+      "until": 3.4
+    },
+    {
+      "at": 3.4,
+      "action": "hover",
+      "label": "平台汇总卡",
+      "selector": "#st-ov",
+      "until": 4.8
+    },
+    {
+      "at": 4.8,
+      "action": "type",
+      "label": "填写机构关键字",
+      "selector": "#usage-kw",
+      "value": "demo",
+      "until": 6.0
+    },
+    {
+      "at": 6.0,
+      "action": "click",
+      "label": "查询用量",
+      "selector": "#usage-search-btn",
+      "until": 7.0
+    },
+    {
+      "at": 7.0,
+      "action": "scrollTo",
+      "label": "滚动到用量表",
+      "selector": "#usage-body",
+      "until": 8.4
+    },
+    {
+      "at": 8.4,
+      "action": "scrollTo",
+      "label": "滚动到到期预警",
+      "selector": "#expire-body",
+      "until": 9.8
+    },
+    {
+      "at": 9.8,
+      "action": "hover",
+      "label": "到期预警首行",
+      "selector": "#expire-body tr",
+      "index": 0,
+      "until": 12.6
+    }
+  ]
+}

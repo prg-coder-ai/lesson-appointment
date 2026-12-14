@@ -1,0 +1,92 @@
+{
+  "shot": "E04_S02",
+  "title": "第4集 4-2 今日课程与状态筛选",
+  "level": "B",
+  "entry": "teacher.home",
+  "session": "teacher",
+  "readySelector": "#dynamic-content-center",
+  "targetSeconds": 23.0,
+  "frameTimes": [1.5, 12.7, 21.5],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "click",
+      "selector": "div.menu-item[key=\"today_course\"]",
+      "until": 1.0,
+      "label": "进入今日课程"
+    },
+    {
+      "at": 1.0,
+      "action": "waitVisible",
+      "selector": "#btn-search-appoint",
+      "until": 2.0,
+      "label": "等待课程列表加载"
+    },
+    {
+      "at": 2.0,
+      "action": "selectOverlay",
+      "selector": "#appoint-days-select",
+      "value": "7",
+      "items": ["全部", "未来1天", "未来3天", "未来7天"],
+      "index": 3,
+      "hold": 1.2,
+      "settle": 0.3,
+      "until": 4.4,
+      "label": "选择未来7天"
+    },
+    {
+      "at": 4.4,
+      "action": "selectOverlay",
+      "selector": "#appoint-status-select",
+      "value": "",
+      "items": ["全部", "正常", "已完成", "取消待确认", "已取消"],
+      "index": 0,
+      "hold": 1.2,
+      "settle": 0.3,
+      "until": 6.6,
+      "label": "状态选择全部"
+    },
+    {
+      "at": 6.6,
+      "action": "click",
+      "selector": "#btn-search-appoint",
+      "until": 7.6,
+      "label": "点击搜索"
+    },
+    {
+      "at": 7.6,
+      "action": "click",
+      "selector": "#btn-reset-appoint",
+      "until": 8.8,
+      "label": "点击重置"
+    },
+    {
+      "at": 8.8,
+      "action": "scrollTo",
+      "selector": "#days-appointment-admin",
+      "until": 10.0,
+      "label": "滚动到课程列表"
+    },
+    {
+      "at": 10.0,
+      "action": "hover",
+      "selector": "#days-appointment-admin",
+      "until": 13.4,
+      "label": "悬停首条课程状态"
+    },
+    {
+      "at": 13.4,
+      "action": "hover",
+      "selector": "#appoint-pagebar",
+      "until": 17.0,
+      "label": "查看列表分页"
+    },
+    {
+      "at": 17.0,
+      "action": "hover",
+      "selector": "#days-appointment-admin",
+      "until": 23.0,
+      "label": "停留课程列表"
+    }
+  ]
+}

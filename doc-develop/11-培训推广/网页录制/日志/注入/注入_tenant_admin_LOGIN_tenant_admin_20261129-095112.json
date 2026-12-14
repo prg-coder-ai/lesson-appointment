@@ -1,0 +1,22 @@
+{
+  "time": "2026-11-29T09:51:37+08:00",
+  "role": "tenant_admin",
+  "shot": "LOGIN_tenant_admin",
+  "template": "排期创建",
+  "params": {
+    "courseId": "C0001",
+    "startDate": "20***01",
+    "startTime": "10:00",
+    "endTime": "11:00",
+    "classDuration": "60",
+    "repeatType": "0",
+    "name": "演示排期"
+  },
+  "status": "失败",
+  "httpStatus": 401,
+  "affectedRows": "接口未返回计数",
+  "durationMs": 25405,
+  "error": "HTTP 401：{\"code\":401,\"data\":null,\"message\":\"未登录或登录已过期\"}",
+  "consumable": true,
+  "confirmed": true
+}

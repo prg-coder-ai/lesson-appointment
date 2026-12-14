@@ -1,6 +1,6 @@
 {
   "_说明": "桌面版运行配置。改这里不用重新打包：开发态读 desktop/config.json，安装版读 <安装目录>/resources/config.json（同一份内容，随包带出）。改完重启程序生效。",
-  "_upstream说明": "三个上游对应三个后端服务，必须指向同一套后端（同域由 nginx 分流）。示例：线上 https://your-domain.com:443；本地直连 https://127.0.0.1:8081/8090/8092；也可指向本地 dev 代理 https://127.0.0.1:8080。cookie/token 跨服务验签要求三处同源密钥。",
+  "_upstream说明": "三个上游对应三个后端服务，必须指向同一套后端（同域由 nginx 分流）。示例：线上 https://your-domain.com:443；本地直连 https://127.0.0.1:8081/8090/8092；也可指向本地 dev 代理 https://127.0.0.1:8080。cookie/token 跨服务验签要求三处同源密钥。【2026-12-10 方案B 改动原因】此前的 https+:80 会让打包版登录超时：服务器 80 端口跑的是 HTTP 而非 HTTPS，server.js 按 protocol 选 https 模块对 80 发 TLS 握手，连接挂死，前端 axios 15s 超时报「登录超时」。改 https+:443 后登录正常（实测 170ms 返回业务响应）。【不能回退的坑】① 不要改回 https+80；若坚持用 80 端口，必须把 protocol 一起改成 http（方案A）。② 已实测 80 与 443 的分流规则一致（11 条探针路径响应相同），故 443 可直接替代。③ 本文件随包带出，改完必须重打包/替换 <安装目录>/resources/config.json 才生效。",
   "appName": "云课堂desktop",
   "startPage": "launch.html",
   "window": {
@@ -11,19 +11,19 @@
   },
   "upstream": {
     "api": {
-      "protocol": "http",
-      "host": "127.0.0.1",
-      "port": 8081
+      "protocol": "https",
+      "host": "152.136.254.127",
+      "port": 443
     },
     "message": {
-      "protocol": "http",
-      "host": "127.0.0.1",
-      "port": 8090
+      "protocol": "https",
+      "host": "152.136.254.127",
+      "port": 443
     },
     "classroom": {
-      "protocol": "http",
-      "host": "127.0.0.1",
-      "port": 8092
+      "protocol": "https",
+      "host": "152.136.254.127",
+      "port": 443
     }
   }
 }

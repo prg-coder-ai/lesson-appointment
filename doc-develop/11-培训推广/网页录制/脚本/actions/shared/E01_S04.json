@@ -1,0 +1,11 @@
+{
+  "shot": "E01_S04",
+  "title": "第1集 1-4 架构图第二层点亮：主业务接口服务 + 数据库·叠化平",
+  "shotNo": "1-4",
+  "recordMode": "composite",
+  "manual": true,
+  "role": "shared",
+  "scene": "架构图第二层点亮：主业务接口服务 + 数据库；叠化平台端左侧菜单「平台总览、租户管理、用户管理、套餐管理、运营统计」与租户端左侧「课程模板、课程列表、课程排期、预订审核、上课通知」",
+  "narrationSeconds": 10.0,
+  "targetSeconds": 13.5
+}

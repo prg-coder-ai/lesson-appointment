@@ -1,0 +1,93 @@
+{
+  "shot": "E02_S01",
+  "role": null,
+  "title": "第2集 2-1 登录身份与租户编码联动",
+  "startedAt": "2026-11-29T18:14:47+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***m",
+  "targetSeconds": 14.5,
+  "actualTargetSeconds": 14.5,
+  "overrun": false,
+  "durationSeconds": 14.52,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E02_S01.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E02_S01.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S01_frame_01_1.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S01_frame_02_8.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S01_frame_03_13.5s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 47.625,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [],
+  "checks": {
+    "viewport": "1920x1080",
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E02_S01.wav",
+      "played": true,
+      "error": ""
+    },
+    "sessionReused": false,
+    "sessionRelogin": false,
+    "sessionManualLogin": true,
+    "sessionSaved": false,
+    "duration": 14.52,
+    "offsetSeconds": 47.625,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": false,
+  "error": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#username\")\n",
+  "failStage": "录制",
+  "failReason": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#username\")\n",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

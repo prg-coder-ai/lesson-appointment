@@ -1,0 +1,54 @@
+{
+  "shot": "E04_S01",
+  "title": "第4集 4-1 教师工作台菜单巡游",
+  "level": "B",
+  "entry": "teacher.home",
+  "session": "teacher",
+  "readySelector": "#dynamic-content-center",
+  "targetSeconds": 17.0,
+  "frameTimes": [1.1, 9.4, 15.9],
+  "timeline": [
+    {
+      "at": 1.0,
+      "action": "hover",
+      "selector": "div.menu-item[key=\"today_course\"]",
+      "until": 3.4,
+      "label": "高亮今日课程"
+    },
+    {
+      "at": 3.4,
+      "action": "hover",
+      "selector": "div.menu-item[key=\"my_course\"]",
+      "until": 5.8,
+      "label": "高亮我的课程"
+    },
+    {
+      "at": 5.8,
+      "action": "hover",
+      "selector": "div.menu-item[key=\"booking_manage\"]",
+      "until": 8.2,
+      "label": "高亮预订管理"
+    },
+    {
+      "at": 8.2,
+      "action": "hover",
+      "selector": "div.menu-item[key=\"messages\"]",
+      "until": 10.6,
+      "label": "高亮消息中心"
+    },
+    {
+      "at": 10.6,
+      "action": "hover",
+      "selector": "div.menu-item[key=\"profile\"]",
+      "until": 13.0,
+      "label": "高亮个人信息"
+    },
+    {
+      "at": 13.0,
+      "action": "hover",
+      "selector": "div.menu-item[key=\"today_course\"]",
+      "until": 17.0,
+      "label": "回到今日课程"
+    }
+  ]
+}

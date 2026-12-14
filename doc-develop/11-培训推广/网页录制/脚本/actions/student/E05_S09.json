@@ -1,0 +1,119 @@
+{
+  "shot": "E05_S09",
+  "title": "第5集 5-9 状态-操作矩阵：待确认行点撤销·候补行点撤销候补·预",
+  "shotNo": "5-9",
+  "recordMode": "auto",
+  "scene": "状态-操作矩阵：待确认行点「撤销」；候补行点「撤销候补」；预定已确认行点「取消预订」→ 确认框\"确认取消预订吗？\"；取消待确认行点「撤销」；已取消行点「重新申请」；另演示「删除预定」→ 确认框；不可用按钮置灰并显示提示",
+  "narrationSeconds": 18.0,
+  "targetSeconds": 38.0,
+  "session": "student",
+  "entry": "student.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    6.0,
+    18.0,
+    28.0
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位我的预订",
+      "selector": "div.menu-item[key=\"my_booking\"]",
+      "until": 1.7999999999999998
+    },
+    {
+      "at": 1.7999999999999998,
+      "action": "click",
+      "label": "打开我的预订",
+      "selector": "div.menu-item[key=\"my_booking\"]",
+      "until": 2.5999999999999996
+    },
+    {
+      "at": 2.6999999999999997,
+      "action": "waitVisible",
+      "label": "等待我的预订",
+      "selector": "#my-bookings",
+      "timeout": 20000
+    },
+    {
+      "at": 2.8,
+      "action": "hover",
+      "label": "我的预订首行",
+      "selector": "#my-bookings tr",
+      "index": 0,
+      "until": 3.0
+    },
+    {
+      "at": 3.0,
+      "action": "clickDialog",
+      "label": "待确认行撤销",
+      "selector": "#my-bookings tr button",
+      "text": "撤销",
+      "accept": true,
+      "waitSeconds": 8,
+      "require": false,
+      "until": 4.6
+    },
+    {
+      "at": 4.6,
+      "action": "clickDialog",
+      "label": "候补行撤销候补",
+      "selector": "#my-bookings tr button",
+      "text": "撤销候补",
+      "accept": true,
+      "waitSeconds": 8,
+      "require": false,
+      "until": 6.2
+    },
+    {
+      "at": 6.2,
+      "action": "clickDialog",
+      "label": "已确认行取消预订",
+      "selector": "#my-bookings tr button",
+      "text": "取消预订",
+      "accept": true,
+      "waitSeconds": 8,
+      "require": false,
+      "until": 8.0
+    },
+    {
+      "at": 8.0,
+      "action": "clickDialog",
+      "label": "取消待确认行撤销",
+      "selector": "#my-bookings tr button",
+      "text": "撤销",
+      "accept": true,
+      "waitSeconds": 8,
+      "require": false,
+      "until": 9.6
+    },
+    {
+      "at": 9.6,
+      "action": "clickFirst",
+      "label": "已取消行重新申请",
+      "selector": "#my-bookings tr button",
+      "text": "重新申请",
+      "optional": true,
+      "until": 11.0
+    },
+    {
+      "at": 11.0,
+      "action": "clickDialog",
+      "label": "删除预定确认",
+      "selector": "#my-bookings tr button",
+      "text": "删除预定",
+      "accept": false,
+      "waitSeconds": 8,
+      "require": false,
+      "until": 12.8
+    },
+    {
+      "at": 12.8,
+      "action": "hover",
+      "label": "矩阵收尾",
+      "selector": "#my-bookings",
+      "until": 18.0
+    }
+  ]
+}

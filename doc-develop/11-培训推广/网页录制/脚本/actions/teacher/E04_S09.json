@@ -1,0 +1,89 @@
+{
+  "shot": "E04_S09",
+  "title": "第4集 4-9 消息中心四页签与详情",
+  "level": "B",
+  "entry": "teacher.home",
+  "session": "teacher",
+  "readySelector": "#dynamic-content-center",
+  "targetSeconds": 18.5,
+  "frameTimes": [1.2, 10.2, 17.3],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "click",
+      "selector": "div.menu-item[key=\"messages\"]",
+      "until": 1.2,
+      "label": "打开消息中心"
+    },
+    {
+      "at": 1.2,
+      "action": "waitVisible",
+      "selector": "#msg-list",
+      "until": 3.0,
+      "label": "等待消息列表加载"
+    },
+    {
+      "at": 3.0,
+      "action": "hover",
+      "selector": ".msg-tab[data-folder=\"starred\"]",
+      "until": 4.6,
+      "label": "悬停收藏页签"
+    },
+    {
+      "at": 4.6,
+      "action": "click",
+      "selector": ".msg-tab[data-folder=\"starred\"]",
+      "until": 6.0,
+      "label": "切换到收藏"
+    },
+    {
+      "at": 6.0,
+      "action": "click",
+      "selector": ".msg-tab[data-folder=\"trash\"]",
+      "until": 7.2,
+      "label": "切换到回收站"
+    },
+    {
+      "at": 7.2,
+      "action": "click",
+      "selector": ".msg-tab[data-folder=\"inbox\"]",
+      "until": 8.6,
+      "label": "回到收件箱"
+    },
+    {
+      "at": 8.6,
+      "action": "clickFirst",
+      "selector": "#msg-list .msg-item",
+      "until": 10.0,
+      "label": "打开第一条消息详情"
+    },
+    {
+      "at": 10.0,
+      "action": "waitVisible",
+      "selector": "#msg-mask",
+      "until": 11.0,
+      "label": "等待详情弹层"
+    },
+    {
+      "at": 11.0,
+      "action": "hover",
+      "selector": "#msg-detail-close",
+      "until": 13.0,
+      "label": "悬停关闭按钮"
+    },
+    {
+      "at": 13.0,
+      "action": "click",
+      "selector": "#msg-detail-close",
+      "until": 14.2,
+      "label": "关闭消息详情"
+    },
+    {
+      "at": 14.2,
+      "action": "scrollTo",
+      "selector": "#msg-list",
+      "until": 18.5,
+      "label": "停留消息列表"
+    }
+  ]
+}

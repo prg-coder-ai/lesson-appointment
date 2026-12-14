@@ -1,0 +1,43 @@
+{
+  "name": "预约创建",
+  "role": "student",
+  "method": "POST",
+  "path": "/api/v1/course/booking/create",
+  "consumable": true,
+  "success": {
+    "httpStatus": 200,
+    "code": 200
+  },
+  "body": {
+    "scheduleId": { "$param": "scheduleId" },
+    "teacherId": { "$param": "teacherId" },
+    "status": { "$param": "status" }
+  },
+  "params": [
+    {
+      "name": "scheduleId",
+      "label": "排期 ID",
+      "type": "text",
+      "required": true,
+      "example": "S0001"
+    },
+    {
+      "name": "teacherId",
+      "label": "教师 ID",
+      "type": "text",
+      "required": true,
+      "example": "T0001"
+    },
+    {
+      "name": "status",
+      "label": "预约状态",
+      "type": "enum",
+      "required": true,
+      "default": "booked",
+      "options": ["booked", "waiting"]
+    }
+  ],
+  "precondition": "学生已登录且该排期仍有名额（满员时请改用 waiting 走候补）",
+  "notes": "服务端按当前登录学生收口 studentId（H-1 修复后不再信任请求体），故无需也无法指定学生；一条排期一个学生只允许一条有效预约，重复执行可能返回 400。",
+  "tokenFrom": "auto"
+}

@@ -1,0 +1,162 @@
+{
+  "shot": "E03_S11",
+  "role": null,
+  "title": "第3集 3-11 左侧系统配置·退改规则· 表格列作用范围、课程、免责",
+  "startedAt": "2026-11-29T20:09:52+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***n",
+  "targetSeconds": 26.5,
+  "actualTargetSeconds": 26.5,
+  "overrun": false,
+  "durationSeconds": 26.48,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E03_S11.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E03_S11.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S11_frame_01_4.6s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S11_frame_02_10.6s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S11_frame_03_16.2s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 2.125,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位退改规则",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 1.438
+    },
+    {
+      "label": "打开退改规则",
+      "action": "click",
+      "at": 1.8,
+      "spent": 0.562
+    },
+    {
+      "label": "等待规则表",
+      "action": "waitVisible",
+      "at": 2.7,
+      "spent": 0.015
+    },
+    {
+      "label": "表头与三档说明",
+      "action": "hover",
+      "at": 2.8,
+      "spent": 1.391
+    },
+    {
+      "label": "行编辑",
+      "action": "clickFirst",
+      "at": 4.2,
+      "spent": 1.187
+    },
+    {
+      "label": "等待规则弹窗",
+      "action": "waitVisible",
+      "at": 5.4,
+      "spent": 0.0
+    },
+    {
+      "label": "部分退费比例",
+      "action": "hover",
+      "at": 6.0,
+      "spent": 1.391
+    },
+    {
+      "label": "规则试算",
+      "action": "clickFirst",
+      "at": 7.4,
+      "spent": 1.203
+    },
+    {
+      "label": "试算结果",
+      "action": "assertText",
+      "at": 8.6,
+      "spent": 0.016
+    },
+    {
+      "label": "规则表收尾（不回滚默认，避免改数据）",
+      "action": "hover",
+      "at": 9.6,
+      "spent": 1.391
+    },
+    {
+      "label": "规则表收尾",
+      "action": "hover",
+      "at": 11.0,
+      "spent": 4.0
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E03_S11.wav",
+      "played": true,
+      "error": ""
+    },
+    "texts": {
+      "previewResult": "距上课还有 1 天 7 小时 59 分钟，判定为 免责（全额退），退费比例 100%\n提前≥1 天免责；≥12 小时退 50%；不足 12 小时不退费"
+    },
+    "sessionReused": true,
+    "sessionRelogin": false,
+    "sessionSaved": true,
+    "duration": 26.48,
+    "offsetSeconds": 2.125,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": true,
+  "error": null,
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

@@ -1,0 +1,145 @@
+{
+  "shot": "E02_S02",
+  "role": "platform_admin",
+  "title": "第2集 2-2 左侧菜单第 1 项平台总览·内容区自上而下平台总览统",
+  "startedAt": "2026-11-29T18:11:44+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***m",
+  "targetSeconds": 16.0,
+  "actualTargetSeconds": 16.0,
+  "durationSeconds": 16.0,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\live_platform_admin\\page@720e6fd39bc1661432a80a451358d644.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E02_S02.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S02_frame_01_3.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S02_frame_02_8.6s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S02_frame_03_13.4s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 64.141,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位平台总览",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 1.188
+    },
+    {
+      "label": "打开平台总览",
+      "action": "click",
+      "at": 1.8,
+      "spent": 0.796
+    },
+    {
+      "label": "等待总览统计卡",
+      "action": "waitVisible",
+      "at": 2.8,
+      "spent": 0.0
+    },
+    {
+      "label": "总览统计卡",
+      "action": "hover",
+      "at": 3.4,
+      "spent": 1.407
+    },
+    {
+      "label": "滚动到租户趋势图",
+      "action": "scrollTo",
+      "at": 4.8,
+      "spent": 1.406
+    },
+    {
+      "label": "滚动到各租户在线",
+      "action": "scrollTo",
+      "at": 6.2,
+      "spent": 1.187
+    },
+    {
+      "label": "刷新按钮",
+      "action": "hover",
+      "at": 7.4,
+      "spent": 1.203
+    },
+    {
+      "label": "点刷新重载",
+      "action": "click",
+      "at": 8.6,
+      "spent": 1.016
+    },
+    {
+      "label": "回到总览卡片",
+      "action": "hover",
+      "at": 9.6,
+      "spent": 2.391
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "continuousWindow": true,
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E02_S02.wav",
+      "played": true,
+      "error": ""
+    },
+    "sessionSaved": true,
+    "duration": 16.0,
+    "offsetSeconds": 64.141,
+    "redirectOk": false,
+    "linkage": false
+  },
+  "ok": true,
+  "error": null,
+  "mode": "continuous-window",
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

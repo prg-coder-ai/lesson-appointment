@@ -1,0 +1,82 @@
+{
+  "shot": "E02_S02",
+  "title": "第2集 2-2 左侧菜单第 1 项平台总览·内容区自上而下平台总览统",
+  "shotNo": "2-2",
+  "recordMode": "auto",
+  "scene": "左侧菜单第 1 项「平台总览」；内容区自上而下「平台总览统计卡 → 租户趋势图 → 各租户在线」；镜头推向卡片右上角「刷新」按钮并点击，数据重新加载",
+  "narrationSeconds": 10.5,
+  "targetSeconds": 16.0,
+  "session": "platform_admin",
+  "entry": "platform.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    3.4,
+    8.6,
+    13.4
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位平台总览",
+      "selector": "div.menu-item[key=\"overview\"]",
+      "until": 1.7999999999999998
+    },
+    {
+      "at": 1.7999999999999998,
+      "action": "click",
+      "label": "打开平台总览",
+      "selector": "div.menu-item[key=\"overview\"]",
+      "until": 2.5999999999999996
+    },
+    {
+      "at": 2.8,
+      "action": "waitVisible",
+      "label": "等待总览统计卡",
+      "selector": "#pf-ov",
+      "timeout": 15000
+    },
+    {
+      "at": 3.4,
+      "action": "hover",
+      "label": "总览统计卡",
+      "selector": "#pf-ov",
+      "until": 4.8
+    },
+    {
+      "at": 4.8,
+      "action": "scrollTo",
+      "label": "滚动到租户趋势图",
+      "selector": "#pf-trend",
+      "until": 6.2
+    },
+    {
+      "at": 6.2,
+      "action": "scrollTo",
+      "label": "滚动到各租户在线",
+      "selector": "#pf-online",
+      "until": 7.4
+    },
+    {
+      "at": 7.4,
+      "action": "hover",
+      "label": "刷新按钮",
+      "selector": "#overview-refresh-btn",
+      "until": 8.6
+    },
+    {
+      "at": 8.6,
+      "action": "click",
+      "label": "点刷新重载",
+      "selector": "#overview-refresh-btn",
+      "until": 9.6
+    },
+    {
+      "at": 9.6,
+      "action": "hover",
+      "label": "回到总览卡片",
+      "selector": "#pf-ov",
+      "until": 12.0
+    }
+  ]
+}

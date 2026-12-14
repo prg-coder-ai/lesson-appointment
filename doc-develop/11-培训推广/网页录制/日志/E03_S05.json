@@ -1,0 +1,181 @@
+{
+  "shot": "E03_S05",
+  "role": null,
+  "title": "第3集 3-5 左侧课程管理·课程模板· 右上新增模板· 弹窗填授课",
+  "startedAt": "2026-11-29T20:03:21+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***n",
+  "targetSeconds": 23.0,
+  "actualTargetSeconds": 23.0,
+  "overrun": false,
+  "durationSeconds": 22.96,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E03_S05.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E03_S05.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S05_frame_01_3.8s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S05_frame_02_10.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S05_frame_03_15.5s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 2.093,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位课程模板",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 1.187
+    },
+    {
+      "label": "打开课程模板",
+      "action": "click",
+      "at": 1.8,
+      "spent": 1.0
+    },
+    {
+      "label": "等待新增模板按钮",
+      "action": "waitVisible",
+      "at": 3.0,
+      "spent": 0.0
+    },
+    {
+      "label": "点新增模板",
+      "action": "click",
+      "at": 3.8,
+      "spent": 1.0
+    },
+    {
+      "label": "等待模板弹窗",
+      "action": "waitVisible",
+      "at": 5.0,
+      "spent": 0.0
+    },
+    {
+      "label": "选授课语言",
+      "action": "selectReal",
+      "at": 5.6,
+      "spent": 1.39
+    },
+    {
+      "label": "选难度 B1",
+      "action": "selectReal",
+      "at": 7.0,
+      "spent": 1.407
+    },
+    {
+      "label": "选授课形式 1p1",
+      "action": "selectReal",
+      "at": 8.4,
+      "spent": 1.203
+    },
+    {
+      "label": "时长填 20（非 15 倍数）",
+      "action": "type",
+      "at": 9.6,
+      "spent": 1.594
+    },
+    {
+      "label": "填写课时费",
+      "action": "type",
+      "at": 11.2,
+      "spent": 1.406
+    },
+    {
+      "label": "填写描述",
+      "action": "type",
+      "at": 12.6,
+      "spent": 1.594
+    },
+    {
+      "label": "提交并捕获确认框",
+      "action": "clickDialog",
+      "at": 14.4,
+      "spent": 1.985
+    },
+    {
+      "label": "取消收起弹窗",
+      "action": "click",
+      "at": 16.4,
+      "spent": 1.609
+    },
+    {
+      "label": "停住收尾",
+      "action": "hold",
+      "at": 18.0,
+      "spent": 0.0
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E03_S05.wav",
+      "played": true,
+      "error": ""
+    },
+    "dialogs": [
+      "操作失败: Request failed with status code 400"
+    ],
+    "dialogText": "操作失败: Request failed with status code 400",
+    "sessionReused": true,
+    "sessionRelogin": false,
+    "sessionSaved": true,
+    "duration": 22.96,
+    "offsetSeconds": 2.093,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": true,
+  "error": null,
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

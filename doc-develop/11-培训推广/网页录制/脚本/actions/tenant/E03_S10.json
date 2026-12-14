@@ -1,0 +1,96 @@
+{
+  "shot": "E03_S10",
+  "title": "第3集 3-10 左侧上课通知· 筛选天数（全部/未来1天/未来3天/",
+  "shotNo": "3-10",
+  "recordMode": "auto",
+  "scene": "左侧「上课通知」→ 筛选「天数（全部/未来1天/未来3天/未来7天）」与状态 → 行操作「发送提醒」→ 弹窗内按档位点「立即发送」→ 弹窗不关闭，回显发送结果；课次状态依次变已通知一、已通知二",
+  "narrationSeconds": 13.5,
+  "targetSeconds": 22.5,
+  "session": "tenant_admin",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    3.8,
+    9.0,
+    13.8
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位上课通知",
+      "selector": "div.menu-item[key=\"lesson_notice\"]",
+      "until": 1.7999999999999998
+    },
+    {
+      "at": 1.7999999999999998,
+      "action": "click",
+      "label": "打开上课通知",
+      "selector": "div.menu-item[key=\"lesson_notice\"]",
+      "until": 2.5999999999999996
+    },
+    {
+      "at": 2.6999999999999997,
+      "action": "waitVisible",
+      "label": "等待通知页",
+      "selector": "#appoint-days-select",
+      "timeout": 20000
+    },
+    {
+      "at": 2.8,
+      "action": "selectReal",
+      "label": "天数选未来3天",
+      "selector": "#appoint-days-select",
+      "selectIndex": 2,
+      "until": 3.6
+    },
+    {
+      "at": 3.6,
+      "action": "selectReal",
+      "label": "状态筛选",
+      "selector": "#appoint-status-select",
+      "selectIndex": 1,
+      "until": 4.8
+    },
+    {
+      "at": 4.8,
+      "action": "click",
+      "label": "查询",
+      "selector": "#btn-search-appoint",
+      "until": 5.8
+    },
+    {
+      "at": 5.8,
+      "action": "hover",
+      "label": "课次行操作列",
+      "selector": "#days-appointment-admin tr",
+      "index": 0,
+      "until": 7.2
+    },
+    {
+      "at": 7.2,
+      "action": "clickFirst",
+      "label": "发送提醒",
+      "selector": "#days-appointment-admin tr button",
+      "text": "发送提醒",
+      "optional": true,
+      "until": 8.4
+    },
+    {
+      "at": 8.4,
+      "action": "clickFirst",
+      "label": "立即发送",
+      "selector": "button",
+      "text": "立即发送",
+      "optional": true,
+      "until": 9.6
+    },
+    {
+      "at": 9.6,
+      "action": "hover",
+      "label": "回显发送结果",
+      "selector": "#days-appointment-admin",
+      "until": 12.6
+    }
+  ]
+}
