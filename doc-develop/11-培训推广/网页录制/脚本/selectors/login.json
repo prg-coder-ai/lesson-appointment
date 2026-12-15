@@ -1,0 +1,1943 @@
+{
+  "schemaVersion": 1,
+  "page": "login",
+  "entry": "login",
+  "controls": {
+    "#action-btns": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#action-btns"
+        }
+      ],
+      "expect": {}
+    },
+    "#addUserForm input[name=password]": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#addUserForm input[name=password]"
+        }
+      ],
+      "expect": {}
+    },
+    "#addUserModal": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#addUserModal"
+        }
+      ],
+      "expect": {}
+    },
+    "#addUserModal .btn-cancel": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#addUserModal .btn-cancel"
+        }
+      ],
+      "expect": {}
+    },
+    "#addUserModal label": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#addUserModal label"
+        }
+      ],
+      "expect": {}
+    },
+    "#appoint-days-select": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#appoint-days-select"
+        }
+      ],
+      "expect": {}
+    },
+    "#appoint-pagebar": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#appoint-pagebar"
+        }
+      ],
+      "expect": {}
+    },
+    "#appoint-status-select": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#appoint-status-select"
+        }
+      ],
+      "expect": {}
+    },
+    "#audit-detail-content": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#audit-detail-content"
+        }
+      ],
+      "expect": {}
+    },
+    "#audit-detail-modal": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#audit-detail-modal"
+        }
+      ],
+      "expect": {}
+    },
+    "#audit-detail-modal button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#audit-detail-modal button"
+        }
+      ],
+      "expect": {}
+    },
+    "#audit-tbody": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#audit-tbody"
+        }
+      ],
+      "expect": {}
+    },
+    "#audit-tbody tr": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#audit-tbody tr"
+        }
+      ],
+      "expect": {}
+    },
+    "#audit-tbody tr a": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#audit-tbody tr a"
+        }
+      ],
+      "expect": {}
+    },
+    "#availableSites": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#availableSites"
+        }
+      ],
+      "expect": {}
+    },
+    "#bookBtn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#bookBtn"
+        }
+      ],
+      "expect": {}
+    },
+    "#booking-status-select": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#booking-status-select"
+        }
+      ],
+      "expect": {}
+    },
+    "#brand-title": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#brand-title"
+        }
+      ],
+      "expect": {}
+    },
+    "#btn-reset-appoint": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#btn-reset-appoint"
+        }
+      ],
+      "expect": {}
+    },
+    "#btn-reset-booking": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#btn-reset-booking"
+        }
+      ],
+      "expect": {}
+    },
+    "#btn-reset-course": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#btn-reset-course"
+        }
+      ],
+      "expect": {}
+    },
+    "#btn-search-appoint": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#btn-search-appoint"
+        }
+      ],
+      "expect": {}
+    },
+    "#btn-search-booking": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#btn-search-booking"
+        }
+      ],
+      "expect": {}
+    },
+    "#btn-search-course": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#btn-search-course"
+        }
+      ],
+      "expect": {}
+    },
+    "#btn-toggle-history": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#btn-toggle-history"
+        }
+      ],
+      "expect": {}
+    },
+    "#btns-edit button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#btns-edit button"
+        }
+      ],
+      "expect": {}
+    },
+    "#btns-publish": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#btns-publish"
+        }
+      ],
+      "expect": {}
+    },
+    "#btns-publish button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#btns-publish button"
+        }
+      ],
+      "expect": {}
+    },
+    "#btns-view": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#btns-view"
+        }
+      ],
+      "expect": {}
+    },
+    "#btns-view button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#btns-view button"
+        }
+      ],
+      "expect": {}
+    },
+    "#cert-rows": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#cert-rows"
+        }
+      ],
+      "expect": {}
+    },
+    "#close-modal": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#close-modal"
+        }
+      ],
+      "expect": {}
+    },
+    "#course-classForm-select": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#course-classForm-select"
+        }
+      ],
+      "expect": {}
+    },
+    "#course-difficulty-select": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#course-difficulty-select"
+        }
+      ],
+      "expect": {}
+    },
+    "#course-name-input": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#course-name-input"
+        }
+      ],
+      "expect": {}
+    },
+    "#course-status-select": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#course-status-select"
+        }
+      ],
+      "expect": {}
+    },
+    "#course-table-body": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#course-table-body"
+        }
+      ],
+      "expect": {}
+    },
+    "#course-table-body tr": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#course-table-body tr"
+        }
+      ],
+      "expect": {}
+    },
+    "#course-table-body tr button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#course-table-body tr button"
+        }
+      ],
+      "expect": {}
+    },
+    "#course-workLanguage-select": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#course-workLanguage-select"
+        }
+      ],
+      "expect": {}
+    },
+    "#courseCardList": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#courseCardList"
+        }
+      ],
+      "expect": {}
+    },
+    "#courseCardList .course-card": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#courseCardList .course-card"
+        }
+      ],
+      "expect": {}
+    },
+    "#coursePagebar": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#coursePagebar"
+        }
+      ],
+      "expect": {}
+    },
+    "#courseSelect": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#courseSelect"
+        }
+      ],
+      "expect": {}
+    },
+    "#days-appointment-admin": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#days-appointment-admin"
+        }
+      ],
+      "expect": {}
+    },
+    "#days-appointment-admin tr": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#days-appointment-admin tr"
+        }
+      ],
+      "expect": {}
+    },
+    "#days-appointment-admin tr button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#days-appointment-admin tr button"
+        }
+      ],
+      "expect": {}
+    },
+    "#dynamic-content-center": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#dynamic-content-center"
+        }
+      ],
+      "expect": {}
+    },
+    "#dynamic-content-center button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#dynamic-content-center button"
+        }
+      ],
+      "expect": {}
+    },
+    "#dynamic-content-center table": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#dynamic-content-center table"
+        }
+      ],
+      "expect": {}
+    },
+    "#dynamic-content-center table tr": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#dynamic-content-center table tr"
+        }
+      ],
+      "expect": {}
+    },
+    "#ep-languageLevel": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#ep-languageLevel"
+        }
+      ],
+      "expect": {}
+    },
+    "#ep-learnGoal": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#ep-learnGoal"
+        }
+      ],
+      "expect": {}
+    },
+    "#expire-body": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#expire-body"
+        }
+      ],
+      "expect": {}
+    },
+    "#expire-body tr": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#expire-body tr"
+        }
+      ],
+      "expect": {}
+    },
+    "#f-personalPhotoFile": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#f-personalPhotoFile"
+        }
+      ],
+      "expect": {}
+    },
+    "#f-result": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#f-result"
+        }
+      ],
+      "expect": {}
+    },
+    "#login-btn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#login-btn"
+        }
+      ],
+      "expect": {}
+    },
+    "#login-error": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#login-error"
+        }
+      ],
+      "expect": {}
+    },
+    "#login-role": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#login-role"
+        }
+      ],
+      "expect": {}
+    },
+    "#login-tenant-code": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#login-tenant-code"
+        }
+      ],
+      "expect": {}
+    },
+    "#msg-detail-close": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#msg-detail-close"
+        }
+      ],
+      "expect": {}
+    },
+    "#msg-list": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#msg-list"
+        }
+      ],
+      "expect": {}
+    },
+    "#msg-list .msg-item": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#msg-list .msg-item"
+        }
+      ],
+      "expect": {}
+    },
+    "#msg-mask": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#msg-mask"
+        }
+      ],
+      "expect": {}
+    },
+    "#my-bookings": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#my-bookings"
+        }
+      ],
+      "expect": {}
+    },
+    "#my-bookings tr": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#my-bookings tr"
+        }
+      ],
+      "expect": {}
+    },
+    "#my-bookings tr button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#my-bookings tr button"
+        }
+      ],
+      "expect": {}
+    },
+    "#now_availableSites": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#now_availableSites"
+        }
+      ],
+      "expect": {}
+    },
+    "#originalTimeZone": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#originalTimeZone"
+        }
+      ],
+      "expect": {}
+    },
+    "#overview-refresh-btn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#overview-refresh-btn"
+        }
+      ],
+      "expect": {}
+    },
+    "#password": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#password"
+        }
+      ],
+      "expect": {}
+    },
+    "#pending-reservations": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pending-reservations"
+        }
+      ],
+      "expect": {}
+    },
+    "#pending-reservations tr": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pending-reservations tr"
+        }
+      ],
+      "expect": {}
+    },
+    "#pending-reservations tr button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pending-reservations tr button"
+        }
+      ],
+      "expect": {}
+    },
+    "#pending-reservations tr:has-text(\"2026-11-30\")": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pending-reservations tr:has-text(\"2026-11-30\")"
+        }
+      ],
+      "expect": {}
+    },
+    "#pending-reservations tr:has-text(\"2026-11-30\") button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pending-reservations tr:has-text(\"2026-11-30\") button"
+        }
+      ],
+      "expect": {}
+    },
+    "#pf-online": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pf-online"
+        }
+      ],
+      "expect": {}
+    },
+    "#pf-ov": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pf-ov"
+        }
+      ],
+      "expect": {}
+    },
+    "#pf-trend": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pf-trend"
+        }
+      ],
+      "expect": {}
+    },
+    "#photo-preview-img": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#photo-preview-img"
+        }
+      ],
+      "expect": {}
+    },
+    "#pkg-add-tpl-btn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pkg-add-tpl-btn"
+        }
+      ],
+      "expect": {}
+    },
+    "#pkg-tab-template": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pkg-tab-template"
+        }
+      ],
+      "expect": {}
+    },
+    "#pkg-tab-tenant": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pkg-tab-tenant"
+        }
+      ],
+      "expect": {}
+    },
+    "#pkgTplCloseBtn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pkgTplCloseBtn"
+        }
+      ],
+      "expect": {}
+    },
+    "#pkgTplForm input": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pkgTplForm input"
+        }
+      ],
+      "expect": {}
+    },
+    "#pkgTplForm select": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pkgTplForm select"
+        }
+      ],
+      "expect": {}
+    },
+    "#pkgTplFormContainer": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pkgTplFormContainer"
+        }
+      ],
+      "expect": {}
+    },
+    "#pkgtpl-body": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pkgtpl-body"
+        }
+      ],
+      "expect": {}
+    },
+    "#previewBtn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#previewBtn"
+        }
+      ],
+      "expect": {}
+    },
+    "#pu-account": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pu-account"
+        }
+      ],
+      "expect": {}
+    },
+    "#pu-body": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pu-body"
+        }
+      ],
+      "expect": {}
+    },
+    "#pu-body tr": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pu-body tr"
+        }
+      ],
+      "expect": {}
+    },
+    "#pu-reset-btn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pu-reset-btn"
+        }
+      ],
+      "expect": {}
+    },
+    "#pu-role": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pu-role"
+        }
+      ],
+      "expect": {}
+    },
+    "#pu-search-btn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pu-search-btn"
+        }
+      ],
+      "expect": {}
+    },
+    "#pub-mount": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pub-mount"
+        }
+      ],
+      "expect": {}
+    },
+    "#pub-preview": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#pub-preview"
+        }
+      ],
+      "expect": {}
+    },
+    "#quickWeekday input": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#quickWeekday input"
+        }
+      ],
+      "expect": {}
+    },
+    "#quotaText": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#quotaText"
+        }
+      ],
+      "expect": {}
+    },
+    "#refreshBtn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#refreshBtn"
+        }
+      ],
+      "expect": {}
+    },
+    "#refund-rule-table-body": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#refund-rule-table-body"
+        }
+      ],
+      "expect": {}
+    },
+    "#refund-rule-table-body tr": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#refund-rule-table-body tr"
+        }
+      ],
+      "expect": {}
+    },
+    "#refund-rule-table-body tr button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#refund-rule-table-body tr button"
+        }
+      ],
+      "expect": {}
+    },
+    "#refundRuleModal": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#refundRuleModal"
+        }
+      ],
+      "expect": {}
+    },
+    "#refundRuleModal button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#refundRuleModal button"
+        }
+      ],
+      "expect": {}
+    },
+    "#register-agree-legal": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#register-agree-legal"
+        }
+      ],
+      "expect": {}
+    },
+    "#register-btn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#register-btn"
+        }
+      ],
+      "expect": {}
+    },
+    "#register-confirm-pwd": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#register-confirm-pwd"
+        }
+      ],
+      "expect": {}
+    },
+    "#register-modal": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#register-modal"
+        }
+      ],
+      "expect": {}
+    },
+    "#register-name": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#register-name"
+        }
+      ],
+      "expect": {}
+    },
+    "#register-password": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#register-password"
+        }
+      ],
+      "expect": {}
+    },
+    "#register-role": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#register-role"
+        }
+      ],
+      "expect": {}
+    },
+    "#register-success": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#register-success"
+        }
+      ],
+      "expect": {}
+    },
+    "#register-username": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#register-username"
+        }
+      ],
+      "expect": {}
+    },
+    "#repeatType": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#repeatType"
+        }
+      ],
+      "expect": {}
+    },
+    "#resultBody": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#resultBody"
+        }
+      ],
+      "expect": {}
+    },
+    "#resultBody tr": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#resultBody tr"
+        }
+      ],
+      "expect": {}
+    },
+    "#resultPanelList": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#resultPanelList"
+        }
+      ],
+      "expect": {}
+    },
+    "#rr-percent": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#rr-percent"
+        }
+      ],
+      "expect": {}
+    },
+    "#rr-preview-result": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#rr-preview-result"
+        }
+      ],
+      "expect": {}
+    },
+    "#saveImageBtn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#saveImageBtn"
+        }
+      ],
+      "expect": {}
+    },
+    "#schedPreviewSummary": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#schedPreviewSummary"
+        }
+      ],
+      "expect": {}
+    },
+    "#scheduleName": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#scheduleName"
+        }
+      ],
+      "expect": {}
+    },
+    "#scheduleSelect": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#scheduleSelect"
+        }
+      ],
+      "expect": {}
+    },
+    "#section-edit": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#section-edit"
+        }
+      ],
+      "expect": {}
+    },
+    "#show-register": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#show-register"
+        }
+      ],
+      "expect": {}
+    },
+    "#sp-chgpwd": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#sp-chgpwd"
+        }
+      ],
+      "expect": {}
+    },
+    "#sp-editinfo": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#sp-editinfo"
+        }
+      ],
+      "expect": {}
+    },
+    "#sp-stats": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#sp-stats"
+        }
+      ],
+      "expect": {}
+    },
+    "#sp-wx": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#sp-wx"
+        }
+      ],
+      "expect": {}
+    },
+    "#st-ov": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#st-ov"
+        }
+      ],
+      "expect": {}
+    },
+    "#startTime": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#startTime"
+        }
+      ],
+      "expect": {}
+    },
+    "#statistics-refresh-btn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#statistics-refresh-btn"
+        }
+      ],
+      "expect": {}
+    },
+    "#status": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#status"
+        }
+      ],
+      "expect": {}
+    },
+    "#tab-advanced": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tab-advanced"
+        }
+      ],
+      "expect": {}
+    },
+    "#tab-result": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tab-result"
+        }
+      ],
+      "expect": {}
+    },
+    "#tab-set": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tab-set"
+        }
+      ],
+      "expect": {}
+    },
+    "#teacherCardCarousel .tc-card": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#teacherCardCarousel .tc-card"
+        }
+      ],
+      "expect": {}
+    },
+    "#teacherNameForCourse": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#teacherNameForCourse"
+        }
+      ],
+      "expect": {}
+    },
+    "#templateForm .btn-primary": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#templateForm .btn-primary"
+        }
+      ],
+      "expect": {}
+    },
+    "#templateModal": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#templateModal"
+        }
+      ],
+      "expect": {}
+    },
+    "#templateModal .btn-cancel": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#templateModal .btn-cancel"
+        }
+      ],
+      "expect": {}
+    },
+    "#tenant-add-btn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tenant-add-btn"
+        }
+      ],
+      "expect": {}
+    },
+    "#tenant-body": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tenant-body"
+        }
+      ],
+      "expect": {}
+    },
+    "#tenant-body tr": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tenant-body tr"
+        }
+      ],
+      "expect": {}
+    },
+    "#tenant-body tr button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tenant-body tr button"
+        }
+      ],
+      "expect": {}
+    },
+    "#tenant-code": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tenant-code"
+        }
+      ],
+      "expect": {}
+    },
+    "#tenantForm .btn-primary": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tenantForm .btn-primary"
+        }
+      ],
+      "expect": {}
+    },
+    "#tenantModal": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tenantModal"
+        }
+      ],
+      "expect": {}
+    },
+    "#time-rows": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#time-rows"
+        }
+      ],
+      "expect": {}
+    },
+    "#timeZone": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#timeZone"
+        }
+      ],
+      "expect": {}
+    },
+    "#tp-chgpwd": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tp-chgpwd"
+        }
+      ],
+      "expect": {}
+    },
+    "#tp-editinfo": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tp-editinfo"
+        }
+      ],
+      "expect": {}
+    },
+    "#tp-stats": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tp-stats"
+        }
+      ],
+      "expect": {}
+    },
+    "#tp-wx": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tp-wx"
+        }
+      ],
+      "expect": {}
+    },
+    "#tpkg-body": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tpkg-body"
+        }
+      ],
+      "expect": {}
+    },
+    "#tpkg-create-btn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tpkg-create-btn"
+        }
+      ],
+      "expect": {}
+    },
+    "#tpkg-pick-cancel": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tpkg-pick-cancel"
+        }
+      ],
+      "expect": {}
+    },
+    "#tpkg-pick-confirm": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tpkg-pick-confirm"
+        }
+      ],
+      "expect": {}
+    },
+    "#tpkg-pick-summary": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tpkg-pick-summary"
+        }
+      ],
+      "expect": {}
+    },
+    "#tpkg-pick-templates input": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tpkg-pick-templates input"
+        }
+      ],
+      "expect": {}
+    },
+    "#tpkg-pick-tenants input": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tpkg-pick-tenants input"
+        }
+      ],
+      "expect": {}
+    },
+    "#tpkg-picker": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tpkg-picker"
+        }
+      ],
+      "expect": {}
+    },
+    "#usage-body": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#usage-body"
+        }
+      ],
+      "expect": {}
+    },
+    "#usage-kw": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#usage-kw"
+        }
+      ],
+      "expect": {}
+    },
+    "#usage-search-btn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#usage-search-btn"
+        }
+      ],
+      "expect": {}
+    },
+    "#user-account-input": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#user-account-input"
+        }
+      ],
+      "expect": {}
+    },
+    "#user-status-select": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#user-status-select"
+        }
+      ],
+      "expect": {}
+    },
+    "#user-table-body": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#user-table-body"
+        }
+      ],
+      "expect": {}
+    },
+    "#user-table-body tr:has-text(\"演示待审学生{{stamp}}\")": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#user-table-body tr:has-text(\"演示待审学生{{stamp}}\")"
+        }
+      ],
+      "expect": {}
+    },
+    "#user-table-body tr:has-text(\"演示待审学生{{stamp}}\") button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#user-table-body tr:has-text(\"演示待审学生{{stamp}}\") button"
+        }
+      ],
+      "expect": {}
+    },
+    "#user-table-body tr:has-text(\"演示待审教师{{stamp}}\")": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#user-table-body tr:has-text(\"演示待审教师{{stamp}}\")"
+        }
+      ],
+      "expect": {}
+    },
+    "#user-table-body tr:has-text(\"演示待审教师{{stamp}}\") button": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#user-table-body tr:has-text(\"演示待审教师{{stamp}}\") button"
+        }
+      ],
+      "expect": {}
+    },
+    "#username": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#username"
+        }
+      ],
+      "expect": {}
+    },
+    "#waitBtn": {
+      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#waitBtn"
+        }
+      ],
+      "expect": {}
+    }
+  }
+}

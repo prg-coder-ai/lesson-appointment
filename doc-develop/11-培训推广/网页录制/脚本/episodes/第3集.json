@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "episode": 3,
+  "title": "第3集 租户管理员",
+  "totalSeconds": 270.0,
+  "orderRule": "shot_asc",
+  "dataPackage": [],
+  "shots": [
+    {
+      "shot": "E03_S01",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E03_S02",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E03_S03",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E03_S04",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E03_S05",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E03_S06",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E03_S07",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E03_S08",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E03_S09",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E03_S10",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E03_S11",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E03_S12",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E03_S13",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    }
+  ]
+}

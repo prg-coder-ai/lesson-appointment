@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "page": "td",
+  "entry": null,
+  "controls": {
+    "td.js-teacher-name": {
+      "desc": "录制动作表使用的 td 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "td.js-teacher-name"
+        }
+      ],
+      "expect": {}
+    }
+  }
+}

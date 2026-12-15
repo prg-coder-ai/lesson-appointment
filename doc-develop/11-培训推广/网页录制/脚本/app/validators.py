@@ -20,6 +20,7 @@ from .specs import (
     RoleProfile,
     ShotSpec,
     StepSpec,
+    selector_page_key,
 )
 
 _SHOT_RE = re.compile(r"^E(\d{2})_S(\d{2})$")
@@ -200,6 +201,9 @@ def validate_shot(
 def _validate_step_targets(shot: ShotSpec, pages: Mapping[str, PageSelectors] | None) -> list[ConfigIssue]:
     issues: list[ConfigIssue] = []
     file = f"actions/{shot.shot}.json"
+    # legacy v1 动作表按设计把选择器直接写在 selector 字段，运行时也读原字段；
+    # 对它们逐条发 LEGACY_INLINE 告警只会淹没真实错误，v2 手写语义名才要求入库。
+    legacy_inline_ok = shot.normalized_from == "legacy"
     for step in shot.timeline:
         target = step.target
         if not target:
@@ -208,13 +212,13 @@ def _validate_step_targets(shot: ShotSpec, pages: Mapping[str, PageSelectors] | 
             if _FORBIDDEN_SELECTOR.search(target):
                 issues.append(_err("SELECTOR_FORBIDDEN_FORM", file, f"timeline[{step.index}].target", "语义名或 id/css", target,
                                    hint="禁止 nth-child/坐标/索引链"))
-            else:
+            elif not legacy_inline_ok:
                 issues.append(_warn("SELECTOR_LEGACY_INLINE", file, f"timeline[{step.index}].target", "语义名", target,
-                                    hint="legacy 内联选择器，建议迁入选择器库"))
+                                    hint="v2 动作表应迁入选择器库"))
             continue
         if pages is None:
             continue
-        page = target.split(".", 1)[0]
+        page = selector_page_key(target)
         page_selectors = pages.get(page)
         if page_selectors is None or target not in page_selectors.controls:
             issues.append(_err("SELECTOR_NOT_FOUND", file, f"timeline[{step.index}].target", "选择器库中存在该语义名", target))

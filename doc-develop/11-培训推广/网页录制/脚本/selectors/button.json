@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "page": "button",
+  "entry": null,
+  "controls": {
+    "button": {
+      "desc": "录制动作表使用的 button 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "button"
+        }
+      ],
+      "expect": {}
+    },
+    "button[data-act=\"ep-cancel\"]": {
+      "desc": "录制动作表使用的 button 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "button[data-act=\"ep-cancel\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "button[data-tab=\"tab-advanced\"]": {
+      "desc": "录制动作表使用的 button 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "button[data-tab=\"tab-advanced\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "button[data-tab=\"tab-result\"]": {
+      "desc": "录制动作表使用的 button 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "button[data-tab=\"tab-result\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "button[data-tab=\"tab-set\"]": {
+      "desc": "录制动作表使用的 button 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "button[data-tab=\"tab-set\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "button[title=\"关闭页面\"]": {
+      "desc": "录制动作表使用的 button 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "button[title=\"关闭页面\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "button[title=\"复制链接分享\"]": {
+      "desc": "录制动作表使用的 button 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "button[title=\"复制链接分享\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "button[title=\"打印本页\"]": {
+      "desc": "录制动作表使用的 button 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "button[title=\"打印本页\"]"
+        }
+      ],
+      "expect": {}
+    }
+  }
+}

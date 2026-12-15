@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "page": "a",
+  "entry": null,
+  "controls": {
+    "a:has-text(\"先浏览师资\")": {
+      "desc": "录制动作表使用的 a 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "a:has-text(\"先浏览师资\")"
+        }
+      ],
+      "expect": {}
+    }
+  }
+}

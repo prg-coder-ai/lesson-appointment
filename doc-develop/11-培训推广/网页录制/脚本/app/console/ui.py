@@ -16,8 +16,8 @@ from types import SimpleNamespace
 
 from .. import config_loader
 from .. import settings as cfg
-from . import catalog, inject, lock
-from .models import CredentialState, SHARED_LABEL, SHARED_ROLE, ShotStatus, TEXT
+from . import catalog, inject, lock, progress
+from .models import CredentialState, SHARED_LABEL, SHARED_ROLE, ShotEntry, TEXT
 from ..legacy_runner import session_file
 from .worker import Worker, build_manual_cues
 
@@ -32,6 +32,15 @@ class ConsoleApp:
         self.entries: list = []
         self.shot_iid: dict[str, str] = {}
         self.role_profiles = config_loader.load_roles()
+        # [进度台账] 一次性扫全角色清单：既有日志回填历史完成情况，再补齐未录镜头。
+        # 必须在 _reload_list（按当前角色重扫）之前做，否则台账只认得当前角色。
+        all_catalog = catalog.scan(self.role_profiles)
+        self.all_entries: list[ShotEntry] = all_catalog.entries
+        # [进度台账] 变量名不能叫 self.progress：那是底部 ttk.Progressbar，
+        # 在 _build_actions 里赋值，同名会被覆盖成控件导致台账方法全部失效。
+        self.tracker = progress.ProgressStore()
+        self.tracker.seed_from_logs(self.all_entries)
+        self.tracker.sync_entries(self.all_entries)
         self.worker = Worker(self.q)
         self.lock_path: Path | None = None
         self.recording = False
@@ -54,7 +63,7 @@ class ConsoleApp:
         self._reload_templates()
         if not self.argv:                                   # [P9]
             self.stage.config(text="已进入交互式控制台（带参调用仍走原命令行链路）")
-            self.tip.config(text=TEXT["TIP_DEFAULT_ENTRY"])
+            self.tip.config(text=TEXT["TIP_DEFAULT_ENTRY"] + "｜" + TEXT["TIP_PERSISTENT"])
         self.root.after(120, self._pump)
 
     # ---------------- 构建 ----------------
@@ -127,8 +136,17 @@ class ConsoleApp:
         self.cb_shot.pack(side="left", padx=6, fill="x", expand=True)
         self.cb_shot.bind("<<ComboboxSelected>>", self._on_shot_combo)
 
+        # [进度台账] 两个页签：按角色（录制操作）与全部完成情况（跨角色核对）。
+        # 分开页签而不是并排塞进窗口：57 个镜头 × 6 角色需要足够列宽显示状态与失败原因。
+        self.notebook = ttk.Notebook(box)
+        self.notebook.pack(fill="both", expand=True, padx=6, pady=(0, 6))
+        self.list_tab = ttk.Frame(self.notebook)
+        self.overview_tab = ttk.Frame(self.notebook)
+        self.notebook.add(self.list_tab, text="按角色录制")
+        self.notebook.add(self.overview_tab, text="全部完成情况")
+
         columns = ("order", "kind", "episode", "shot", "title", "target", "status")
-        self.tree = ttk.Treeview(box, columns=columns, show="headings", height=18)
+        self.tree = ttk.Treeview(self.list_tab, columns=columns, show="headings", height=18)
         for name, width, title in (
             ("order", 42, "序"), ("kind", 52, "类型"), ("episode", 74, "集号"),
             ("shot", 92, "镜号"), ("title", 196, "标题"),
@@ -143,6 +161,119 @@ class ConsoleApp:
                            ("dup", "#ef4444")):
             self.tree.tag_configure(tag, foreground=color)
         self.tree.bind("<<TreeviewSelect>>", self._on_tree_select)
+        self._build_overview()
+
+    # ---------------- 全部完成情况（进度台账视图） ----------------
+    def _build_overview(self) -> None:
+        tab = self.overview_tab
+        head = ttk.Frame(tab)
+        head.pack(fill="x", padx=8, pady=(8, 4))
+        self.lbl_overview = ttk.Label(head, text="统计：加载中…", foreground="#334155")
+        self.lbl_overview.pack(side="left", fill="x", expand=True)
+        ttk.Button(head, text="刷新台账", command=self._refresh_overview).pack(side="left", padx=4)
+        ttk.Button(head, text="标记通过", command=self._mark_selected_passed).pack(side="left", padx=4)
+        ttk.Button(head, text="重置未录制", command=self._mark_selected_pending).pack(side="left", padx=4)
+
+        columns = ("role", "episode", "shot", "title", "mode", "status", "updated", "reason")
+        self.overview = ttk.Treeview(tab, columns=columns, show="headings", height=16)
+        for name, width, title in (
+            ("role", 92, "角色"), ("episode", 58, "集"), ("shot", 92, "镜号"),
+            ("title", 166, "标题"), ("mode", 54, "方式"), ("status", 118, "状态"),
+            ("updated", 112, "更新时间"), ("reason", 210, "失败原因/备注"),
+        ):
+            self.overview.heading(name, text=title)
+            self.overview.column(name, width=width,
+                                 anchor="w" if name in ("title", "reason") else "center")
+        self.overview.pack(fill="both", expand=True, padx=8, pady=(0, 8))
+        for tag, color in (("ok", "#22c55e"), ("fail", "#f87171"),
+                           ("run", "#38bdf8"), ("cxl", "#94a3b8"),
+                           ("dup", "#ef4444")):
+            self.overview.tag_configure(tag, foreground=color)
+        self.overview.bind("<<TreeviewSelect>>", self._on_overview_select)
+        self.overview.bind("<Double-1>", self._on_overview_double)
+
+    def _refresh_overview(self) -> None:
+        """从台账重建总览；失败原因透出，便于逐镜核对而不必进结果区翻日志。"""
+        if not hasattr(self, "overview"):
+            return
+        self.overview.delete(*self.overview.get_children())
+        entries = list(self.all_entries)
+        entries.sort(key=lambda e: (
+            list(self.role_profiles).index(e.role) if e.role in self.role_profiles else 99,
+            e.episode or 0, e.shot, e.uid,
+        ))
+        for entry in entries:
+            record = self.tracker.get(entry.role, entry.shot, entry)
+            status = record.get("status") or progress.PENDING
+            reason = record.get("reason") or ""
+            if entry.error:
+                status = f"配置错误：{entry.error}"
+            self.overview.insert("", "end", iid=entry.uid, values=(
+                self._role_label(entry.role),
+                "登录片段" if entry.is_login else str(entry.episode or "—"),
+                entry.shot, entry.title, entry.mode_text, status,
+                record.get("updatedAt") or "—", reason[:60],
+            ), tags=(self._status_tag(status),))
+        counts = self.tracker.summary(entries)
+        self.lbl_overview.config(
+            text=(f"共 {counts['total']} 镜：通过/演练 {counts['done']} ｜ 未录制 {counts[progress.PENDING]} "
+                  f"｜ 失败 {counts[progress.FAILED]} ｜ 跳过 {counts['跳过']} ｜ 已取消 {counts['已取消']}"))
+
+    def _overview_selected(self) -> ShotEntry | None:
+        selection = self.overview.selection()
+        if not selection:
+            return None
+        uid = selection[0]
+        return next((e for e in self.all_entries if e.uid == uid), None)
+
+    def _on_overview_select(self, _event=None) -> None:
+        """在总览选中镜头时同步详情区，方便对着失败原因看素材与画面要点。"""
+        entry = self._overview_selected()
+        if entry is not None:
+            self._show_detail(entry)
+
+    def _on_overview_double(self, _event=None) -> None:
+        """双击跳到该镜头所属角色的录制页，省去手动切角色再找镜号。"""
+        entry = self._overview_selected()
+        if entry is None:
+            return
+        if entry.role == SHARED_ROLE:                 # 公共镜无登录角色，不切凭证
+            return
+        profile = self.role_profiles.get(entry.role)
+        if profile is None:
+            return
+        self.var_role.set(profile.label)
+        self._on_role()
+        if entry.shot in self.shot_iid:
+            self.tree.selection_set(self.shot_iid[entry.shot])
+            self.tree.see(self.shot_iid[entry.shot])
+            self._show_detail(entry)
+        self.notebook.select(self.list_tab)
+
+    def _mark_selected_passed(self) -> None:
+        self._mark_selected(progress.PASSED)
+
+    def _mark_selected_pending(self) -> None:
+        self._mark_selected(progress.PENDING)
+
+    def _mark_selected(self, status: str) -> None:
+        """人工校正台账：人工镜/合成镜没有自动验收，录完后靠这一键落状态。"""
+        entry = self._overview_selected()
+        if entry is None:
+            self.stage.config(text="请先在完成情况表里选中一个镜头")
+            return
+        if not messagebox.askyesno("确认标记", f"将 {entry.shot} 标记为“{status}”？"):
+            return
+        self.tracker.set_status(entry.role, entry.shot, status,
+                                 source="manual", reason="人工标记")
+        self._sync_entry_status(entry)
+        self._refresh_overview()
+        self._update_row(entry.shot, status)
+        self._refresh_detail()
+
+    def _sync_entry_status(self, entry: ShotEntry) -> None:
+        """台账 → 内存镜像，让“跳过已通过”等依赖 ShotEntry.status 的流程跟着走。"""
+        entry.status = progress.entry_status(self.tracker.status_of(entry.role, entry.shot))
 
     def _build_detail(self, parent) -> None:
         box = ttk.LabelFrame(parent, text="③ 镜头详情")
@@ -204,6 +335,10 @@ class ConsoleApp:
                      values=["失败继续", "失败即停"]).pack(side="left", padx=6)
         self.var_skip = tk.BooleanVar(value=False)
         ttk.Checkbutton(bar, text="跳过已通过", variable=self.var_skip).pack(side="left", padx=6)
+        # [方案A 常驻窗口] 默认开：一个 Edge 全程复用、登录只做一次。
+        self.var_persistent = tk.BooleanVar(value=True)
+        ttk.Checkbutton(bar, text="常驻窗口（不重复登录）", variable=self.var_persistent).pack(
+            side="left", padx=6)
         self.btn_stop = ttk.Button(bar, text="停止后续", command=self._do_stop, state="disabled")
         self.btn_stop.pack(side="left", padx=6)
         self.progress = ttk.Progressbar(bar, mode="determinate", length=240)
@@ -330,13 +465,19 @@ class ConsoleApp:
 
     def _reload_list(self) -> None:                               # [P3 / P3b]
         self.catalog = catalog.scan(self.role_profiles)
+        self.all_entries = self.catalog.entries                    # [进度台账] 刷新清单不丢台账
+        self.tracker.sync_entries(self.all_entries)
+        for entry in self.all_entries:
+            self._sync_entry_status(entry)
         self.entries = catalog.for_role(self.catalog, self.cred_key)
         self.shot_iid.clear()
         self.tree.delete(*self.tree.get_children())
         for entry in self.entries:
             episode = "登录片段" if entry.is_login else str(entry.episode or "—")
             target = f"{entry.target_seconds:.1f}s" if entry.target_seconds else "—"
-            status = f"配置错误：{entry.error}" if entry.error else entry.status.value
+            # [进度台账] 状态取台账而非新扫出来的 PENDING，否则切角色/刷新就把完成记录抹掉
+            status = (f"配置错误：{entry.error}" if entry.error else
+                      self.tracker.status_of(entry.role, entry.shot))
             self.tree.insert(
                 "", "end", iid=entry.uid,
                 values=(entry.order, self._kind_text(entry), episode, entry.shot,
@@ -354,6 +495,7 @@ class ConsoleApp:
             self.cb_shot.set("")
             self._set_detail_text("该角色当前没有可用镜头。")
         self._refresh_buttons()
+        self._refresh_overview()
 
     def _reload_templates(self) -> None:                          # [FR-C09.4]
         self.templates, self.bad_templates = inject.load_templates(self.role_profiles)
@@ -461,10 +603,15 @@ class ConsoleApp:
                             f"{'成功' if last_inject.get('ok') else '失败'}｜"
                             f"影响 {last_inject.get('affected_rows')}")
         )
+        # [进度台账] 详情里的“最近录制”取落盘台账而非只活在当前进程的结果缓存，
+        # 重开控制台、从总览跳看别的角色镜头时也能看到真实完成状态。
+        record = self.tracker.get(entry.role, entry.shot, entry)
         lines.append(
-            "最近录制：" + ("未录制" if not last_result else
-                            f"{'通过' if last_result.get('ok') else '失败'}｜"
-                            f"偏差 {self._fmt(last_result.get('delta'))}")
+            "最近录制：" + ("未录制" if not last_result and not record.get("updatedAt") else
+                            f"{record.get('status') or ('通过' if last_result.get('ok') else '失败')}"
+                            f"｜{record.get('updatedAt') or '本次会话'}"
+                            + (f"｜偏差 {self._fmt(last_result.get('delta'))}" if last_result else "")
+                            + (f"｜{record.get('reason')}" if record.get("reason") else ""))
         )
         self._set_detail_text("\n".join(lines))
 
@@ -591,7 +738,8 @@ class ConsoleApp:
         self._set_locked(True)
         self.stage.config(text=f"准备录制 {entry.shot}")
         self.worker.post({"kind": "record_one", "entry": entry,
-                          "cred": credentials, "inject": inject_task})
+                          "cred": credentials, "inject": inject_task,
+                          "persistent": self.var_persistent.get()})
 
     def _do_group(self) -> None:
         credentials = self._read_cred()
@@ -619,16 +767,16 @@ class ConsoleApp:
         self.recording, self.group_mode = True, True
         self._set_locked(True)
         self.progress.configure(maximum=len(auto), value=0)
-        from .. import settings as _cfg
-        live = bool(getattr(_cfg, "LIVE_WINDOW", True)) and len(auto) >= 2
-        tail = "；全程一个 Edge 窗口，组末统一出片" if live else "；逐镜开窗录制"
+        persistent = self.var_persistent.get()
+        tail = ("；常驻窗口：登录一次，全程不退出" if persistent else "；逐镜开窗录制")
         head = f"从 {auto[0].shot} 开始向下"
         skipped = len(ordered) - len(auto)
         self.stage.config(
             text=f"顺序录制{head}：{len(auto)} 镜自动镜（跳过人工/登录镜 {skipped} 个{tail}）")
         self.worker.post({"kind": "record_group", "entries": ordered,
                           "cred": credentials, "policy": self.var_policy.get(),
-                          "skip_passed": self.var_skip.get(), "inject_map": {}})
+                          "skip_passed": self.var_skip.get(), "inject_map": {},
+                          "persistent": persistent})
 
     def _do_stop(self) -> None:
         self.worker.stop_after_current()
@@ -689,10 +837,17 @@ class ConsoleApp:
             if event.get("total"):
                 self.progress.configure(maximum=event["total"], value=event.get("index", 0))
         elif kind == "shot_status":
+            self._record_status(event)
             self._update_row(event.get("shot"), event.get("status"), event.get("reason", ""))
+            self._refresh_overview()
         elif kind == "result":
             self.last_result[event.get("shot", "")] = event
+            self._record_result(event)
             self._append_result(event)
+            self._update_row(event.get("shot"),
+                             self.tracker.status_of(self._role_for_shot(event.get("shot", "")) or event.get("role", ""),
+                                                     event.get("shot", "")))
+            self._refresh_overview()
             if not self.group_mode:
                 self.recording = False
                 self._set_locked(False)
@@ -700,11 +855,64 @@ class ConsoleApp:
                 self._refresh_detail()
         elif kind == "summary":
             self.last_result.setdefault("__summary__", event)
+            self._record_summary(event)
             self._finish_group(event)
         elif kind == "inject_result":
             self.last_inject[event.get("shot", "")] = event
             self._show_inject_result(event)
             self._refresh_detail()
+
+    # ---------------- 事件 → 进度台账 ----------------
+    def _role_for_shot(self, shot: str) -> str:
+        """shot_status 事件不带 role：先查当前角色，再查全角色清单。"""
+        for entry in self.entries:
+            if entry.shot == shot:
+                return entry.role
+        for entry in self.all_entries:
+            if entry.shot == shot:
+                return entry.role
+        return ""
+
+    def _record_status(self, event: dict) -> None:
+        shot, status = event.get("shot", ""), event.get("status", "")
+        role = self._role_for_shot(shot) or event.get("role", "")
+        if not role or not shot:
+            return
+        if status == progress.RUNNING:
+            self.tracker.mark_running(role, shot)
+        elif status.startswith(("通过", "失败", "跳过", "已取消", "已演练")):
+            # [进度台账] 跳过/取消也要落账：否则顺序录制后总览会永远停在“未录制”
+            self.tracker.set_status(role, shot, status,
+                                     reason=event.get("reason", ""), source="run")
+            for entry in self.all_entries:
+                if entry.role == role and entry.shot == shot:
+                    self._sync_entry_status(entry)
+        self._refresh_detail()
+
+    def _record_result(self, event: dict) -> None:
+        shot = event.get("shot", "")
+        role = event.get("role") or self._role_for_shot(shot)
+        if not role or not shot:
+            return
+        payload = dict(event)
+        payload["role"] = role
+        self.tracker.apply_result(payload)
+        for entry in self.all_entries:
+            if entry.role == role and entry.shot == shot:
+                self._sync_entry_status(entry)
+
+    def _record_summary(self, _event: dict) -> None:
+        """一轮录制结束：清掉残留的“录制中”，避免异常收尾后状态卡死。"""
+        changed = False
+        for record in self.tracker.records.values():
+            if record.get("status") == progress.RUNNING:
+                record["status"] = progress.PENDING
+                record["reason"] = "录制中断，已重置为未录制"
+                record["updatedAt"] = time.strftime("%F %T")
+                changed = True
+        if changed:
+            self.tracker.save()
+            self._refresh_overview()
 
     def _update_row(self, shot: str, status: str, reason: str = "") -> None:
         iid = self.shot_iid.get(shot or "")

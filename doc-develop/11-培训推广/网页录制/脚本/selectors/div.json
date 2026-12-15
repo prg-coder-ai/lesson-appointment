@@ -1,0 +1,249 @@
+{
+  "schemaVersion": 1,
+  "page": "div",
+  "entry": null,
+  "controls": {
+    "div.menu-item[key=\"admin\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"admin\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"booking\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"booking\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"booking_audit\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"booking_audit\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"booking_manage\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"booking_manage\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"course_list\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"course_list\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"course_template\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"course_template\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"lesson_notice\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"lesson_notice\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"messages\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"messages\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"my_booking\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"my_booking\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"my_course\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"my_course\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"overview\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"overview\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"package\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"package\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"profile\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"profile\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"refund_rule\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"refund_rule\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"schedule\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"schedule\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"statistics\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"statistics\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"student\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"student\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"teacher\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"teacher\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"tenant\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"tenant\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"tenant_info\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"tenant_info\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"today_course\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"today_course\"]"
+        }
+      ],
+      "expect": {}
+    },
+    "div.menu-item[key=\"user\"]": {
+      "desc": "录制动作表使用的 div 元素",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "div.menu-item[key=\"user\"]"
+        }
+      ],
+      "expect": {}
+    }
+  }
+}

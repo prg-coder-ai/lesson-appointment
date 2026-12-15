@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 
+from . import settings
 from .exit_codes import ExitCode
 
 
@@ -12,7 +14,7 @@ def _check_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="record.py", add_help=False)
     parser.add_argument("--check-config", action="store_true")
     parser.add_argument("--shot", default="E02_S01")
-    parser.add_argument("--episode", type=int, default=None)
+    parser.add_argument("--episode", default=None)
     parser.add_argument("--env", default=None)
     return parser
 
@@ -29,11 +31,41 @@ def run_check_config(argv: list[str]) -> int:
         recording = loader.load_recording()
         issues.extend(v.validate_environment(env, recording))
 
-        episode = loader.load_episode(args.episode) if args.episode else None
-        if episode is not None:
-            issues.extend(v.validate_episode(episode))
+        issue_type = v.ConfigIssue
+        ep_filter = [int(x) for x in str(args.episode or "").split(",") if x.strip()]
+        episode_cache: dict[int, object | None] = {}
+
+        def episode_for(shot_name: str):
+            """按镜号自动取所属集，让 57 镜可一次校验；显式 --episode N 仍强制覆盖。"""
+            no = ep_filter[0] if len(ep_filter) == 1 else None
+            if no is None:
+                match = re.match(r"^E(\d{2})_S\d{2}$", shot_name)
+                no = int(match.group(1)) if match else 0
+            if no not in episode_cache:
+                try:
+                    episode_cache[no] = loader.load_episode(no)
+                    issues.extend(v.validate_episode(episode_cache[no]))
+                except Exception as exc:
+                    episode_cache[no] = None
+                    issues.append(
+                        issue_type("EPISODE_MISSING", "error", f"episodes/第{no}集.json", "episode", "存在", f"{type(exc).__name__}: {exc}")
+                    )
+            return episode_cache[no]
+
+        for no in ep_filter:
+            episode_for(f"E{no:02d}_S01")
 
         page_cache: dict = {}
+        # S16 选择器库本身也要校验；此前 write 了规则却没在 CLI 调用，页面档案缺失
+        # 只会被静默吞掉，静态校验因此长期假绿。
+        for name in sorted(p.stem for p in settings.DIR_SELECTORS.glob("*.json")):
+            try:
+                page_cache[name] = loader.load_page(name)
+            except Exception as exc:
+                issues.append(
+                    issue_type("SELECTOR_PAGE_INVALID", "error", f"selectors/{name}.json", "page", "可解析", f"{type(exc).__name__}: {exc}")
+                )
+        issues.extend(v.validate_selectors(page_cache))
         for shot_name in [s.strip() for s in args.shot.split(",") if s.strip()]:
             shot = loader.load_shot(shot_name)
             for page in sorted(loader._referenced_pages(shot)):
@@ -41,15 +73,18 @@ def run_check_config(argv: list[str]) -> int:
                     continue
                 try:
                     page_cache[page] = loader.load_page(page)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    # 引用到的页面档案缺失必须报错，不能再静默跳过造成假绿。
+                    issues.append(
+                        issue_type("SELECTOR_PAGE_MISSING", "error", f"selectors/{page}.json", "page", "存在", f"{type(exc).__name__}: {exc}")
+                    )
             issues.extend(
                 v.validate_shot(
                     shot,
                     env=env,
                     roles=roles,
                     pages=page_cache,
-                    episode=episode,
+                    episode=episode_for(shot_name),
                     audio_target=loader.audio_target_seconds(shot_name),
                 )
             )

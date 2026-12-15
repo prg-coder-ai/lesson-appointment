@@ -21,6 +21,7 @@ from ..config_loader import load_raw_shot
 from ..legacy_runner import record, resolve_entry_url, save_session, session_file
 from .catalog import detail
 from .inject import execute
+from .live_window import LiveWindowError, WindowSession
 from .models import (
     CredentialState,
     FailStage,
@@ -98,6 +99,9 @@ class Worker:
         self.stop_event = threading.Event()
         self._tasks: queue.Queue = queue.Queue()
         self._roles = config_loader.load_roles()
+        # [方案A 常驻窗口] 一个 Worker 线程一个窗口会话，跨镜头复用登录态；
+        # 只有 shutdown 才关窗口，避免每镜 launch/close。
+        self.window = WindowSession()
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
 
@@ -109,6 +113,8 @@ class Worker:
         self.stop_event.set()
 
     def shutdown(self) -> None:
+        # [方案A 常驻窗口] 任务队列排空后再关窗口；放在 task 里保证与录制串行。
+        self._tasks.put({"kind": "_close_window"})
         self._tasks.put(None)
 
     # ---------------- 循环 ----------------
@@ -127,11 +133,16 @@ class Worker:
 
     def _dispatch(self, task: dict) -> None:
         kind = task.get("kind")
+        if kind == "_close_window":
+            asyncio.run(self.window.close())
+            return
         if kind == "record_one":
-            self._record_one(task["entry"], task["cred"], task.get("inject"))
+            self._record_one(task["entry"], task["cred"], task.get("inject"),
+                             task.get("persistent", True))
         elif kind == "record_group":
             self._record_group(task["entries"], task["cred"], task.get("policy", "失败继续"),
-                               task.get("skip_passed", False), task.get("inject_map") or {})
+                               task.get("skip_passed", False), task.get("inject_map") or {},
+                               task.get("persistent", True))
         elif kind == "inject_only":
             self._inject(task["entry"], task["cred"], task["template"], task["values"],
                          task.get("confirmed", True))
@@ -182,7 +193,7 @@ class Worker:
 
     # ---------------- 单镜 ----------------
     def _record_one(self, entry: ShotEntry, cred: CredentialState,
-                    inject_task: dict | None) -> ShotRuntime:
+                    inject_task: dict | None, persistent: bool = True) -> ShotRuntime:
         runtime = ShotRuntime(entry=entry)
         self.q.put({"kind": "shot_status", "shot": entry.shot, "status": ShotStatus.RUNNING.value})
         if entry.is_manual:                      # 公共镜的 role 不在 roles.json，先挡下再取档案
@@ -242,11 +253,19 @@ class Worker:
                 "narrationWav": str(narration) if (not entry.is_login and narration.exists()) else "",
             }
             sink = ConsoleSink(self.q, entry.shot)
-            # 登录态按“操作者已登录”约定：不做前置判断、不提示、不等人登录，
-            # 直接进各自入口页；页面若被踢回登录页，由 record() 静默续登一次
-            # 登录镜的产物是会话文件而非视频，必须走 save_session，否则 session 永远不落地
+            # [方案A 常驻窗口] 登录镜仍走 save_session（独立开窗建立会话文件）；
+            # 业务镜优先走常驻窗口：整轮只开一个 Edge、只在首次登录，镜头间不退出。
+            # 常驻窗口启动失败时回退旧 record()，保证新方案不把录制链路弄瘫。
             if entry.is_login:
                 outcome = asyncio.run(save_session(raw, params, sink))
+            elif persistent:
+                try:
+                    outcome = asyncio.run(self.window.record_shot(
+                        entry, cred, cfg.pick_screens(), sink.post))
+                except LiveWindowError as exc:
+                    self.q.put({"kind": "stage", "shot": entry.shot, "elapsed": 0.0,
+                                "text": f"常驻窗口不可用，回退逐镜录制：{exc}"})
+                    outcome = asyncio.run(record(raw, params, sink))
             else:
                 outcome = asyncio.run(record(raw, params, sink))
         except Exception as exc:
@@ -756,10 +775,10 @@ class Worker:
         self.q.put({"kind": "summary", **summary.__dict__})
 
     def _record_group(self, entries: list[ShotEntry], cred: CredentialState, policy: str,
-                      skip_passed: bool, inject_map: dict) -> None:
-        if self._live_enabled(entries):
-            if self._live_group(entries, cred, policy, skip_passed, inject_map):
-                return
+                      skip_passed: bool, inject_map: dict, persistent: bool = True) -> None:
+        # [方案A 常驻窗口] 不再走旧的 _live_group（那套每组 launch/close 一个窗口）。
+        # 逐镜调 _record_one，后者已在常驻窗口里执行：整组共用一个 Edge 与一份登录态，
+        # 镜头间只开关 page，不登录、不退出。策略/跳过/汇总口径完全沿用下面这套。
         self.stop_event.clear()
         started = time.monotonic()
         passed = failed = cancelled = notrun = skipped = 0
@@ -796,7 +815,7 @@ class Worker:
             self.q.put({"kind": "stage", "shot": entry.shot, "index": index,
                         "total": len(entries), "elapsed": 0.0,
                         "text": f"第 {index}/{len(entries)} 镜 {entry.shot}"})
-            runtime = self._record_one(entry, cred, inject_map.get(entry.shot))
+            runtime = self._record_one(entry, cred, inject_map.get(entry.shot), persistent)
             entry.status = runtime.status
             if runtime.status is ShotStatus.PASSED:
                 passed += 1

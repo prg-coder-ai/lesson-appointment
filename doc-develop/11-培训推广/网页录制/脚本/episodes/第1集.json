@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "episode": 1,
+  "title": "第1集 系统结构与角色分工",
+  "totalSeconds": 150.0,
+  "orderRule": "shot_asc",
+  "dataPackage": [],
+  "shots": [
+    {
+      "shot": "E01_S01",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E01_S02",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E01_S03",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E01_S04",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E01_S05",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E01_S06",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E01_S07",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E01_S08",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E01_S09",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E01_S10",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    }
+  ]
+}

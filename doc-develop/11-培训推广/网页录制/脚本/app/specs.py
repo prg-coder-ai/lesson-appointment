@@ -67,8 +67,26 @@ CANONICAL_ACTIONS: frozenset[str] = frozenset(
     }
 )
 
-# 仅用于归一 legacy，不属于 26 个规范名，但静态校验允许出现在 legacy 表中
-LEGACY_ONLY_ACTIONS: frozenset[str] = frozenset({"assert.attribute"})
+# 仅用于归一 legacy，不属于 26 个规范名，但静态校验允许出现在 legacy 表中。
+# 2026-12-15 补入实际 57 张 legacy 动作表已在用的归一名：这些名字由真实录制脚本
+# 与 legacy_runner 共同约定，若不放行，--check-config 会把已可录制的步骤误判为未登记动作。
+# 保持 CANONICAL_ACTIONS 仍是封闭 26 项，避免把 legacy 专有动作写成 v2 规范。
+LEGACY_ONLY_ACTIONS: frozenset[str] = frozenset(
+    {"assert.attribute", "dialog.click", "assert.text", "wait.hidden", "data.fetch"}
+)
+
+
+def selector_page_key(target: str) -> str:
+    """从选择器文本取页面档案名（div.menu-item[...] → div，button[title=...] → button）。
+
+    不能按第一个 '.' 单独切：legacy 表里还有 button[title=...] / a:has-text(...) 这类
+    无点选择器，按 '.' 切会把整段 CSS 当页面名，而 Windows 文件名又禁止引号，
+    最终既加载不到选择器库，也无法落盘对应的页面档案。
+    """
+    end = min((target.find(ch) for ch in ".[" if ch in target), default=-1)
+    colon = target.find(":")
+    cuts = [i for i in (end, colon) if i > 0]
+    return target[: min(cuts)] if cuts else target
 
 # legacy 动作名 -> 规范名（None 表示忽略）
 LEGACY_ACTION_ALIASES: Mapping[str, str | None] = {

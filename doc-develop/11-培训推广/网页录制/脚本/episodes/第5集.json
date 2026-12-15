@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "episode": 5,
+  "title": "第5集 学生",
+  "totalSeconds": 270.0,
+  "orderRule": "shot_asc",
+  "dataPackage": [],
+  "shots": [
+    {
+      "shot": "E05_S01",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E05_S02",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E05_S03",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E05_S04",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E05_S05",
+      "level": "A",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E05_S06",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E05_S07",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E05_S08",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E05_S09",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E05_S10",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E05_S11",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E05_S12",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    }
+  ]
+}

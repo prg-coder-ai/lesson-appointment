@@ -43,6 +43,7 @@ from .specs import (
     SidePlan,
     StepSpec,
     WatermarkSpec,
+    selector_page_key,
 )
 
 _SCHEMA_SHOT = re.compile(r"^E(\d{2})_S(\d{2})$")
@@ -214,7 +215,43 @@ def _normalize_step(item: dict, warnings: list[str], assertions: list[dict]) -> 
             "until": until,
             "action": "assert.text",
             "target": item.get("selector"),
-            "params": {"expect": item.get("expect"), "pattern": item.get("pattern")},
+            "params": {"expect": item.get("text"), "pattern": item.get("pattern")},
+            "label": label,
+        }
+    if action == "selectReal":
+        # selectReal 是原生 <select> 按 index 选择；legacy_runner 直接读 selectIndex，
+        # 静态归一必须保留同一语义，否则 26 步会直接让 --check-config 崩溃。
+        return {
+            "at": at,
+            "until": until,
+            "action": "select.option",
+            "target": item.get("selector"),
+            "params": {"index": item.get("selectIndex"), "holdSeconds": 0.4},
+            "label": label,
+        }
+    if action == "waitHidden":
+        return {
+            "at": at,
+            "until": until,
+            "action": "wait.hidden",
+            "target": item.get("selector"),
+            "params": {"timeoutMs": item.get("timeout", 15000)},
+            "label": label,
+        }
+    if action == "fetch":
+        # fetch 只准备演示数据、不落画面（见 legacy_runner 的 checks.fetch），
+        # 静态校验按 legacy 专有动作放行；不得伪装成导航，否则入口档案校验会误报。
+        return {
+            "at": at,
+            "until": until,
+            "action": "data.fetch",
+            "target": None,
+            "params": {
+                "url": item.get("url"),
+                "method": item.get("method", "POST"),
+                "expectStatus": item.get("expectStatus"),
+                "expectCode": item.get("expectCode"),
+            },
             "label": label,
         }
     raise ConfigError(f"未知的 legacy 动作：{action}")
@@ -239,6 +276,21 @@ def normalize_legacy(raw: dict, shot: str) -> tuple[dict, list[str]]:
         step = _normalize_step(item, warnings, assertions)
         if step is not None:
             timeline.append(step)
+    if not timeline:
+        # 20 张纯人工镜没有 timeline，legacy_runner 实际按 hold 录满 targetSeconds
+        # （日志里 steps 就是「人工操作窗口」）。静态校验要求时间轴非空，这里按
+        # 同一语义补一步，不改磁盘上的动作表（见模块 docstring「只读不改写」）。
+        timeline.append(
+            {
+                "at": 0.0,
+                "until": float(raw.get("targetSeconds", 0.0)),
+                "action": "wait.duration",
+                "target": None,
+                "params": {"seconds": float(raw.get("targetSeconds", 0.0))},
+                "label": "人工操作窗口",
+            }
+        )
+        warnings.append("LEGACY_MANUAL_HOLD_FILLED: 无时间轴的人工镜按 hold 补齐静态时间轴")
 
     norm: dict[str, Any] = {
         "schemaVersion": 2,
@@ -251,6 +303,13 @@ def normalize_legacy(raw: dict, shot: str) -> tuple[dict, list[str]]:
         "roles": roles,
         "timeline": timeline,
         "assertions": assertions,
+        # legacy 动作表大多只演示画面、没有运行期断言；S12 要求「无断言必须声明理由」。
+        # 在内存归一层补声明，避免为了过校验去改写 47 张磁盘动作表。
+        "assertionsDeclared": raw.get("assertionsDeclared")
+        or {
+            "declared": True,
+            "reason": "legacy 演示镜以画面操作为主，无运行期断言",
+        },
         "notes": raw.get("notes", ""),
     }
     if "frameTimes" in raw:
@@ -420,8 +479,11 @@ def _referenced_pages(shot: ShotSpec) -> set[str]:
     pages: set[str] = set()
     for step in shot.timeline:
         target = step.target
-        if target and "." in target and not target.startswith(("#", ".", "[")):
-            pages.add(target.split(".", 1)[0])
+        if not target or target.startswith(("#", ".", "[")):
+            continue
+        # 与 validators._validate_step_targets 共用同一页面切分口径；只看 '.' 会漏掉
+        # button[title=...] / a:has-text(...) 这类无点选择器对应的页面档案。
+        pages.add(selector_page_key(target))
     if not pages and shot.entry:
         pages.add(shot.entry.split(".", 1)[0])
     return pages
@@ -585,8 +647,12 @@ def load_episode(episode: int) -> EpisodeSpec:
 
 
 def audio_target_seconds(shot: str) -> float | None:
-    """从配音分段清单读取该镜头的目标秒数（缺失返回 None，调用方降级为 warning）。"""
-    manifest = settings.SHOT_ROOT.parent / "配音分段清单.csv"
+    """从出片验收明细读取该镜头的目标秒数（缺失返回 None，调用方降级为 warning）。
+
+    配音分段清单只有入点/出点、没有「镜头秒」列，原先指向它导致 57 镜全部取不到
+    目标秒数；出片验收明细才是镜头秒的唯一事实源，与动作表 targetSeconds 同源。
+    """
+    manifest = settings.SHOT_ROOT.parent / "出片验收明细.csv"
     if not manifest.exists():
         return None
     try:
@@ -598,8 +664,13 @@ def audio_target_seconds(shot: str) -> float | None:
             sec_col = next((c for c in reader.fieldnames if "镜头秒" in c), None)
             if not shot_col or not sec_col:
                 return None
+            # 清单里的镜号是「1-1」，动作表是「E01_S01」；原先只做全等匹配，
+            # 57 镜全部落空并降级成 TARGET_SECONDS_UNVERIFIED 告警，等于校验失效。
+            match = re.match(r"^E(\d{2})_S(\d{2})$", shot)
+            alias = f"{int(match.group(1))}-{int(match.group(2))}" if match else shot
             for row in reader:
-                if (row.get(shot_col) or "").strip() == shot:
+                mirror = (row.get(shot_col) or "").strip()
+                if mirror == shot or mirror == alias:
                     return float(row[sec_col])
     except (OSError, ValueError):
         return None

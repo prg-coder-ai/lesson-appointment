@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "episode": 2,
+  "title": "第2集 平台管理员",
+  "totalSeconds": 180.0,
+  "orderRule": "shot_asc",
+  "dataPackage": [],
+  "shots": [
+    {
+      "shot": "E02_S01",
+      "level": "A",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E02_S02",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E02_S03",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E02_S04",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E02_S05",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E02_S06",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E02_S07",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E02_S08",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E02_S09",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    },
+    {
+      "shot": "E02_S10",
+      "level": "B",
+      "skip": false,
+      "dependsOn": []
+    }
+  ]
+}
