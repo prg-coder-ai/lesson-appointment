@@ -65,19 +65,34 @@
       "timeout": 15000
     },
     {
+      "at": 5.7,
+      "action": "waitVisible",
+      "label": "等待租户卡片渲染",
+      "selector": "#tpkg-pick-tenants div[data-tid]",
+      "timeout": 15000
+    },
+    {
+      "at": 5.8,
+      "action": "waitVisible",
+      "label": "等待套餐模板卡片",
+      "selector": "#tpkg-pick-templates div[data-tplid]",
+      "timeout": 15000
+    },
+    {
       "at": 6.2,
       "action": "click",
       "label": "①选租户",
-      "selector": "#tpkg-pick-tenants input",
+      "selector": "#tpkg-pick-tenants div[data-tid][data-disabled=\"0\"]",
       "index": 0,
       "force": true,
+      "optional": true,
       "until": 7.4
     },
     {
       "at": 7.4,
       "action": "click",
       "label": "②选套餐模板",
-      "selector": "#tpkg-pick-templates input",
+      "selector": "#tpkg-pick-templates div[data-tplid]",
       "index": 0,
       "force": true,
       "until": 8.6
@@ -98,10 +113,9 @@
     },
     {
       "at": 10.8,
-      "action": "click",
-      "label": "指定套餐",
+      "action": "hover",
+      "label": "指定套餐（未选完置灰）",
       "selector": "#tpkg-pick-confirm",
-      "optional": true,
       "until": 11.8
     },
     {

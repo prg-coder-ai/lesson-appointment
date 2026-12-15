@@ -85,6 +85,20 @@
     },
     {
       "at": 8.6,
+      "action": "click",
+      "label": "切到我的预订",
+      "selector": "div.menu-item[key=\"my_booking\"]",
+      "until": 9.2
+    },
+    {
+      "at": 9.2,
+      "action": "waitVisible",
+      "label": "等待我的预订",
+      "selector": "#my-bookings",
+      "timeout": 15000
+    },
+    {
+      "at": 9.6,
       "action": "hover",
       "label": "我的预订",
       "selector": "#my-bookings",

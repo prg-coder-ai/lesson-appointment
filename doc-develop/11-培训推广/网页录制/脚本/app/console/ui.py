@@ -137,6 +137,10 @@ class ConsoleApp:
         self.btn_confirm_login = ttk.Button(
             login_bar, text="我已完成登录", command=self._do_confirm_login, state="disabled")
         self.btn_confirm_login.pack(side="left", padx=6)
+        # [一键重登] 换账号 / 登录态失效时，关窗清态再开干净登录页，避免残留 token 被直接复用
+        self.btn_relogin = ttk.Button(
+            login_bar, text="刷新浏览器重新登录", command=self._do_relogin)
+        self.btn_relogin.pack(side="left", padx=6)
         self.lbl_login = ttk.Label(login_bar, text="未登录", foreground="#64748b")
         self.lbl_login.pack(side="left", padx=10)
 
@@ -635,7 +639,8 @@ class ConsoleApp:
             "最近录制：" + ("未录制" if not last_result and not record.get("updatedAt") else
                             f"{record.get('status') or ('通过' if last_result.get('ok') else '失败')}"
                             f"｜{record.get('updatedAt') or '本次会话'}"
-                            + (f"｜偏差 {self._fmt(last_result.get('delta'))}" if last_result else "")
+                            + (f"｜偏差 {self._fmt(last_result['delta'])}"
+                               if last_result and last_result.get("delta") is not None else "")
                             + (f"｜{record.get('reason')}" if record.get("reason") else ""))
         )
         self._set_detail_text("\n".join(lines))
@@ -718,6 +723,25 @@ class ConsoleApp:
         self.stage.config(text=TEXT["LOGIN_CONFIRMING"])
         self.worker.post({"kind": "confirm_login", "cred": credentials})
 
+    def _do_relogin(self) -> None:
+        """一键刷新：关窗清登录态并重开登录页；之后仍需人工登录 + 点“我已完成登录”。
+
+        录制中禁止：relogin 会 close() 常驻窗口，正在录制的那一镜会被直接毁掉。
+        """
+        if self.recording:
+            self.stage.config(text=TEXT["STATUS_RUNNING_ACTIVE"])
+            messagebox.showwarning("正在录制", TEXT["STATUS_RUNNING_ACTIVE"])
+            return
+        credentials = self._read_cred(manual=True)
+        if credentials is None:
+            return
+        # UI 镜像与窗口真相源同步清空：一个 profile 只有一套会话，清了就全角色失效
+        self.logged_roles.clear()
+        self.btn_confirm_login.configure(state="disabled")
+        self.lbl_login.config(text="正在刷新浏览器…", foreground="#38bdf8")
+        self.stage.config(text=TEXT["LOGIN_REFRESHING"])
+        self.worker.post({"kind": "relogin", "cred": credentials})
+
     # ---------------- 任务发起 ----------------
     def _overwrite_guard(self, entry) -> bool:
         if entry.is_login:                       # 登录镜产物是会话文件，重录即刷新，无害
@@ -763,7 +787,8 @@ class ConsoleApp:
             self._set_locked(True)
             self.stage.config(text=TEXT["STAGE_MANUAL_PREPARE"].format(
                 sec=entry.target_seconds or 12))
-            self.worker.post({"kind": "manual_run", "entry": entry, "cred": credentials})
+            self.worker.post({"kind": "manual_run", "entry": entry, "cred": credentials,
+                              "persistent": self.var_persistent.get()})
             return
         credentials = self._read_cred()
         if credentials is None or self._overwrite_guard(entry):
@@ -918,7 +943,8 @@ class ConsoleApp:
             # 登录页已可见：放开“我已完成登录”，让用户人工操作完再确认
             self.btn_confirm_login.configure(state="normal")
             self.lbl_login.config(text=f"{role}：请在浏览器登录", foreground="#f59e0b")
-            self.stage.config(text=TEXT["LOGIN_PAGE_READY"])
+            self.stage.config(text=TEXT["LOGIN_REFRESHED"] if event.get("refreshed")
+                              else TEXT["LOGIN_PAGE_READY"])
         elif state == "already_logged":
             self.logged_roles.add(role)
             self.btn_confirm_login.configure(state="disabled")
@@ -931,8 +957,11 @@ class ConsoleApp:
         elif state in ("unknown_page",) and ok:
             self.btn_confirm_login.configure(state="normal")
             self.lbl_login.config(text=f"{role}：待确认", foreground="#f59e0b")
+            if event.get("refreshed"):
+                self.stage.config(text=TEXT["LOGIN_REFRESHED"])
         else:
-            # 失败：保留“我已完成登录”按钮让用户重试，错误原因透出到阶段栏
+            # 失败：清掉界面镜像（刷新失败时旧登录态可能已被清），错误原因透出到阶段栏
+            self.logged_roles.discard(role)
             self.lbl_login.config(text=f"{role}：未登录", foreground="#f87171")
             reason = event.get("error") or TEXT["LOGIN_FAILED"]
             self.stage.config(text=reason)

@@ -1,0 +1,168 @@
+{
+  "shot": "E02_S03",
+  "role": "platform_admin",
+  "title": "第2集 2-3 左侧租户管理· 列表卡片右上新增租户· 弹窗新增租户",
+  "startedAt": "2026-12-15T15:48:30+08:00",
+  "url": "https://152.136.254.127/platform_adminhtmltcode=platform",
+  "account": "a***m",
+  "targetSeconds": 17.5,
+  "actualTargetSeconds": 17.5,
+  "durationSeconds": 17.44,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\persistent\\page@207c032aab20b29129e74a3994c1dfea.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E02_S03.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S03_frame_01_4.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S03_frame_02_9.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S03_frame_03_15.5s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 10.641,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位左侧租户管理",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 2.047
+    },
+    {
+      "label": "打开租户管理",
+      "action": "click",
+      "at": 1.8,
+      "spent": 0.265
+    },
+    {
+      "label": "等待新增租户按钮",
+      "action": "waitVisible",
+      "at": 2.8,
+      "spent": 0.0
+    },
+    {
+      "label": "点新增租户",
+      "action": "click",
+      "at": 3.6,
+      "spent": 1.0
+    },
+    {
+      "label": "等待新增租户弹窗",
+      "action": "waitVisible",
+      "at": 4.8,
+      "spent": 0.0
+    },
+    {
+      "label": "填写机构名称",
+      "action": "type",
+      "at": 5.4,
+      "spent": 1.656
+    },
+    {
+      "label": "填写租户编码",
+      "action": "type",
+      "at": 7.0,
+      "spent": 2.157
+    },
+    {
+      "label": "填写联系人",
+      "action": "type",
+      "at": 9.0,
+      "spent": 1.406
+    },
+    {
+      "label": "填写联系电话",
+      "action": "type",
+      "at": 10.6,
+      "spent": 1.812
+    },
+    {
+      "label": "填写备注",
+      "action": "type",
+      "at": 12.2,
+      "spent": 1.563
+    },
+    {
+      "label": "点保存",
+      "action": "click",
+      "at": 14.0,
+      "spent": 0.812
+    },
+    {
+      "label": "列表出现新租户",
+      "action": "assertText",
+      "at": 15.0,
+      "spent": 0.047
+    }
+  ],
+  "checks": {
+    "persistentWindow": true,
+    "viewport": "1920x1080",
+    "sessionRelogin": false,
+    "sessionReused": true,
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E02_S03.wav",
+      "played": true,
+      "error": ""
+    },
+    "texts": {
+      "tenantRow": "1\t演示机构A\torg1215154756\t张老师\t138****1111\t-\t正常\t未开通\t2027-12-15 15:48:10\t编辑 停用 续期 分配套餐 课堂配置 删除"
+    },
+    "offsetSeconds": 10.641,
+    "duration": 17.44,
+    "redirectOk": false,
+    "linkage": false,
+    "sessionSaved": false
+  },
+  "ok": true,
+  "error": null,
+  "mode": "persistent-window",
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

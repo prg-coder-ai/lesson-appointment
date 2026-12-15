@@ -39,74 +39,69 @@
     {
       "at": 2.8,
       "action": "hover",
-      "label": "我的预订首行",
-      "selector": "#my-bookings tr",
+      "label": "我的预订首张卡片",
+      "selector": "#my-bookings .course-card",
       "index": 0,
       "until": 3.0
     },
     {
       "at": 3.0,
-      "action": "clickDialog",
+      "action": "click",
       "label": "待确认行撤销",
-      "selector": "#my-bookings tr button",
+      "selector": "#my-bookings .course-card .course-actions button",
       "text": "撤销",
-      "accept": true,
-      "waitSeconds": 8,
-      "require": false,
-      "until": 4.6
+      "until": 4.6,
+      "optional": true,
+      "index": 0
     },
     {
       "at": 4.6,
-      "action": "clickDialog",
+      "action": "click",
       "label": "候补行撤销候补",
-      "selector": "#my-bookings tr button",
+      "selector": "#my-bookings .course-card .course-actions button",
       "text": "撤销候补",
-      "accept": true,
-      "waitSeconds": 8,
-      "require": false,
-      "until": 6.2
+      "until": 6.2,
+      "optional": true,
+      "index": 0
     },
     {
       "at": 6.2,
-      "action": "clickDialog",
+      "action": "click",
       "label": "已确认行取消预订",
-      "selector": "#my-bookings tr button",
+      "selector": "#my-bookings .course-card .course-actions button",
       "text": "取消预订",
-      "accept": true,
-      "waitSeconds": 8,
-      "require": false,
-      "until": 8.0
+      "until": 8.0,
+      "optional": true,
+      "index": 0
     },
     {
       "at": 8.0,
-      "action": "clickDialog",
+      "action": "click",
       "label": "取消待确认行撤销",
-      "selector": "#my-bookings tr button",
+      "selector": "#my-bookings .course-card .course-actions button",
       "text": "撤销",
-      "accept": true,
-      "waitSeconds": 8,
-      "require": false,
-      "until": 9.6
+      "until": 9.6,
+      "optional": true,
+      "index": 0
     },
     {
       "at": 9.6,
       "action": "clickFirst",
       "label": "已取消行重新申请",
-      "selector": "#my-bookings tr button",
+      "selector": "#my-bookings .course-card .course-actions button",
       "text": "重新申请",
       "optional": true,
       "until": 11.0
     },
     {
       "at": 11.0,
-      "action": "clickDialog",
+      "action": "click",
       "label": "删除预定确认",
-      "selector": "#my-bookings tr button",
+      "selector": "#my-bookings .course-card .course-actions button",
       "text": "删除预定",
-      "accept": false,
-      "waitSeconds": 8,
-      "require": false,
-      "until": 12.8
+      "until": 12.8,
+      "optional": true,
+      "index": 0
     },
     {
       "at": 12.8,

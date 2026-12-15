@@ -68,7 +68,12 @@ class WindowSession:
         （可能有滑块/短信验证码），即使全局配了 LIVE_HEADLESS 也不能藏起来。
         """
         if self.context is not None:
-            return
+            # 用户可能手动关掉浏览器窗口：引用还在但底层 context 已死。
+            # 轻量探一次活（storage_state 会与 driver 通信），死引用先清掉再重建；
+            # persistent profile 里登录态仍在，重建不等于重新登录。
+            if await self._context_alive():
+                return
+            await self.close()
         from ..legacy_runner import _launch_args
 
         self.profile.mkdir(parents=True, exist_ok=True)
@@ -102,19 +107,39 @@ class WindowSession:
         self.started_at = time.monotonic()
         del cred                             # 启动参数暂不需要 cred，保留签名以便后续扩展
 
+    async def _context_alive(self) -> bool:
+        """确认常驻 context 还活着（storage_state 是一次轻量 driver 往返）。"""
+        try:
+            await self.context.storage_state()
+            return True
+        except Exception:
+            return False
+
     async def ensure_login(self, page: Page, cred: CredentialState, role: str,
-                           entry_url: str) -> bool:
+                           entry_url: str, no_relogin: bool = False) -> bool:
         """窗口首次使用时确认/补登一次；之后镜头直接进目标页，不再碰登录页。
 
         调用前提：page 已 goto 到 entry_url。这里只在首次检查是否掉到登录页；
         persistent profile 保留 cookie/localStorage，登录态在整个窗口生命周期有效，
         所以后续镜头跳过检查——既满足“每镜不再登录”，也避免 token 刷新窗口期被踢。
-        返回是否执行了补登。
+        no_relogin=True（动作表 noRelogin）时即便看见登录表单也不自动补登，用于
+        注册/登录演示镜。返回是否执行了补登。
         """
         role_key = role or "anonymous"
-        if role_key in self.logged_roles:
+        # 每镜只做一次 DOM 判断，不做任何登录动作；已登记的角色只要没掉到登录页
+        # 就直接放行（满足“每镜不再登录和退出”）。窗口被关后重建、或会话过期被踢回
+        # 登录页时，即使已登记过也补登一次，避免一直停在登录页录出废片。
+        form_visible = await login_form_visible(page)
+        if role_key in self.logged_roles and not form_visible:
             return False
-        if not await login_form_visible(page):
+        if not form_visible:
+            self.logged_roles.add(role_key)
+            return False
+        # [noRelogin] 注册/登录演示镜本来就停在登录页，动作表声明 noRelogin 时
+        # 绝不能自动 fill_login：否则会先以界面凭证登录再退回登录页，污染镜头与登录态。
+        # legacy 链路早已支持该开关，常驻窗口链路此前漏了，导致 S01/S02 出现
+        # sessionRelogin=True。这里只登记角色、不做任何登录动作。
+        if no_relogin:
             self.logged_roles.add(role_key)
             return False
         # 只有真掉到登录页、且界面填了凭证，才补一次登录
@@ -157,6 +182,47 @@ class WindowSession:
             return self._fail(FailStage.RECORD,
                               f"打开登录页失败：{type(exc).__name__}: {exc}", {}, 0.0)
 
+    async def relogin(self, cred: CredentialState, screens: dict,
+                      notify: Notify) -> dict:
+        """一键刷新浏览器重新登录：关窗 → 清登录态 → 重开可见窗口停在登录页。
+
+        为什么不能只调 open_login_page：persistent profile 把 cookie/localStorage
+        落在磁盘上，单纯开窗会检测到残留 token 直接走 already_logged（复用），
+        换账号或会话过期时用户拿不到干净登录页。所以先 close() 让浏览器进程
+        退出、磁盘状态落定，再清 cookie + 站点存储并 reload，确保回到登录页。
+        清态范围是整个 profile：一个 persistent profile 同时只承载一套会话，
+        logged_roles 也要整体清空，否则换角色时 ensure_login 会误判已登录。
+        """
+        self.logged_roles.clear()
+        await self.close()                       # 幂等：窗口没开时也只是把引用置空
+        try:
+            await self.start(cred, screens, visible=True)   # 重开可见窗口，验证码必须人眼可见
+            try:
+                await self.context.clear_cookies()
+            except Exception:
+                pass                              # 部分 Edge 版本不支持也要继续清存储
+            page = self.base_page
+            await page.goto(cred.url, wait_until="domcontentloaded", timeout=60000)
+            try:
+                await page.evaluate(
+                    "() => { try { localStorage.clear(); } catch (e) {}"
+                    " try { sessionStorage.clear(); } catch (e) {} }")
+            except Exception:
+                pass
+            try:
+                await page.reload(wait_until="domcontentloaded", timeout=60000)
+            except Exception:
+                pass
+            if await login_form_visible(page):
+                notify("stage", text="浏览器已刷新、旧登录态已清除：请在浏览器重新登录，再点“我已完成登录”")
+                return {"ok": True, "state": "login_page", "url": cred.url, "refreshed": True}
+            # 清完仍无表单：可能网址不是登录入口，或应用把 token 存在别处（如 IndexedDB）
+            notify("stage", text="浏览器已刷新但未识别到登录表单，请在浏览器确认并登录，再点“我已完成登录”")
+            return {"ok": True, "state": "unknown_page", "url": cred.url, "refreshed": True}
+        except Exception as exc:
+            return self._fail(FailStage.RECORD,
+                              f"刷新浏览器重新登录失败：{type(exc).__name__}: {exc}", {}, 0.0)
+
     async def confirm_login(self, cred: CredentialState, notify: Notify) -> dict:
         """用户点“我已完成登录”后调用：校验登录态并登记到 logged_roles。
 
@@ -174,7 +240,9 @@ class WindowSession:
             role = cred.role or "anonymous"
             self.logged_roles.add(role)
             if role not in ("guest", "shared"):
-                persist_state(self.context, session_file(role))   # 兼容逐镜旧链路复用
+                # persist_state 是 async：漏 await 会留一个永不执行的 coroutine，
+                # 旧链路就复用不到这次人工登录的会话。
+                await persist_state(self.context, session_file(role))
             notify("stage", text=f"{role} 登录态已确认：现在可以逐镜手动录制，不会再登录")
             return {"ok": True, "role": role, "state": "confirmed"}
         except Exception as exc:
@@ -210,18 +278,28 @@ class WindowSession:
 
     # ---------------- 单镜录制 ----------------
     async def record_shot(self, entry: ShotEntry, cred: CredentialState, screens: dict,
-                          notify: Notify) -> dict:
-        """在常驻窗口里跑一镜：新页→入口→时间轴→关页 finalize→切段→出片。"""
+                          notify: Notify, _retried: bool = False,
+                          raw_override: dict | None = None,
+                          params_override: dict | None = None) -> dict:
+        """在常驻窗口里跑一镜：新页→入口→时间轴→关页 finalize→切段→出片。
+
+        raw_override / params_override 供人工镜复用：_manual_one 会补出 manualMode、
+        manualCues、entryUrl 等运行期字段，直接传进来即可共用同一个 persistent
+        context 的登录态，不必再退回旧链路去读可能过期的会话文件。
+        """
         # 幂等懒启动：worker 只管调 record_shot，窗口在首镜自动建、后续镜头复用。
         # start 失败抛 LiveWindowError，worker 据此回退逐镜旧链路。
         await self.start(cred, screens)
-        raw = load_raw_shot(entry.shot)
+        raw = raw_override if raw_override is not None else load_raw_shot(entry.shot)
         target = float(raw.get("targetSeconds") or entry.target_seconds or 0.0)
         view_w, view_h = cfg.record_size(screens)
-        try:
-            entry_url = resolve_entry_url(raw.get("entry") or "", base_url=cred.url)
-        except Exception:
-            entry_url = cred.url     # 动作表没写 entry 时退回界面填的网址（与旧链路一致）
+        if params_override and params_override.get("entryUrl"):
+            entry_url = params_override["entryUrl"]
+        else:
+            try:
+                entry_url = resolve_entry_url(raw.get("entry") or "", base_url=cred.url)
+            except Exception:
+                entry_url = cred.url     # 动作表没写 entry 时退回界面填的网址（与旧链路一致）
 
         page: Page | None = None
         checks: dict = {"persistentWindow": True, "viewport": f"{view_w}x{view_h}"}
@@ -239,7 +317,8 @@ class WindowSession:
             except Exception:
                 checks["entryFallback"] = True
                 await page.goto(cred.url, wait_until="domcontentloaded", timeout=60000)
-            relogin = await self.ensure_login(page, cred, entry.role, entry_url)
+            relogin = await self.ensure_login(page, cred, entry.role, entry_url,
+                                              no_relogin=bool(raw.get("noRelogin")))
             checks["sessionRelogin"] = relogin
             checks["sessionReused"] = not relogin
             ready = raw.get("readySelector")
@@ -250,13 +329,17 @@ class WindowSession:
             except Exception:
                 pass
 
-            narration = cfg.SHOT_ROOT.parent / "音频" / f"{entry.shot}.wav"
-            params = {
-                "url": cred.url, "account": cred.account, "password": cred.password,
-                "tenantCode": cred.tenant_code, "checkOnly": False,
-                "screens": screens, "role": entry.role, "entryUrl": entry_url,
-                "narrationWav": str(narration) if (not entry.is_login and narration.exists()) else "",
-            }
+            if params_override is not None:
+                params = dict(params_override)
+                checks["manualMode"] = bool(raw.get("manualMode"))
+            else:
+                narration = cfg.SHOT_ROOT.parent / "音频" / f"{entry.shot}.wav"
+                params = {
+                    "url": cred.url, "account": cred.account, "password": cred.password,
+                    "tenantCode": cred.tenant_code, "checkOnly": False,
+                    "screens": screens, "role": entry.role, "entryUrl": entry_url,
+                    "narrationWav": str(narration) if (not entry.is_login and narration.exists()) else "",
+                }
             t0, final_target, steps, error = await run_timeline(
                 page, raw, params, checks, notify, shot=entry.shot)
             offset = max(0.0, t0 - page_t0)
@@ -306,6 +389,20 @@ class WindowSession:
                 "duration": duration, "steps": steps,
             }
         except Exception as exc:
+            # 窗口被人工关掉 / 浏览器进程异常退出：persistent profile 里的登录态还在，
+            # 重开窗口不算重新登录，整镜重试一次即可，别把这一镜直接判死。
+            if not _retried and _is_target_closed(exc):
+                if page is not None:
+                    try:
+                        await page.close()
+                    except Exception:
+                        pass
+                    page = None
+                await self.close()
+                checks["windowRestarted"] = True
+                notify("step", text="浏览器窗口已失效，按原登录态重开窗口并重试本镜…")
+                return await self.record_shot(entry, cred, screens, notify, _retried=True,
+                                             raw_override=raw, params_override=params)
             return self._fail(FailStage.RECORD, f"{type(exc).__name__}: {exc}", checks, target)
         finally:
             # 异常路径也要关页，否则 webm 不 finalize 且窗口里堆满残留页
@@ -320,6 +417,11 @@ class WindowSession:
         return {"ok": False, "video": "", "log": "", "frames": [],
                 "checks": checks, "error": reason, "target": target,
                 "duration": None, "failStage": stage.value}
+
+
+def _is_target_closed(exc: BaseException) -> bool:
+    """Playwright 的“page/context/browser 已关闭”错误（不同版本类名略有差异）。"""
+    return type(exc).__name__ == "TargetClosedError" or "has been closed" in str(exc)
 
 
 def _edge_path() -> str:

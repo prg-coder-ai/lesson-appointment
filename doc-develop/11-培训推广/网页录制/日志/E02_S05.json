@@ -2,13 +2,13 @@
   "shot": "E02_S05",
   "role": "platform_admin",
   "title": "第2集 2-5 左侧套餐管理· 顶部页签切租户套餐· 表格下方从模板",
-  "startedAt": "2026-11-29T18:12:04+08:00",
+  "startedAt": "2026-12-15T21:25:02+08:00",
   "url": "https://152.136.254.127",
   "account": "a***m",
   "targetSeconds": 21.0,
   "actualTargetSeconds": 21.0,
-  "durationSeconds": 21.0,
-  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\live_platform_admin\\page@720e6fd39bc1661432a80a451358d644.webm",
+  "durationSeconds": 20.96,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\persistent\\page@02b5099b3aa3dbe7eb6d17cb124637a4.webm",
   "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E02_S05.mp4",
   "frames": [
     "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S05_frame_01_4.0s.png",
@@ -17,7 +17,7 @@
   ],
   "viewport": "1920x1080",
   "fps": 25,
-  "offsetSeconds": 111.516,
+  "offsetSeconds": 0.734,
   "screens": {
     "monitors": [
       {
@@ -69,19 +69,19 @@
       "label": "定位套餐管理",
       "action": "hover",
       "at": 0.6,
-      "spent": 1.204
+      "spent": 1.219
     },
     {
       "label": "打开套餐管理",
       "action": "click",
       "at": 1.8,
-      "spent": 0.781
+      "spent": 0.812
     },
     {
       "label": "等待套餐页签",
       "action": "waitVisible",
       "at": 2.7,
-      "spent": 0.016
+      "spent": 0.0
     },
     {
       "label": "切租户套餐",
@@ -93,7 +93,7 @@
       "label": "租户套餐表",
       "action": "hover",
       "at": 3.4,
-      "spent": 1.203
+      "spent": 1.188
     },
     {
       "label": "从模板创建",
@@ -106,27 +106,86 @@
       "action": "waitVisible",
       "at": 5.6,
       "spent": 0.0
+    },
+    {
+      "label": "等待租户卡片渲染",
+      "action": "waitVisible",
+      "at": 5.7,
+      "spent": 0.0
+    },
+    {
+      "label": "等待套餐模板卡片",
+      "action": "waitVisible",
+      "at": 5.8,
+      "spent": 0.0
+    },
+    {
+      "label": "①选租户",
+      "action": "click",
+      "at": 6.2,
+      "spent": 1.203
+    },
+    {
+      "label": "②选套餐模板",
+      "action": "click",
+      "at": 7.4,
+      "spent": 1.188
+    },
+    {
+      "label": "核对所选摘要",
+      "action": "assertText",
+      "at": 8.6,
+      "spent": 0.0
+    },
+    {
+      "label": "③指定套餐按钮",
+      "action": "hover",
+      "at": 9.6,
+      "spent": 1.484
+    },
+    {
+      "label": "指定套餐（未选完置灰）",
+      "action": "hover",
+      "at": 10.8,
+      "spent": 1.047
+    },
+    {
+      "label": "取消收起",
+      "action": "click",
+      "at": 11.8,
+      "spent": 0.656
+    },
+    {
+      "label": "租户套餐表收尾",
+      "action": "hover",
+      "at": 12.8,
+      "spent": 3.203
     }
   ],
   "checks": {
+    "persistentWindow": true,
     "viewport": "1920x1080",
-    "continuousWindow": true,
+    "sessionRelogin": false,
+    "sessionReused": true,
     "narration": {
       "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E02_S05.wav",
       "played": true,
       "error": ""
     },
-    "sessionSaved": true,
-    "duration": 21.0,
-    "offsetSeconds": 111.516,
+    "texts": {
+      "pickSummary": "已选套餐 五福临门套餐，请选择租户"
+    },
+    "offsetSeconds": 0.734,
+    "duration": 20.96,
     "redirectOk": false,
-    "linkage": false
+    "linkage": false,
+    "sessionSaved": false
   },
-  "ok": false,
-  "error": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#tpkg-pick-tenants input\").first\n",
-  "mode": "continuous-window",
-  "failStage": "录制",
-  "failReason": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#tpkg-pick-tenants input\").first\n",
+  "ok": true,
+  "error": null,
+  "mode": "persistent-window",
+  "failStage": null,
+  "failReason": "",
   "injectRef": null,
   "injected": false,
   "injectNote": "本次未注入"

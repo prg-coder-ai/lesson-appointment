@@ -1,7 +1,26 @@
 {
-  "schemaVersion": 1,
-  "page": "login",
-  "entry": "login",
+  "#my-bookings .course-card": {
+    "desc": "我的预订页卡片：renderStudentBookingBrowserCards 渲染的 div.course-card，非表格行",
+    "scope": "page",
+    "strategies": [
+      {
+        "kind": "css",
+        "value": "#my-bookings .course-card"
+      }
+    ],
+    "expect": {}
+  },
+  "#my-bookings .course-card .course-actions button": {
+    "desc": "我的预订卡片操作按钮（撤销/撤销候补/取消预订/重新申请/预订详情），onclick=actionForButton 不弹原生确认框",
+    "scope": "page",
+    "strategies": [
+      {
+        "kind": "css",
+        "value": "#my-bookings .course-card .course-actions button"
+      }
+    ],
+    "expect": {}
+  },
   "controls": {
     "#action-btns": {
       "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
@@ -1774,24 +1793,35 @@
       ],
       "expect": {}
     },
-    "#tpkg-pick-templates input": {
-      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+    "#tpkg-pick-templates div[data-tplid]": {
+      "desc": "套餐模板选择卡：由 tpkgRenderTemplateCards 动态渲染的 div[data-tplid]，非 input",
       "scope": "page",
       "strategies": [
         {
           "kind": "css",
-          "value": "#tpkg-pick-templates input"
+          "value": "#tpkg-pick-templates div[data-tplid]"
         }
       ],
       "expect": {}
     },
-    "#tpkg-pick-tenants input": {
-      "desc": "登录/表单页按 id 定位的元素（legacy 内联选择器登记）",
+    "#tpkg-pick-tenants div[data-tid]": {
+      "desc": "租户选择卡容器内的卡片：由 tpkgRenderTenantCards 异步渲染（可能全为已有套餐禁用卡）",
       "scope": "page",
       "strategies": [
         {
           "kind": "css",
-          "value": "#tpkg-pick-tenants input"
+          "value": "#tpkg-pick-tenants div[data-tid]"
+        }
+      ],
+      "expect": {}
+    },
+    "#tpkg-pick-tenants div[data-tid][data-disabled=\"0\"]": {
+      "desc": "可选租户卡片：由 tpkgRenderTenantCards 动态渲染，排除已有套餐的禁用卡",
+      "scope": "page",
+      "strategies": [
+        {
+          "kind": "css",
+          "value": "#tpkg-pick-tenants div[data-tid][data-disabled=\"0\"]"
         }
       ],
       "expect": {}
@@ -1939,5 +1969,8 @@
       ],
       "expect": {}
     }
-  }
+  },
+  "entry": "login",
+  "page": "login",
+  "schemaVersion": 1
 }

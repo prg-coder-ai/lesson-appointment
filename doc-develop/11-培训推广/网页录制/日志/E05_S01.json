@@ -1,0 +1,168 @@
+{
+  "shot": "E05_S01",
+  "role": "student",
+  "title": "第5集 5-1 登录卡片下方还没有账号？点击注册· 弹窗用户注册：第",
+  "startedAt": "2026-12-15T21:16:13+08:00",
+  "url": "https://152.136.254.127",
+  "account": "s***1",
+  "targetSeconds": 26.5,
+  "actualTargetSeconds": 26.5,
+  "durationSeconds": 26.52,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\persistent\\page@e75a9bf9a011a94df4130677e61fa6c2.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E05_S01.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S01_frame_01_2.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S01_frame_02_9.6s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S01_frame_03_15.6s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 0.703,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "点还没有账号？点击注册",
+      "action": "click",
+      "at": 0.8,
+      "spent": 1.016
+    },
+    {
+      "label": "等待用户注册弹窗",
+      "action": "waitVisible",
+      "at": 2.0,
+      "spent": 0.016
+    },
+    {
+      "label": "注册身份选学生",
+      "action": "selectReal",
+      "at": 2.6,
+      "spent": 1.187
+    },
+    {
+      "label": "填写账号",
+      "action": "type",
+      "at": 3.8,
+      "spent": 1.937
+    },
+    {
+      "label": "填写姓名",
+      "action": "type",
+      "at": 5.6,
+      "spent": 1.25
+    },
+    {
+      "label": "填写密码",
+      "action": "type",
+      "at": 7.0,
+      "spent": 1.797
+    },
+    {
+      "label": "填写确认密码",
+      "action": "type",
+      "at": 8.8,
+      "spent": 1.797
+    },
+    {
+      "label": "填写租户编码",
+      "action": "type",
+      "at": 10.6,
+      "spent": 1.203
+    },
+    {
+      "label": "勾选同意协议",
+      "action": "click",
+      "at": 11.8,
+      "spent": 0.797
+    },
+    {
+      "label": "点提交注册",
+      "action": "click",
+      "at": 12.6,
+      "spent": 1.0
+    },
+    {
+      "label": "成功提示出现（审核文案）",
+      "action": "assertText",
+      "at": 13.8,
+      "spent": 13.125
+    },
+    {
+      "label": "停住收尾",
+      "action": "hold",
+      "at": 15.6,
+      "spent": 0.0
+    }
+  ],
+  "checks": {
+    "persistentWindow": true,
+    "viewport": "1920x1080",
+    "sessionRelogin": false,
+    "sessionReused": true,
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E05_S01.wav",
+      "played": true,
+      "error": ""
+    },
+    "texts": {
+      "registerTip": "注册成功，请等待管理员审核，即将跳转登录页..."
+    },
+    "offsetSeconds": 0.703,
+    "duration": 26.52,
+    "redirectOk": false,
+    "linkage": false,
+    "sessionSaved": false
+  },
+  "ok": true,
+  "error": null,
+  "mode": "persistent-window",
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

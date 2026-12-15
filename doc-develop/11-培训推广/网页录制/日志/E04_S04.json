@@ -1,0 +1,112 @@
+{
+  "shot": "E04_S04",
+  "role": "teacher",
+  "title": "第4集 4-4 左右分屏：左屏租户端课程管理·课程列表· 卡片右上添",
+  "startedAt": "2026-12-15T16:58:45+08:00",
+  "url": "https://152.136.254.127",
+  "account": "t***4",
+  "targetSeconds": 20.5,
+  "actualTargetSeconds": 20.5,
+  "durationSeconds": 20.32,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\persistent\\page@1c65a337fef5eb8b1539a9c9e095f8c1.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E04_S04.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E04_S04_frame_01_1.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E04_S04_frame_02_10.2s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E04_S04_frame_03_20.0s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 0.75,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "cue 0.0s",
+      "action": "cue",
+      "at": 0.0,
+      "spent": 0.0
+    },
+    {
+      "label": "cue 4.9s",
+      "action": "cue",
+      "at": 4.9,
+      "spent": 0.0
+    },
+    {
+      "label": "人工操作窗口（旁白同步播放）",
+      "action": "hold",
+      "at": 0.0,
+      "spent": 2.0
+    }
+  ],
+  "checks": {
+    "persistentWindow": true,
+    "viewport": "1920x1080",
+    "sessionRelogin": false,
+    "sessionReused": true,
+    "manualMode": true,
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E04_S04.wav",
+      "played": true,
+      "error": ""
+    },
+    "offsetSeconds": 0.75,
+    "duration": 20.32,
+    "redirectOk": false,
+    "linkage": false,
+    "sessionSaved": false
+  },
+  "ok": true,
+  "error": null,
+  "mode": "persistent-window",
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

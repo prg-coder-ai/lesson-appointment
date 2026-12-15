@@ -1,0 +1,106 @@
+{
+  "shot": "E05_S12",
+  "role": "student",
+  "title": "第5集 5-12 收尾卡：金句居中，背景为学生端课程卡片暗化",
+  "startedAt": "2026-12-15T17:07:07+08:00",
+  "url": "https://152.136.254.127",
+  "account": "s***2",
+  "targetSeconds": 10.0,
+  "actualTargetSeconds": 10.0,
+  "durationSeconds": 10.0,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\persistent\\page@882f41c1ac4445ee104848eb87dfada2.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E05_S12.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S12_frame_01_1.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S12_frame_02_5.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S12_frame_03_9.5s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 0.719,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "cue 0.0s",
+      "action": "cue",
+      "at": 0.0,
+      "spent": 0.0
+    },
+    {
+      "label": "人工操作窗口（旁白同步播放）",
+      "action": "hold",
+      "at": 0.0,
+      "spent": 2.016
+    }
+  ],
+  "checks": {
+    "persistentWindow": true,
+    "viewport": "1920x1080",
+    "sessionRelogin": false,
+    "sessionReused": true,
+    "manualMode": true,
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E05_S12.wav",
+      "played": true,
+      "error": ""
+    },
+    "offsetSeconds": 0.719,
+    "duration": 10.0,
+    "redirectOk": false,
+    "linkage": false,
+    "sessionSaved": false
+  },
+  "ok": true,
+  "error": null,
+  "mode": "persistent-window",
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

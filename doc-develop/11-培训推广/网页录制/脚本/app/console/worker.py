@@ -102,6 +102,12 @@ class Worker:
         # [方案A 常驻窗口] 一个 Worker 线程一个窗口会话，跨镜头复用登录态；
         # 只有 shutdown 才关窗口，避免每镜 launch/close。
         self.window = WindowSession()
+        # [常驻窗口的事件循环] 绝不能用 asyncio.run：它每次新建并在结束时关闭 loop，
+        # 而 async_playwright().start() 起的 driver 子进程/connection 绑定在启动那次的
+        # loop 上，loop 一关浏览器就被拆掉，下个任务再用 self.window.context 必然
+        # TargetClosedError: Target page, context or browser has been closed。
+        # 整个 Worker 生命周期共用一个 loop，让窗口真正跨任务常驻。
+        self._aio_loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
 
@@ -118,10 +124,29 @@ class Worker:
         self._tasks.put(None)
 
     # ---------------- 循环 ----------------
+    def _run(self, coro):
+        """在 Worker 唯一的事件循环里跑完协程，绝不关闭 loop。
+
+        所有涉及常驻窗口的异步调用都必须走这里；直接 asyncio.run 会在返回时
+        关掉 loop，导致 driver 连接被拆除、下一镜 TargetClosedError。
+        """
+        if self._aio_loop.is_closed():
+            # 兜底：loop 意外关闭时重建；此时浏览器必然已死，窗口会话一并重置
+            self._aio_loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(self._aio_loop)
+            self.window = WindowSession()
+        return self._aio_loop.run_until_complete(coro)
+
     def _loop(self) -> None:
+        asyncio.set_event_loop(self._aio_loop)
         while True:
             task = self._tasks.get()
             if task is None:
+                try:
+                    if not self._aio_loop.is_closed():
+                        self._aio_loop.close()
+                except Exception:
+                    pass
                 return
             try:
                 self._dispatch(task)
@@ -134,7 +159,7 @@ class Worker:
     def _dispatch(self, task: dict) -> None:
         kind = task.get("kind")
         if kind == "_close_window":
-            asyncio.run(self.window.close())
+            self._run(self.window.close())
             return
         if kind == "record_one":
             self._record_one(task["entry"], task["cred"], task.get("inject"),
@@ -147,11 +172,13 @@ class Worker:
             self._inject(task["entry"], task["cred"], task["template"], task["values"],
                          task.get("confirmed", True))
         elif kind == "manual_run":
-            self._manual_one(task["entry"], task["cred"])
+            self._manual_one(task["entry"], task["cred"], task.get("persistent", True))
         elif kind == "open_login":                    # [手动登录] 开可见窗口停在登录页，人工操作
             self._open_login(task["cred"])
         elif kind == "confirm_login":                 # [手动登录] 校验登录态并登记，后续录制不再登录
             self._confirm_login(task["cred"])
+        elif kind == "relogin":                       # [手动登录] 一键刷新浏览器重新登录
+            self._relogin(task["cred"])
 
     # ---------------- 手动登录（界面显式入口） ----------------
     def _login_notify(self, kind: str, **payload) -> None:
@@ -161,7 +188,7 @@ class Worker:
     def _open_login(self, cred: CredentialState) -> None:
         """开可见常驻窗口并停在登录页；不做任何自动填表，登录交给用户。"""
         try:
-            outcome = asyncio.run(self.window.open_login_page(
+            outcome = self._run(self.window.open_login_page(
                 cred, cfg.pick_screens(), self._login_notify))
         except Exception as exc:
             outcome = {"ok": False, "error": f"{type(exc).__name__}: {exc}", "state": "error"}
@@ -172,12 +199,25 @@ class Worker:
     def _confirm_login(self, cred: CredentialState) -> None:
         """校验用户已登录，登记到窗口会话；后续逐镜录制直接复用，不再登录。"""
         try:
-            outcome = asyncio.run(self.window.confirm_login(cred, self._login_notify))
+            outcome = self._run(self.window.confirm_login(cred, self._login_notify))
         except Exception as exc:
             outcome = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
         self.q.put({"kind": "login_state", "ok": bool(outcome.get("ok")),
                     "state": "confirmed" if outcome.get("ok") else "unconfirmed",
                     "role": cred.role, "error": outcome.get("error", "")})
+
+    def _relogin(self, cred: CredentialState) -> None:
+        """一键重登：关窗清态后重开登录页。返回 state 与 open_login 同口径，
+        额外带 refreshed=True 让界面把提示改成“已刷新、请重新登录”。"""
+        try:
+            outcome = self._run(self.window.relogin(
+                cred, cfg.pick_screens(), self._login_notify))
+        except Exception as exc:
+            outcome = {"ok": False, "error": f"{type(exc).__name__}: {exc}", "state": "error"}
+        self.q.put({"kind": "login_state", "ok": bool(outcome.get("ok")),
+                    "state": outcome.get("state", "error"), "role": cred.role,
+                    "refreshed": bool(outcome.get("refreshed")),
+                    "error": outcome.get("error", "")})
 
     # ---------------- 前置检查 ----------------
     def _precheck(self, entry: ShotEntry, cred: CredentialState, profile) -> tuple[str, str] | None:
@@ -287,24 +327,25 @@ class Worker:
             # 业务镜优先走常驻窗口：整轮只开一个 Edge、只在首次登录，镜头间不退出。
             # 常驻窗口启动失败时回退旧 record()，保证新方案不把录制链路弄瘫。
             if entry.is_login:
-                outcome = asyncio.run(save_session(raw, params, sink))
+                outcome = self._run(save_session(raw, params, sink))
             elif persistent:
                 try:
-                    outcome = asyncio.run(self.window.record_shot(
+                    outcome = self._run(self.window.record_shot(
                         entry, cred, cfg.pick_screens(), sink.post))
                 except LiveWindowError as exc:
                     self.q.put({"kind": "stage", "shot": entry.shot, "elapsed": 0.0,
                                 "text": f"常驻窗口不可用，回退逐镜录制：{exc}"})
-                    outcome = asyncio.run(record(raw, params, sink))
+                    outcome = self._run(record(raw, params, sink))
             else:
-                outcome = asyncio.run(record(raw, params, sink))
+                outcome = self._run(record(raw, params, sink))
         except Exception as exc:
             return self._emit_fail(runtime, FailStage.RECORD,
                                    f"{type(exc).__name__}: {exc}")
 
         return self._apply_outcome(runtime, entry, outcome, raw, inject_ref, inject_summary)
 
-    def _manual_one(self, entry: ShotEntry, cred: CredentialState) -> ShotRuntime:
+    def _manual_one(self, entry: ShotEntry, cred: CredentialState,
+                    persistent: bool = True) -> ShotRuntime:
         """人工镜：开窗 + 播旁白 + 计时录屏，画面由人按节奏操作。
 
         有角色档案（平台/租户/教师/学生）时走真实录屏；公共合成镜没有对应页面，
@@ -396,7 +437,21 @@ class Worker:
                     "text": TEXT["STAGE_MANUAL_PLAY"].format(sec=target)})
         sink = ConsoleSink(self.q, entry.shot)
         try:
-            outcome = asyncio.run(record(run_cfg, params, sink))
+            if persistent:
+                # [免登录] 人工镜同样复用常驻窗口：旧的 record() 会独立开一个
+                # new_context 并读 state/sessions/<role>.json，那份会话可能早已过期，
+                # 而人工镜分支又不做登录态判断，结果就是录到登录界面还判“通过”。
+                # 把 run_cfg/params 传给 record_shot，共用 persistent profile 的登录态。
+                try:
+                    outcome = self._run(self.window.record_shot(
+                        entry, cred, cfg.pick_screens(), sink.post,
+                        raw_override=run_cfg, params_override=params))
+                except LiveWindowError as exc:
+                    self.q.put({"kind": "stage", "shot": entry.shot, "elapsed": 0.0,
+                                "text": f"常驻窗口不可用，人工镜回退逐镜录制：{exc}"})
+                    outcome = self._run(record(run_cfg, params, sink))
+            else:
+                outcome = self._run(record(run_cfg, params, sink))
         except Exception as exc:
             return self._emit_fail(runtime, FailStage.RECORD, f"{type(exc).__name__}: {exc}")
         return self._apply_outcome(runtime, entry, outcome, run_cfg, None, None)
@@ -476,7 +531,7 @@ class Worker:
                     skip_passed: bool, inject_map: dict) -> bool:
         """返回 True 表示已在连续窗口内处理完；False 表示未能启动、调用方回退逐镜。"""
         try:
-            asyncio.run(self._live_run(entries, cred, policy, skip_passed, inject_map))
+            self._run(self._live_run(entries, cred, policy, skip_passed, inject_map))
             return True
         except _LiveStartError as exc:
             self.q.put({"kind": "stage", "shot": entries[0].shot, "elapsed": 0.0,

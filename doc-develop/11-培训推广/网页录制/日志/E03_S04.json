@@ -1,15 +1,14 @@
 {
   "shot": "E03_S04",
-  "role": null,
+  "role": "tenant_admin",
   "title": "第3集 3-4 左侧学生管理重复启用审核·切管理员管理· 卡片右上添",
-  "startedAt": "2026-11-29T21:34:26+08:00",
+  "startedAt": "2026-12-15T16:32:47+08:00",
   "url": "https://152.136.254.127",
   "account": "a***n",
   "targetSeconds": 15.5,
   "actualTargetSeconds": 15.5,
-  "overrun": false,
-  "durationSeconds": 15.52,
-  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E03_S04.webm",
+  "durationSeconds": 15.48,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\persistent\\page@55c04b87f4f81d2d929fd84a6244f58c.webm",
   "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E03_S04.mp4",
   "frames": [
     "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S04_frame_01_6.2s.png",
@@ -18,7 +17,7 @@
   ],
   "viewport": "1920x1080",
   "fps": 25,
-  "offsetSeconds": 1.859,
+  "offsetSeconds": 1.172,
   "screens": {
     "monitors": [
       {
@@ -65,27 +64,151 @@
       1080
     ]
   },
-  "steps": [],
+  "steps": [
+    {
+      "label": "准备一位待审核学生（后台注册，不改画面）",
+      "action": "fetch",
+      "at": 0.4,
+      "spent": 0.11
+    },
+    {
+      "label": "定位学生管理",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 0.938
+    },
+    {
+      "label": "打开学生管理",
+      "action": "click",
+      "at": 1.8,
+      "spent": 0.047
+    },
+    {
+      "label": "等待学生列表",
+      "action": "waitVisible",
+      "at": 2.4,
+      "spent": 0.047
+    },
+    {
+      "label": "按本次账号过滤",
+      "action": "type",
+      "at": 2.6,
+      "spent": 1.5
+    },
+    {
+      "label": "状态筛待审核",
+      "action": "selectReal",
+      "at": 4.6,
+      "spent": 0.047
+    },
+    {
+      "label": "点搜索应用筛选",
+      "action": "clickFirst",
+      "at": 5.0,
+      "spent": 0.031
+    },
+    {
+      "label": "等本次待审学生出现",
+      "action": "waitVisible",
+      "at": 5.4,
+      "spent": 0.016
+    },
+    {
+      "label": "待审核行操作列",
+      "action": "hover",
+      "at": 5.8,
+      "spent": 1.062
+    },
+    {
+      "label": "启用学生审核",
+      "action": "click",
+      "at": 6.2,
+      "spent": 0.219
+    },
+    {
+      "label": "学生列表",
+      "action": "hover",
+      "at": 6.8,
+      "spent": 1.469
+    },
+    {
+      "label": "切管理员管理",
+      "action": "click",
+      "at": 7.2,
+      "spent": 0.328
+    },
+    {
+      "label": "等待管理员列表",
+      "action": "waitVisible",
+      "at": 8.0,
+      "spent": 0.0
+    },
+    {
+      "label": "点添加管理员",
+      "action": "clickFirst",
+      "at": 8.4,
+      "spent": 0.141
+    },
+    {
+      "label": "等待添加弹窗",
+      "action": "waitVisible",
+      "at": 9.0,
+      "spent": 0.0
+    },
+    {
+      "label": "角色只读行",
+      "action": "hover",
+      "at": 9.4,
+      "spent": 1.235
+    },
+    {
+      "label": "初始密码行",
+      "action": "hover",
+      "at": 10.4,
+      "spent": 0.906
+    },
+    {
+      "label": "取消不收尾",
+      "action": "click",
+      "at": 11.4,
+      "spent": 0.265
+    },
+    {
+      "label": "管理员列表收尾",
+      "action": "hover",
+      "at": 12.2,
+      "spent": 2.297
+    }
+  ],
   "checks": {
+    "persistentWindow": true,
     "viewport": "1920x1080",
+    "sessionRelogin": false,
+    "sessionReused": true,
     "narration": {
       "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E03_S04.wav",
       "played": true,
       "error": ""
     },
-    "sessionReused": true,
-    "sessionRelogin": false,
-    "sessionSaved": false,
-    "duration": 15.52,
-    "offsetSeconds": 1.859,
+    "fetch": [
+      {
+        "label": "准备一位待审核学生（后台注册，不改画面）",
+        "url": "/api/v1/user/register",
+        "status": 200,
+        "body": "{\"code\":200,\"message\":\"注册成功，请等待管理员审核\",\"data\":{\"role\":\"student\",\"tenantCode\":\"demo\",\"userId\":\"8ad7d622116146f196b2c71eccc1afa0\",\"account\":\"seed_s_1215163223\",\"status\":\"pending\"}}"
+      }
+    ],
+    "offsetSeconds": 1.172,
+    "duration": 15.48,
     "redirectOk": false,
     "linkage": false,
-    "overrun": false
+    "sessionSaved": false
   },
-  "ok": false,
-  "error": "TargetClosedError: Page.evaluate: Target page, context or browser has been closed",
-  "failStage": "录制",
-  "failReason": "TargetClosedError: Page.evaluate: Target page, context or browser has been closed",
+  "ok": true,
+  "error": null,
+  "mode": "persistent-window",
+  "failStage": null,
+  "failReason": "",
   "injectRef": null,
   "injected": false,
   "injectNote": "本次未注入"

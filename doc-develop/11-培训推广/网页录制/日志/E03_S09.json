@@ -1,24 +1,23 @@
 {
   "shot": "E03_S09",
-  "role": null,
+  "role": "tenant_admin",
   "title": "第3集 3-9 左侧预订审核· 状态下拉预定待确认· 行操作确认占座",
-  "startedAt": "2026-11-29T20:07:03+08:00",
+  "startedAt": "2026-12-15T16:35:37+08:00",
   "url": "https://152.136.254.127",
   "account": "a***n",
   "targetSeconds": 28.0,
   "actualTargetSeconds": 28.0,
-  "overrun": false,
-  "durationSeconds": 28.0,
-  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E03_S09.webm",
+  "durationSeconds": 27.96,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\persistent\\page@cb91910a36fc528a0aa59b2731c5e81f.webm",
   "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E03_S09.mp4",
   "frames": [
-    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S09_frame_01_5.4s.png",
-    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S09_frame_02_13.0s.png",
-    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S09_frame_03_20.6s.png"
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S09_frame_01_2.8s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S09_frame_02_4.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S09_frame_03_6.6s.png"
   ],
   "viewport": "1920x1080",
   "fps": 25,
-  "offsetSeconds": 2.078,
+  "offsetSeconds": 1.25,
   "screens": {
     "monitors": [
       {
@@ -70,57 +69,180 @@
       "label": "定位预订审核",
       "action": "hover",
       "at": 0.6,
-      "spent": 2.5
+      "spent": 0.969
     },
     {
       "label": "打开预订审核",
       "action": "click",
       "at": 1.8,
-      "spent": 0.219
+      "spent": 0.062
     },
     {
       "label": "等待预订审核页",
       "action": "waitVisible",
-      "at": 2.7,
-      "spent": 0.015
+      "at": 2.4,
+      "spent": 0.063
+    },
+    {
+      "label": "状态选预定已确认",
+      "action": "selectReal",
+      "at": 2.8,
+      "spent": 0.031
+    },
+    {
+      "label": "点搜索",
+      "action": "clickFirst",
+      "at": 3.2,
+      "spent": 0.047
+    },
+    {
+      "label": "等待已确认预订行",
+      "action": "waitVisible",
+      "at": 3.6,
+      "spent": 0.062
+    },
+    {
+      "label": "已确认行",
+      "action": "hover",
+      "at": 4.0,
+      "spent": 1.25
+    },
+    {
+      "label": "撤回为待确认（直接生效）",
+      "action": "click",
+      "at": 4.4,
+      "spent": 0.156
     },
     {
       "label": "状态选预定待确认",
       "action": "selectReal",
-      "at": 2.8,
-      "spent": 0.25
+      "at": 5.0,
+      "spent": 0.016
+    },
+    {
+      "label": "点搜索",
+      "action": "clickFirst",
+      "at": 5.4,
+      "spent": 0.312
+    },
+    {
+      "label": "等待待确认行",
+      "action": "waitVisible",
+      "at": 5.8,
+      "spent": 0.016
     },
     {
       "label": "待确认行",
       "action": "hover",
-      "at": 3.6,
-      "spent": 1.985
+      "at": 6.2,
+      "spent": 1.11
+    },
+    {
+      "label": "确认占座（直接生效）",
+      "action": "click",
+      "at": 6.6,
+      "spent": 0.218
+    },
+    {
+      "label": "预订列表已刷新",
+      "action": "hover",
+      "at": 7.2,
+      "spent": 1.344
+    },
+    {
+      "label": "状态选预定已确认",
+      "action": "selectReal",
+      "at": 7.6,
+      "spent": 0.141
+    },
+    {
+      "label": "点搜索",
+      "action": "clickFirst",
+      "at": 8.0,
+      "spent": 0.125
+    },
+    {
+      "label": "等待已确认行",
+      "action": "waitVisible",
+      "at": 8.4,
+      "spent": 1.015
+    },
+    {
+      "label": "已确认行",
+      "action": "hover",
+      "at": 8.8,
+      "spent": 0.953
+    },
+    {
+      "label": "取消按钮（只看不点）",
+      "action": "hover",
+      "at": 9.2,
+      "spent": 1.0
+    },
+    {
+      "label": "状态选取消待确认",
+      "action": "selectReal",
+      "at": 9.6,
+      "spent": 0.157
+    },
+    {
+      "label": "点搜索",
+      "action": "clickFirst",
+      "at": 10.0,
+      "spent": 0.078
+    },
+    {
+      "label": "取消待确认列表",
+      "action": "hover",
+      "at": 10.4,
+      "spent": 1.406
+    },
+    {
+      "label": "状态选候补",
+      "action": "selectReal",
+      "at": 10.8,
+      "spent": 0.047
+    },
+    {
+      "label": "点搜索",
+      "action": "clickFirst",
+      "at": 11.2,
+      "spent": 0.203
+    },
+    {
+      "label": "候补列表",
+      "action": "hover",
+      "at": 11.6,
+      "spent": 1.297
+    },
+    {
+      "label": "状态下拉收尾",
+      "action": "hover",
+      "at": 12.0,
+      "spent": 1.719
     }
   ],
   "checks": {
+    "persistentWindow": true,
     "viewport": "1920x1080",
+    "sessionRelogin": false,
+    "sessionReused": true,
     "narration": {
       "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E03_S09.wav",
       "played": true,
       "error": ""
     },
-    "dialogs": [
-      ""
-    ],
-    "dialogText": "",
-    "sessionReused": true,
-    "sessionRelogin": false,
-    "sessionSaved": true,
-    "duration": 28.0,
-    "offsetSeconds": 2.078,
+    "offsetSeconds": 1.25,
+    "duration": 27.96,
     "redirectOk": false,
     "linkage": false,
-    "overrun": false
+    "sessionSaved": false
   },
-  "ok": false,
-  "error": "RuntimeError: 未等到浏览器确认框：#pending-reservations tr button",
-  "failStage": "录制",
-  "failReason": "RuntimeError: 未等到浏览器确认框：#pending-reservations tr button",
+  "ok": true,
+  "error": null,
+  "mode": "persistent-window",
+  "failStage": null,
+  "failReason": "",
   "injectRef": null,
   "injected": false,
   "injectNote": "本次未注入"

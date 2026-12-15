@@ -1,0 +1,112 @@
+{
+  "shot": "E04_S05",
+  "role": "teacher",
+  "title": "第4集 4-5 左屏租户端课程排期· 表单填时区、时间段、重复规则·",
+  "startedAt": "2026-12-15T16:57:59+08:00",
+  "url": "https://152.136.254.127",
+  "account": "t***4",
+  "targetSeconds": 21.5,
+  "actualTargetSeconds": 21.5,
+  "durationSeconds": 21.52,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\persistent\\page@b1a9af10a32031fcdf0b5866b7e43658.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E04_S05.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E04_S05_frame_01_1.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E04_S05_frame_02_10.8s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E04_S05_frame_03_21.0s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 0.703,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "cue 0.0s",
+      "action": "cue",
+      "at": 0.0,
+      "spent": 0.0
+    },
+    {
+      "label": "cue 3.5s",
+      "action": "cue",
+      "at": 3.5,
+      "spent": 0.0
+    },
+    {
+      "label": "人工操作窗口（旁白同步播放）",
+      "action": "hold",
+      "at": 0.0,
+      "spent": 2.063
+    }
+  ],
+  "checks": {
+    "persistentWindow": true,
+    "viewport": "1920x1080",
+    "sessionRelogin": false,
+    "sessionReused": true,
+    "manualMode": true,
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E04_S05.wav",
+      "played": true,
+      "error": ""
+    },
+    "offsetSeconds": 0.703,
+    "duration": 21.52,
+    "redirectOk": false,
+    "linkage": false,
+    "sessionSaved": false
+  },
+  "ok": true,
+  "error": null,
+  "mode": "persistent-window",
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

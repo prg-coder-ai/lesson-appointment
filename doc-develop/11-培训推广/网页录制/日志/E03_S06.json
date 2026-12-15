@@ -1,24 +1,23 @@
 {
   "shot": "E03_S06",
-  "role": null,
+  "role": "tenant_admin",
   "title": "第3集 3-6 左侧课程管理·课程列表· 筛选状态选待审核· 行操作",
-  "startedAt": "2026-11-29T20:04:19+08:00",
+  "startedAt": "2026-12-15T16:33:30+08:00",
   "url": "https://152.136.254.127",
   "account": "a***n",
   "targetSeconds": 24.0,
   "actualTargetSeconds": 24.0,
-  "overrun": false,
   "durationSeconds": 24.0,
-  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E03_S06.webm",
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\persistent\\page@ae10a1bf8348b631e6b73d013731f79f.webm",
   "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E03_S06.mp4",
   "frames": [
-    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S06_frame_01_4.8s.png",
-    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S06_frame_02_11.0s.png",
-    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S06_frame_03_17.6s.png"
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S06_frame_01_2.8s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S06_frame_02_5.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S06_frame_03_8.0s.png"
   ],
   "viewport": "1920x1080",
   "fps": 25,
-  "offsetSeconds": 2.063,
+  "offsetSeconds": 1.156,
   "screens": {
     "monitors": [
       {
@@ -70,53 +69,144 @@
       "label": "定位课程列表",
       "action": "hover",
       "at": 0.6,
-      "spent": 1.328
+      "spent": 0.86
     },
     {
       "label": "打开课程列表",
       "action": "click",
-      "at": 1.8,
-      "spent": 0.656
+      "at": 1.6,
+      "spent": 0.109
     },
     {
       "label": "等待课程表",
       "action": "waitVisible",
-      "at": 2.7,
-      "spent": 0.016
+      "at": 2.2,
+      "spent": 0.0
     },
     {
-      "label": "状态选待审核",
-      "action": "selectReal",
-      "at": 2.8,
-      "spent": 0.797
-    },
-    {
-      "label": "待审核课程行",
+      "label": "第一门有效课程",
       "action": "hover",
-      "at": 3.6,
-      "spent": 1.406
+      "at": 2.5,
+      "spent": 1.0
+    },
+    {
+      "label": "先冻结第一门课（直接生效）",
+      "action": "click",
+      "at": 2.8,
+      "spent": 0.203
+    },
+    {
+      "label": "冻结后课程表",
+      "action": "hover",
+      "at": 3.4,
+      "spent": 1.031
+    },
+    {
+      "label": "状态筛冻结（pending）",
+      "action": "selectReal",
+      "at": 3.8,
+      "spent": 0.141
+    },
+    {
+      "label": "点搜索应用筛选",
+      "action": "clickFirst",
+      "at": 4.2,
+      "spent": 0.203
+    },
+    {
+      "label": "等冻结课程行",
+      "action": "waitVisible",
+      "at": 4.6,
+      "spent": 0.14
+    },
+    {
+      "label": "冻结课程行",
+      "action": "hover",
+      "at": 5.0,
+      "spent": 1.282
+    },
+    {
+      "label": "启用课程",
+      "action": "click",
+      "at": 5.4,
+      "spent": 0.156
+    },
+    {
+      "label": "课程表已刷新",
+      "action": "hover",
+      "at": 6.0,
+      "spent": 1.187
+    },
+    {
+      "label": "状态筛有效",
+      "action": "selectReal",
+      "at": 6.4,
+      "spent": 0.094
+    },
+    {
+      "label": "点搜索",
+      "action": "clickFirst",
+      "at": 6.8,
+      "spent": 0.11
+    },
+    {
+      "label": "等有效课程行",
+      "action": "waitVisible",
+      "at": 7.2,
+      "spent": 0.015
+    },
+    {
+      "label": "有效课程行",
+      "action": "hover",
+      "at": 7.6,
+      "spent": 1.203
+    },
+    {
+      "label": "修改按钮（只看不点）",
+      "action": "hover",
+      "at": 8.0,
+      "spent": 0.969
+    },
+    {
+      "label": "恢复全部筛选",
+      "action": "selectReal",
+      "at": 8.8,
+      "spent": 0.141
+    },
+    {
+      "label": "点搜索收尾",
+      "action": "clickFirst",
+      "at": 9.2,
+      "spent": 0.172
+    },
+    {
+      "label": "课程表收尾",
+      "action": "hover",
+      "at": 9.6,
+      "spent": 2.437
     }
   ],
   "checks": {
+    "persistentWindow": true,
     "viewport": "1920x1080",
+    "sessionRelogin": false,
+    "sessionReused": true,
     "narration": {
       "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E03_S06.wav",
       "played": true,
       "error": ""
     },
-    "sessionReused": true,
-    "sessionRelogin": false,
-    "sessionSaved": true,
+    "offsetSeconds": 1.156,
     "duration": 24.0,
-    "offsetSeconds": 2.063,
     "redirectOk": false,
     "linkage": false,
-    "overrun": false
+    "sessionSaved": false
   },
-  "ok": false,
-  "error": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#course-table-body tr button\").filter(has_text=\"启用\")\n",
-  "failStage": "录制",
-  "failReason": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#course-table-body tr button\").filter(has_text=\"启用\")\n",
+  "ok": true,
+  "error": null,
+  "mode": "persistent-window",
+  "failStage": null,
+  "failReason": "",
   "injectRef": null,
   "injected": false,
   "injectNote": "本次未注入"

@@ -704,7 +704,7 @@ async def record(cfg: dict, params: dict, panel: Panel | None) -> dict:
     check_only = bool(params.get("checkOnly"))
     view_w, view_h = config.record_size(screens)
     bx, by, bw, bh = screens["browser"]
-    role_session = cfg.get("session")
+    role_session = cfg.get("session") or params.get("role")
     stored = session_file(role_session) if role_session else None
     use_session = bool(stored and stored.exists())
 
@@ -742,10 +742,23 @@ async def record(cfg: dict, params: dict, panel: Panel | None) -> dict:
         session_relogin = False
         if cfg.get("manualMode"):
             # 人工镜：不跑动作表，只负责“开窗 + 播旁白 + 计时 + 录屏”，
-            # 具体操作由人按旁白节奏在 Edge 窗口里完成；登录态不做判断
+            # 具体操作由人按旁白节奏在 Edge 窗口里完成。
             entry_url = params.get("entryUrl") or params["url"]
             notify("step", text=f"人工镜：打开 {entry_url}，可自行操作")
             await page.goto(entry_url, wait_until="domcontentloaded", timeout=60000)
+            # 回退链路（常驻窗口不可用时）读的是会话文件，可能已过期。
+            # 人工镜没有动作表、停在登录页也不会自己报错，会把登录界面录进成片，
+            # 所以这里只在这种极端情况补一次静默续登，再重进入口页。
+            if await login_form_visible(page) and not cfg.get("noRelogin"):
+                if params.get("account") and params.get("password"):
+                    notify("step", text="人工镜会话过期，用已填凭证静默续登一次…")
+                    await fill_login(
+                        page, params.get("role") or (role_session or ""),
+                        params.get("account", ""), params.get("password", ""),
+                        params.get("tenantCode", ""),
+                    )
+                    session_relogin = True
+                    await page.goto(entry_url, wait_until="domcontentloaded", timeout=60000)
         elif use_session:
             entry_url = params.get("entryUrl") or params["url"]
             notify("step", text="复用已有登录态，直接打开工作台…")

@@ -1,0 +1,159 @@
+{
+  "shot": "E05_S09",
+  "role": "student",
+  "title": "第5集 5-9 状态-操作矩阵：待确认行点撤销·候补行点撤销候补·预",
+  "startedAt": "2026-12-15T21:20:13+08:00",
+  "url": "https://152.136.254.127",
+  "account": "s***1",
+  "targetSeconds": 38.0,
+  "actualTargetSeconds": 38.0,
+  "durationSeconds": 37.96,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\persistent\\page@a1b15594912ee9d51dc9377681c4a110.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E05_S09.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S09_frame_01_6.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S09_frame_02_18.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S09_frame_03_28.0s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 1.063,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位我的预订",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 1.203
+    },
+    {
+      "label": "打开我的预订",
+      "action": "click",
+      "at": 1.8,
+      "spent": 0.782
+    },
+    {
+      "label": "等待我的预订",
+      "action": "waitVisible",
+      "at": 2.7,
+      "spent": 0.047
+    },
+    {
+      "label": "我的预订首张卡片",
+      "action": "hover",
+      "at": 2.8,
+      "spent": 1.281
+    },
+    {
+      "label": "待确认行撤销",
+      "action": "click",
+      "at": 3.0,
+      "spent": 0.531
+    },
+    {
+      "label": "候补行撤销候补",
+      "action": "click",
+      "at": 4.6,
+      "spent": 1.594
+    },
+    {
+      "label": "已确认行取消预订",
+      "action": "click",
+      "at": 6.2,
+      "spent": 1.812
+    },
+    {
+      "label": "取消待确认行撤销",
+      "action": "click",
+      "at": 8.0,
+      "spent": 1.61
+    },
+    {
+      "label": "已取消行重新申请",
+      "action": "clickFirst",
+      "at": 9.6,
+      "spent": 1.39
+    },
+    {
+      "label": "删除预定确认",
+      "action": "click",
+      "at": 11.0,
+      "spent": 1.782
+    },
+    {
+      "label": "矩阵收尾",
+      "action": "hover",
+      "at": 12.8,
+      "spent": 5.203
+    }
+  ],
+  "checks": {
+    "persistentWindow": true,
+    "viewport": "1920x1080",
+    "sessionRelogin": false,
+    "sessionReused": true,
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E05_S09.wav",
+      "played": true,
+      "error": ""
+    },
+    "offsetSeconds": 1.063,
+    "duration": 37.96,
+    "redirectOk": false,
+    "linkage": false,
+    "sessionSaved": false
+  },
+  "ok": true,
+  "error": null,
+  "mode": "persistent-window",
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

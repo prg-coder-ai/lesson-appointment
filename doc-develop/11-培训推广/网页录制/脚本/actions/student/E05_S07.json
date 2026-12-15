@@ -1,18 +1,18 @@
 {
   "shot": "E05_S07",
-  "title": "第5集 5-7 满额课程下按钮组第 3 个候补预订显示（默认隐藏）·",
+  "title": "第5集 5-7 满额课程下按钮组第 3 个候补预订显示 · 候补预订",
   "shotNo": "5-7",
   "recordMode": "auto",
-  "scene": "满额课程下按钮组第 3 个「候补预订」显示（默认隐藏）→ 点击 → 提示\"候补成功，请等待管理员确认\"；镜头回「我的预订」，该条状态显示\"候补\"",
+  "scene": "录制前先跑 prepare_full_schedule.py 造满额：造一条首课次在未来、席位=占位数=1、student1 无预订的临时排期（下拉第 1 条）。①选课程与排期→剩余席位显示「满额」、按钮组第 3 个「候补预订」出现；②点「预定课程」→提示\"该排期名额已满，可候补\"；③点「候补预订」→提示\"候补成功，请等待管理员确认\"；④回「我的预订」，该条状态显示\"候补\"",
   "narrationSeconds": 10.0,
   "targetSeconds": 21.0,
   "session": "student",
   "entry": "student.home",
   "readySelector": "#dynamic-content-center",
   "frameTimes": [
-    3.4,
+    6.6,
     9.6,
-    14.4
+    16.0
   ],
   "timeline": [
     {
@@ -20,76 +20,160 @@
       "action": "hover",
       "label": "定位课程预约",
       "selector": "div.menu-item[key=\"booking\"]",
-      "until": 1.7999999999999998
+      "until": 1.8
     },
     {
-      "at": 1.7999999999999998,
+      "at": 1.8,
       "action": "click",
       "label": "打开课程预约",
       "selector": "div.menu-item[key=\"booking\"]",
-      "until": 2.5999999999999996
+      "until": 2.6
     },
     {
-      "at": 2.6999999999999997,
+      "at": 2.6,
       "action": "waitVisible",
-      "label": "等待预约页",
-      "selector": "#previewBtn",
+      "label": "等待课程卡片",
+      "selector": "#courseCardList .course-card",
       "timeout": 20000
     },
     {
-      "at": 2.8,
+      "at": 3.0,
       "action": "click",
-      "label": "预览排期",
-      "selector": "#previewBtn",
-      "until": 3.5999999999999996
+      "label": "选英语-B2初级-小班课-1（课程卡 2）",
+      "selector": "#courseCardList .course-card",
+      "until": 4.2,
+      "index": 1
     },
     {
-      "at": 3.6999999999999997,
-      "action": "waitVisible",
-      "label": "等待课次与按钮组",
-      "selector": "#waitBtn",
-      "timeout": 20000
-    },
-    {
-      "at": 3.8,
+      "at": 4.2,
       "action": "hover",
-      "label": "候补预订按钮",
-      "selector": "#waitBtn",
-      "until": 4.4
+      "label": "排期下拉",
+      "selector": "#scheduleSelect",
+      "until": 4.6
     },
     {
-      "at": 4.4,
-      "action": "click",
-      "label": "候补预订",
-      "selector": "#waitBtn",
-      "optional": true,
-      "until": 5.6
+      "at": 4.6,
+      "action": "selectOverlay",
+      "label": "选满额排期（下拉第 1 条）",
+      "selector": "#scheduleSelect",
+      "until": 6.2,
+      "selectIndex": 1,
+      "index": 1,
+      "items": [
+        "请选择课程排期",
+        "演示满额候补排期（临时） · 满额",
+        "英语-B2初级-小班课-1 · 周一 · 02:00"
+      ],
+      "hold": 1.4,
+      "settle": 0.6
     },
     {
-      "at": 5.6,
-      "action": "clickDialog",
-      "label": "候补成功提示",
+      "at": 6.4,
+      "action": "waitVisible",
+      "label": "候补预订按钮出现（满额）",
       "selector": "#waitBtn",
-      "accept": true,
-      "waitSeconds": 6,
-      "require": false,
-      "optional": true,
-      "until": 7.0
+      "timeout": 15000
     },
     {
       "at": 7.0,
-      "action": "click",
-      "label": "回我的预订",
-      "selector": "#refreshBtn",
-      "optional": true,
-      "until": 8.2
+      "action": "hover",
+      "label": "按钮组第 3 个：候补预订",
+      "selector": "#waitBtn",
+      "until": 7.8
     },
     {
-      "at": 8.2,
+      "at": 7.8,
+      "action": "assertText",
+      "label": "剩余席位显示满额",
+      "selector": "#quotaText",
+      "expect": "已满",
+      "timeout": 6000
+    },
+    {
+      "at": 8.6,
+      "action": "click",
+      "label": "点预定课程",
+      "selector": "#bookBtn",
+      "until": 9.4
+    },
+    {
+      "at": 9.4,
+      "action": "assertText",
+      "label": "提示名额已满可候补",
+      "selector": "#mf-toast",
+      "expect": "该排期名额已满，可候补",
+      "timeout": 4000
+    },
+    {
+      "at": 10.4,
       "action": "hover",
-      "label": "候补状态行",
+      "label": "回到候补预订按钮",
+      "selector": "#waitBtn",
+      "until": 11.2
+    },
+    {
+      "at": 11.2,
+      "action": "click",
+      "label": "点候补预订",
+      "selector": "#waitBtn",
+      "until": 12.2
+    },
+    {
+      "at": 12.2,
+      "action": "assertText",
+      "label": "提示候补成功",
+      "selector": "#mf-toast",
+      "expect": "候补成功，请等待管理员确认",
+      "timeout": 4000
+    },
+    {
+      "at": 13.4,
+      "action": "click",
+      "label": "回我的预订",
+      "selector": "div.menu-item[key=\"my_booking\"]",
+      "until": 14.4
+    },
+    {
+      "at": 14.4,
+      "action": "waitVisible",
+      "label": "等待我的预订",
       "selector": "#my-bookings",
-      "until": 11.6
+      "timeout": 15000
+    },
+    {
+      "at": 15.2,
+      "action": "hover",
+      "label": "候补状态卡片",
+      "selector": "#my-bookings .course-card",
+      "until": 17.0
+    },
+    {
+      "at": 17.0,
+      "action": "assertText",
+      "label": "该条状态显示候补",
+      "selector": "#my-bookings",
+      "expect": "候补",
+      "timeout": 6000
+    },
+    {
+      "at": 18.0,
+      "action": "scrollTo",
+      "label": "定位候补卡片",
+      "selector": "#my-bookings .course-card",
+      "settle": 0.3
+    },
+    {
+      "at": 19.0,
+      "action": "hover",
+      "label": "候补记录",
+      "selector": "#my-bookings .course-card",
+      "until": 21.0
     }
-  ]
+  ],
+  "prepare": {
+    "script": "prepare_full_schedule.py",
+    "courseId": "670f913ba7cd4c62873e7863d31c8bc7",
+    "tempScheduleName": "演示满额候补排期（临时）",
+    "note": "录制前运行一次（幂等）；候补按钮需 availableSites<=占位预订数 且 当前学生无有效预订；旧排期首课次已过，后端拒绝候补，故必须用未来排期"
+  }
 }

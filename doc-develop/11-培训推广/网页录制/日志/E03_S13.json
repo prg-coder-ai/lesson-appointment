@@ -1,24 +1,23 @@
 {
   "shot": "E03_S13",
-  "role": null,
+  "role": "tenant_admin",
   "title": "第3集 3-13 左侧系统维护·审计日志跳 ·筛选操作、资源、结果、日",
-  "startedAt": "2026-11-29T20:11:43+08:00",
+  "startedAt": "2026-12-15T16:36:02+08:00",
   "url": "https://152.136.254.127",
   "account": "a***n",
   "targetSeconds": 13.0,
   "actualTargetSeconds": 13.0,
-  "overrun": false,
-  "durationSeconds": 13.0,
-  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E03_S13.webm",
+  "durationSeconds": 12.96,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\persistent\\page@3ad97b8c6ca0d640541c1a6e87a196ad.webm",
   "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E03_S13.mp4",
   "frames": [
-    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S13_frame_01_3.0s.png",
-    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S13_frame_02_7.4s.png",
-    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S13_frame_03_10.6s.png"
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S13_frame_01_2.8s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S13_frame_02_4.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S13_frame_03_5.8s.png"
   ],
   "viewport": "1920x1080",
   "fps": 25,
-  "offsetSeconds": 1.594,
+  "offsetSeconds": 1.062,
   "screens": {
     "monitors": [
       {
@@ -70,53 +69,105 @@
       "label": "等待审计日志表",
       "action": "waitVisible",
       "at": 0.8,
-      "spent": 0.016
+      "spent": 0.0
+    },
+    {
+      "label": "结果筛选成功",
+      "action": "selectReal",
+      "at": 1.4,
+      "spent": 0.032
     },
     {
       "label": "结果筛选",
-      "action": "selectReal",
-      "at": 1.4,
-      "spent": 1.015
-    },
-    {
-      "label": "用户ID筛选",
-      "action": "type",
-      "at": 2.4,
-      "spent": 1.0
+      "action": "hover",
+      "at": 2.2,
+      "spent": 0.672
     },
     {
       "label": "查询",
       "action": "clickFirst",
-      "at": 3.4,
-      "spent": 1.0
+      "at": 2.8,
+      "spent": 0.297
+    },
+    {
+      "label": "等待日志行",
+      "action": "waitVisible",
+      "at": 3.2,
+      "spent": 0.016
     },
     {
       "label": "日志行详情列",
       "action": "hover",
-      "at": 4.4,
-      "spent": 1.219
+      "at": 3.6,
+      "spent": 1.203
+    },
+    {
+      "label": "查看详情（详情列是 a 不是 button）",
+      "action": "clickFirst",
+      "at": 4.0,
+      "spent": 0.25
+    },
+    {
+      "label": "等待详情面板",
+      "action": "waitVisible",
+      "at": 4.6,
+      "spent": 0.234
+    },
+    {
+      "label": "详情内容",
+      "action": "assertText",
+      "at": 5.2,
+      "spent": 0.047
+    },
+    {
+      "label": "关闭详情",
+      "action": "clickFirst",
+      "at": 5.8,
+      "spent": 0.016
+    },
+    {
+      "label": "等待详情面板关闭",
+      "action": "waitHidden",
+      "at": 6.4,
+      "spent": 0.016
+    },
+    {
+      "label": "日志表收尾",
+      "action": "hover",
+      "at": 6.8,
+      "spent": 0.828
+    },
+    {
+      "label": "结果筛选收尾",
+      "action": "hover",
+      "at": 7.4,
+      "spent": 1.375
     }
   ],
   "checks": {
+    "persistentWindow": true,
     "viewport": "1920x1080",
+    "sessionRelogin": false,
+    "sessionReused": true,
     "narration": {
       "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E03_S13.wav",
       "played": true,
       "error": ""
     },
-    "sessionReused": true,
-    "sessionRelogin": false,
-    "sessionSaved": true,
-    "duration": 13.0,
-    "offsetSeconds": 1.594,
+    "texts": {
+      "#audit-detail-content": "操作时间：2026-12-15 16:32:30\n操作人：- (e4f95f33232d4243b922f35f2ca3d3de)\n角色：admin\n操作类型：用户审核 (USER_APPROVE)\n资源：user : 8ad7d622116146f196b2c71eccc1afa0\n方法：com.reservation.controller.UserController.updateStatus\n请求：POST /api/v1/user/updateStatus\nIP：120.244.222.56\nUser-Agent：Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/111.0.0.0 Safari/537.36 Edg/111.0.1661.54\n结果：success\n耗时：9ms\n请求参数：\n{\"user\":\"{\\\"tenantId\\\":null,\\\"tenantCode\\\":null,\\\"userId\\\":\\\"8ad7d622116146f196b2c71eccc1afa0\\\",\\\"account\\\":null,\\\"phone\\\":null,\\\"email\\\":null,\\\"password\\\":null,\\\"role\\\":null,\\\"wxOpenid\\\":null,\\\"learnGoal\\\":null,\\\"languageLevel\\\":null,\\\"name\\\":null,\\\"qualification\\\":null,\\\"languageType\\\":null,\\\"status\\\":\\\"active\\\",\\\"orgName\\\":null,\\\"lastActiveTime\\\":null,\\\"createTime\\\":null,\\\"updateTime\\\":null}\",\"token\":\"\\\"Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJlNGY5NWYzMzIzMmQ0MjQzYjkyMmYzNWYyY2EzZDNkZSIsInJvbGUiOiJhZG1pbiIsInRlbmFudElkIjoxOCwidHlwZSI6ImFjY2VzcyIsImlhdCI6MTc5NzMyMzQ3NSwiZXhwIjoxNzk3MzI3MDc1fQ.06PCQ7d4XRjAzXoU8mKfMIXR56oR1grMd_9wEQnqgCuGN4Z2zl414MjaMOzk9YIF60TEAbU7YS4w4FR3B8bfxg\\\"\"}"
+    },
+    "offsetSeconds": 1.062,
+    "duration": 12.96,
     "redirectOk": false,
     "linkage": false,
-    "overrun": false
+    "sessionSaved": false
   },
-  "ok": false,
-  "error": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#audit-tbody tr button\").filter(has_text=\"查看\").first\n",
-  "failStage": "录制",
-  "failReason": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#audit-tbody tr button\").filter(has_text=\"查看\").first\n",
+  "ok": true,
+  "error": null,
+  "mode": "persistent-window",
+  "failStage": null,
+  "failReason": "",
   "injectRef": null,
   "injected": false,
   "injectNote": "本次未注入"

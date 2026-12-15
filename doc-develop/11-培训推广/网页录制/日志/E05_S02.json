@@ -1,0 +1,200 @@
+{
+  "shot": "E05_S02",
+  "role": "student",
+  "title": "第5集 5-2 特写注册成功后的审核提示条·再切登录页，用未审核账号",
+  "startedAt": "2026-12-15T21:17:08+08:00",
+  "url": "https://152.136.254.127",
+  "account": "s***1",
+  "targetSeconds": 15.0,
+  "actualTargetSeconds": 15.0,
+  "durationSeconds": 14.96,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\persistent\\page@765758fe7ecaf57122b7962db1f240d9.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E05_S02.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S02_frame_01_3.8s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S02_frame_02_8.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E05_S02_frame_03_12.6s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 0.578,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "打开注册弹窗",
+      "action": "click",
+      "at": 0.8,
+      "spent": 0.782
+    },
+    {
+      "label": "等待注册弹窗",
+      "action": "waitVisible",
+      "at": 1.6,
+      "spent": 0.219
+    },
+    {
+      "label": "身份选学生",
+      "action": "selectReal",
+      "at": 2.2,
+      "spent": 1.0
+    },
+    {
+      "label": "填账号",
+      "action": "type",
+      "at": 3.2,
+      "spent": 1.687
+    },
+    {
+      "label": "填姓名",
+      "action": "type",
+      "at": 4.4,
+      "spent": 0.829
+    },
+    {
+      "label": "填密码",
+      "action": "type",
+      "at": 5.4,
+      "spent": 1.578
+    },
+    {
+      "label": "填确认密码",
+      "action": "type",
+      "at": 6.4,
+      "spent": 1.656
+    },
+    {
+      "label": "填租户编码",
+      "action": "type",
+      "at": 7.4,
+      "spent": 0.891
+    },
+    {
+      "label": "勾选协议",
+      "action": "click",
+      "at": 8.2,
+      "spent": 0.015
+    },
+    {
+      "label": "提交注册",
+      "action": "click",
+      "at": 8.8,
+      "spent": 0.344
+    },
+    {
+      "label": "审核提示条",
+      "action": "assertText",
+      "at": 9.6,
+      "spent": 0.312
+    },
+    {
+      "label": "等待注册后跳回登录页",
+      "action": "waitUrl",
+      "at": 10.6,
+      "spent": 1.922
+    },
+    {
+      "label": "登录页就绪",
+      "action": "waitVisible",
+      "at": 11.2,
+      "spent": 0.156
+    },
+    {
+      "label": "填待审核账号",
+      "action": "type",
+      "at": 11.4,
+      "spent": 2.188
+    },
+    {
+      "label": "填密码",
+      "action": "type",
+      "at": 12.4,
+      "spent": 1.297
+    },
+    {
+      "label": "点登录",
+      "action": "click",
+      "at": 13.2,
+      "spent": 0.093
+    },
+    {
+      "label": "待审核提示文案",
+      "action": "assertText",
+      "at": 14.0,
+      "spent": 9.391
+    }
+  ],
+  "checks": {
+    "persistentWindow": true,
+    "viewport": "1920x1080",
+    "sessionRelogin": false,
+    "sessionReused": true,
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E05_S02.wav",
+      "played": true,
+      "error": ""
+    },
+    "texts": {
+      "registerTip": "注册成功，请等待管理员审核，即将跳转登录页...",
+      "pendingMsg": "账号待管理员审核，审核通过后即可登录"
+    },
+    "redirectOk": true,
+    "redirectUrl": "https://152.136.254.127/login.html?registered=1",
+    "offsetSeconds": 0.578,
+    "duration": 14.96,
+    "linkage": false,
+    "sessionSaved": false
+  },
+  "ok": true,
+  "error": null,
+  "mode": "persistent-window",
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

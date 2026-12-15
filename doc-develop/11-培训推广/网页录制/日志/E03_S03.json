@@ -1,24 +1,23 @@
 {
   "shot": "E03_S03",
-  "role": null,
+  "role": "tenant_admin",
   "title": "第3集 3-3 左侧用户管理·教师管理· 状态筛选选待审核（暂不可登",
-  "startedAt": "2026-11-29T19:59:40+08:00",
+  "startedAt": "2026-12-15T16:32:15+08:00",
   "url": "https://152.136.254.127",
   "account": "a***n",
   "targetSeconds": 23.0,
   "actualTargetSeconds": 23.0,
-  "overrun": false,
   "durationSeconds": 23.0,
-  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E03_S03.webm",
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\persistent\\page@0c911bd86ba9da63fcf7755b3df70a03.webm",
   "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E03_S03.mp4",
   "frames": [
-    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S03_frame_01_4.6s.png",
-    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S03_frame_02_10.4s.png",
-    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S03_frame_03_16.8s.png"
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S03_frame_01_5.8s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S03_frame_02_8.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S03_frame_03_11.0s.png"
   ],
   "viewport": "1920x1080",
   "fps": 25,
-  "offsetSeconds": 1.984,
+  "offsetSeconds": 1.188,
   "screens": {
     "monitors": [
       {
@@ -67,60 +66,171 @@
   },
   "steps": [
     {
+      "label": "准备一位待审核教师（后台注册，不改画面）",
+      "action": "fetch",
+      "at": 0.4,
+      "spent": 0.188
+    },
+    {
       "label": "定位教师管理",
       "action": "hover",
       "at": 0.6,
-      "spent": 1.188
+      "spent": 1.063
     },
     {
       "label": "打开教师管理",
       "action": "click",
       "at": 1.8,
-      "spent": 0.734
+      "spent": 0.14
     },
     {
       "label": "等待教师列表",
       "action": "waitVisible",
-      "at": 2.7,
-      "spent": 0.0
+      "at": 2.4,
+      "spent": 0.047
+    },
+    {
+      "label": "按本次账号过滤",
+      "action": "type",
+      "at": 2.6,
+      "spent": 1.516
     },
     {
       "label": "状态筛待审核",
       "action": "selectReal",
-      "at": 2.8,
-      "spent": 0.781
+      "at": 4.6,
+      "spent": 0.031
+    },
+    {
+      "label": "点搜索应用筛选",
+      "action": "clickFirst",
+      "at": 5.0,
+      "spent": 0.062
+    },
+    {
+      "label": "等本次待审教师出现",
+      "action": "waitVisible",
+      "at": 5.4,
+      "spent": 0.016
     },
     {
       "label": "待审核行操作列",
       "action": "hover",
-      "at": 3.6,
-      "spent": 1.407
+      "at": 5.8,
+      "spent": 0.953
+    },
+    {
+      "label": "启用（审核通过）",
+      "action": "click",
+      "at": 6.2,
+      "spent": 0.266
+    },
+    {
+      "label": "状态已转正常",
+      "action": "hover",
+      "at": 6.8,
+      "spent": 0.922
+    },
+    {
+      "label": "状态筛正常",
+      "action": "selectReal",
+      "at": 7.2,
+      "spent": 0.125
+    },
+    {
+      "label": "点搜索看正常态",
+      "action": "clickFirst",
+      "at": 7.6,
+      "spent": 0.141
+    },
+    {
+      "label": "等该教师回到正常列表",
+      "action": "waitVisible",
+      "at": 8.0,
+      "spent": 0.187
+    },
+    {
+      "label": "正常行操作列",
+      "action": "hover",
+      "at": 8.4,
+      "spent": 1.078
+    },
+    {
+      "label": "禁用（直接生效，无确认框）",
+      "action": "click",
+      "at": 8.8,
+      "spent": 0.25
+    },
+    {
+      "label": "重置筛选看全部",
+      "action": "selectReal",
+      "at": 9.4,
+      "spent": 0.047
+    },
+    {
+      "label": "点搜索",
+      "action": "clickFirst",
+      "at": 9.8,
+      "spent": 0.281
+    },
+    {
+      "label": "等该教师仍在列表",
+      "action": "waitVisible",
+      "at": 10.2,
+      "spent": 0.031
+    },
+    {
+      "label": "已禁用行",
+      "action": "hover",
+      "at": 10.6,
+      "spent": 1.031
+    },
+    {
+      "label": "重置密码确认（原生 confirm）",
+      "action": "clickDialog",
+      "at": 11.0,
+      "spent": 0.266
+    },
+    {
+      "label": "教师列表收尾",
+      "action": "hover",
+      "at": 11.8,
+      "spent": 4.078
     }
   ],
   "checks": {
+    "persistentWindow": true,
     "viewport": "1920x1080",
+    "sessionRelogin": false,
+    "sessionReused": true,
     "narration": {
       "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E03_S03.wav",
       "played": true,
       "error": ""
     },
-    "dialogs": [
-      ""
+    "fetch": [
+      {
+        "label": "准备一位待审核教师（后台注册，不改画面）",
+        "url": "/api/v1/user/register",
+        "status": 200,
+        "body": "{\"code\":200,\"message\":\"注册成功，请等待管理员审核\",\"data\":{\"role\":\"teacher\",\"tenantCode\":\"demo\",\"userId\":\"3e18a2f2a7cc4c17bbc3a60167dcd073\",\"account\":\"seed_t_1215163141\",\"status\":\"pending\"}}"
+      }
     ],
-    "dialogText": "",
-    "sessionReused": true,
-    "sessionRelogin": false,
-    "sessionSaved": true,
+    "dialogs": [
+      "确定要重置此用户的密码为默认值吗？"
+    ],
+    "dialogText": "确定要重置此用户的密码为默认值吗？",
+    "offsetSeconds": 1.188,
     "duration": 23.0,
-    "offsetSeconds": 1.984,
     "redirectOk": false,
     "linkage": false,
-    "overrun": false
+    "sessionSaved": false
   },
-  "ok": false,
-  "error": "RuntimeError: 未等到浏览器确认框：#user-table-body tr button",
-  "failStage": "录制",
-  "failReason": "RuntimeError: 未等到浏览器确认框：#user-table-body tr button",
+  "ok": true,
+  "error": null,
+  "mode": "persistent-window",
+  "failStage": null,
+  "failReason": "",
   "injectRef": null,
   "injected": false,
   "injectNote": "本次未注入"

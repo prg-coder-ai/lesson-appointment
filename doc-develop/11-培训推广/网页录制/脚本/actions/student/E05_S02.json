@@ -43,7 +43,7 @@
       "action": "type",
       "label": "填账号",
       "selector": "#register-username",
-      "value": "stu{{stamp}}",
+      "value": "1{{stamp}}",
       "until": 4.4
     },
     {
@@ -98,22 +98,30 @@
       "action": "assertText",
       "label": "审核提示条",
       "selector": "#register-success",
-      "expect": "注册申请提交成功",
-      "name": "registerTip"
+      "expect": "请等待管理员审核",
+      "name": "registerTip",
+      "timeout": 6000
     },
     {
       "at": 10.6,
-      "action": "click",
-      "label": "关闭注册弹窗",
-      "selector": "#close-modal",
-      "until": 11.4
+      "action": "waitUrl",
+      "label": "等待注册后跳回登录页",
+      "pattern": "tCode=",
+      "waitSeconds": 8
+    },
+    {
+      "at": 11.2,
+      "action": "waitVisible",
+      "label": "登录页就绪",
+      "selector": "#login-btn",
+      "timeout": 8000
     },
     {
       "at": 11.4,
       "action": "type",
       "label": "填待审核账号",
       "selector": "#username",
-      "value": "stu{{stamp}}",
+      "value": "1{{stamp}}",
       "until": 12.4
     },
     {
@@ -126,21 +134,13 @@
     },
     {
       "at": 13.2,
-      "action": "selectReal",
-      "label": "身份选学生",
-      "selector": "#login-role",
-      "value": "tenant",
+      "action": "click",
+      "label": "点登录",
+      "selector": "#login-btn",
       "until": 14.0
     },
     {
       "at": 14.0,
-      "action": "click",
-      "label": "点登录",
-      "selector": "#login-btn",
-      "until": 14.8
-    },
-    {
-      "at": 14.8,
       "action": "assertText",
       "label": "待审核提示文案",
       "selector": "#login-error",
