@@ -156,11 +156,11 @@ config.local.json
 # ÒÀ¾İ: doc-develop/11-ÅàÑµÍÆ¹ã/.ÆÁÄ»Â¼ÖÆ»·¾³ÒìµØÖØ½¨¹´Ñ¡Çåµ¥-20261215-1357.ref
 # Çåµ¥µÚ11-14Ïî: recording_progress.json / sessions / edge-profile / console.lock ¾ùÎªÔËĞĞÊ±²úÎï£¬ÒìµØĞëÉ¾³ıÖØ½¨
 # ×¢Òâ: gitignore ¶ÔÒÑ¸ú×ÙÎÄ¼şÎŞĞ§£»ÏÂÁĞÄ¿Â¼ÈôÒÑ±»¸ú×Ù£¬ĞèÏÈ git rm -r --cached <Â·¾¶> ²Å»áÍË³öË÷Òı
-doc-develop/11-ÅàÑµÍÆ¹ã/ÍøÒ³Â¼ÖÆ/½Å±¾/state/edge-profile/
-doc-develop/11-ÅàÑµÍÆ¹ã/ÍøÒ³Â¼ÖÆ/½Å±¾/_probe_profile/
-doc-develop/11-ÅàÑµÍÆ¹ã/ÍøÒ³Â¼ÖÆ/½Å±¾/state/sessions/
-doc-develop/11-ÅàÑµÍÆ¹ã/ÍøÒ³Â¼ÖÆ/½Å±¾/state/recording_progress.json
-doc-develop/11-ÅàÑµÍÆ¹ã/ÍøÒ³Â¼ÖÆ/½Å±¾/state/console.lock
+doc-develop/11-åŸ¹è®­æ¨å¹¿/ç½‘é¡µå½•åˆ¶/è„šæœ¬/state/edge-profile/
+doc-develop/11-åŸ¹è®­æ¨å¹¿/ç½‘é¡µå½•åˆ¶/è„šæœ¬/_probe_profile/
+doc-develop/11-åŸ¹è®­æ¨å¹¿/ç½‘é¡µå½•åˆ¶/è„šæœ¬/state/sessions/
+doc-develop/11-åŸ¹è®­æ¨å¹¿/ç½‘é¡µå½•åˆ¶/è„šæœ¬/state/recording_progress.json
+doc-develop/11-åŸ¹è®­æ¨å¹¿/ç½‘é¡µå½•åˆ¶/è„šæœ¬/state/console.lock
 
 # GitHub å•æ–‡ä»¶ 100MB ä¸Šé™ï¼šè¯¥åŸå§‹å½•åˆ¶ 116MB è¶…é™ï¼Œä»…æœ¬åœ°ä¿ç•™ï¼Œä¸å…¥åº“ï¼ˆæˆå“mp4å·²è¦†ç›–å…¶å†…å®¹ï¼‰
 # å·²æŒ‰å®Œæ•´è·¯å¾„ç¼–ç æ”¹åï¼ˆ__ ä»£è¡¨è·¯å¾„åˆ†éš”ç¬¦ï¼‰ï¼Œä¾¿äºå¤åˆ¶åˆ°ç½‘ç›˜ï¼›ä¸‹é¢ä¸¤è¡Œåˆ†åˆ«è¦†ç›–æ–°åä¸æ—§å
