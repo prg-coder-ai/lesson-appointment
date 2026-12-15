@@ -163,4 +163,6 @@ doc-develop/11-��ѵ�ƹ�/��ҳ¼��/�ű�/state/recording_progress.json
 doc-develop/11-��ѵ�ƹ�/��ҳ¼��/�ű�/state/console.lock
 
 # GitHub 单文件 100MB 上限：该原始录制 116MB 超限，仅本地保留，不入库（成品mp4已覆盖其内容）
+# 已按完整路径编码改名（__ 代表路径分隔符），便于复制到网盘；下面两行分别覆盖新名与旧名
+doc-develop/11-培训推广/网页录制/原始/persistent/doc-develop__11-培训推广__网页录制__原始__persistent__page@be11de53f2d4bd716b46156e4b6cca2a.webm
 doc-develop/11-培训推广/网页录制/原始/persistent/page@be11de53f2d4bd716b46156e4b6cca2a.webm
