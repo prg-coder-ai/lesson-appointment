@@ -1,15 +1,14 @@
 {
   "shot": "E02_S01",
-  "role": null,
+  "role": "platform_admin",
   "title": "第2集 2-1 登录身份与租户编码联动",
-  "startedAt": "2026-11-29T18:14:47+08:00",
-  "url": "https://152.136.254.127",
+  "startedAt": "2026-12-15T13:51:57+08:00",
+  "url": "https://152.136.254.127/platform-admin.html",
   "account": "a***m",
   "targetSeconds": 14.5,
   "actualTargetSeconds": 14.5,
-  "overrun": false,
   "durationSeconds": 14.52,
-  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E02_S01.webm",
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\persistent\\page@12a98f82b65361e18b8cbcab3d15a625.webm",
   "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E02_S01.mp4",
   "frames": [
     "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S01_frame_01_1.0s.png",
@@ -18,7 +17,7 @@
   ],
   "viewport": "1920x1080",
   "fps": 25,
-  "offsetSeconds": 47.625,
+  "offsetSeconds": 0.547,
   "screens": {
     "monitors": [
       {
@@ -67,24 +66,24 @@
   },
   "steps": [],
   "checks": {
+    "persistentWindow": true,
     "viewport": "1920x1080",
+    "sessionRelogin": false,
+    "sessionReused": true,
     "narration": {
       "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E02_S01.wav",
       "played": true,
       "error": ""
     },
-    "sessionReused": false,
-    "sessionRelogin": false,
-    "sessionManualLogin": true,
-    "sessionSaved": false,
+    "offsetSeconds": 0.547,
     "duration": 14.52,
-    "offsetSeconds": 47.625,
     "redirectOk": false,
     "linkage": false,
-    "overrun": false
+    "sessionSaved": false
   },
   "ok": false,
   "error": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#username\")\n",
+  "mode": "persistent-window",
   "failStage": "录制",
   "failReason": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#username\")\n",
   "injectRef": null,

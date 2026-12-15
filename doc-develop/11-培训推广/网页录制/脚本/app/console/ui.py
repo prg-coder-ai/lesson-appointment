@@ -49,6 +49,10 @@ class ConsoleApp:
         self.param_vars: dict[str, tk.StringVar] = {}
         self.last_inject: dict[str, dict] = {}
         self.last_result: dict[str, dict] = {}
+        # [手动登录] 记录哪些角色已在可见窗口完成人工登录（按角色，避免串号）。
+        # 只作界面提示；真正的“是否已登录”真相源是 worker 里 WindowSession.logged_roles，
+        # 录制时由 ensure_login 直接放行，不依赖界面这份镜像。
+        self.logged_roles: set[str] = set()
         self._closing = False
 
         # [FR-C01.2] 全进程唯一根窗口
@@ -63,7 +67,7 @@ class ConsoleApp:
         self._reload_templates()
         if not self.argv:                                   # [P9]
             self.stage.config(text="已进入交互式控制台（带参调用仍走原命令行链路）")
-            self.tip.config(text=TEXT["TIP_DEFAULT_ENTRY"] + "｜" + TEXT["TIP_PERSISTENT"])
+            self.tip.config(text=TEXT["TIP_DEFAULT_ENTRY"] + "｜" + TEXT["TIP_LOGIN_FLOW"])
         self.root.after(120, self._pump)
 
     # ---------------- 构建 ----------------
@@ -122,6 +126,19 @@ class ConsoleApp:
         ttk.Button(grid, text="刷新清单", command=self._reload_list).grid(
             row=0, column=6, padx=(4, 0), sticky="e")
         grid.columnconfigure(5, weight=1)
+
+        # [手动登录] 显式两步入口：开可见浏览器人工登录 → 确认登录态。
+        # 放在凭证区而不是操作栏：登录是角色级动作，与网址/账号同属①区，语义更近。
+        login_bar = ttk.Frame(box)
+        login_bar.pack(fill="x", padx=8, pady=(4, 2))
+        self.btn_open_login = ttk.Button(
+            login_bar, text="打开浏览器并登录", command=self._do_open_login)
+        self.btn_open_login.pack(side="left")
+        self.btn_confirm_login = ttk.Button(
+            login_bar, text="我已完成登录", command=self._do_confirm_login, state="disabled")
+        self.btn_confirm_login.pack(side="left", padx=6)
+        self.lbl_login = ttk.Label(login_bar, text="未登录", foreground="#64748b")
+        self.lbl_login.pack(side="left", padx=10)
 
         self.tip = ttk.Label(box, text=TEXT["TIP_NORMAL"], foreground="#64748b")
         self.tip.pack(fill="x", padx=10, pady=(0, 8))
@@ -446,6 +463,14 @@ class ConsoleApp:
         self.tip.config(
             text=TEXT["TIP_SHARED"] if self.cred_key == SHARED_ROLE else TEXT["TIP_NORMAL"],
             foreground="#64748b")
+        # [手动登录] 切角色时登录灯按该角色是否登录过显示，确认按钮收起，
+        # 避免上一个角色登录成功后换个角色还残留“已登录/可确认”的误导。
+        if hasattr(self, "lbl_login"):
+            done = self.cred_key in self.logged_roles
+            self.lbl_login.config(
+                text=f"{self.cred_key}：已登录" if done else f"{self.cred_key}：未登录",
+                foreground="#22c55e" if done else "#64748b")
+            self.btn_confirm_login.configure(state="disabled")
         self._reload_list()
         self._reload_templates()
 
@@ -673,6 +698,26 @@ class ConsoleApp:
             state="normal" if (has_auto and not catalog.has_config_error(self.entries)) else "disabled")
         self.btn_stop.configure(state="disabled")
 
+    # ---------------- 手动登录（界面显式入口） ----------------
+    def _do_open_login(self) -> None:
+        """打开可见常驻窗口并停在登录页，账号口令由用户在浏览器里自己填。"""
+        credentials = self._read_cred(manual=True)   # 人工登录不强制界面填口令
+        if credentials is None:
+            return
+        self.btn_confirm_login.configure(state="disabled")
+        self.lbl_login.config(text="浏览器打开中…", foreground="#38bdf8")
+        self.stage.config(text=TEXT["LOGIN_OPENING"])
+        self.worker.post({"kind": "open_login", "cred": credentials})
+
+    def _do_confirm_login(self) -> None:
+        """用户确认已在浏览器完成登录后，校验 token 并登记，供录制复用。"""
+        credentials = self._read_cred(manual=True)
+        if credentials is None:
+            return
+        self.lbl_login.config(text="校验中…", foreground="#38bdf8")
+        self.stage.config(text=TEXT["LOGIN_CONFIRMING"])
+        self.worker.post({"kind": "confirm_login", "cred": credentials})
+
     # ---------------- 任务发起 ----------------
     def _overwrite_guard(self, entry) -> bool:
         if entry.is_login:                       # 登录镜产物是会话文件，重录即刷新，无害
@@ -861,6 +906,37 @@ class ConsoleApp:
             self.last_inject[event.get("shot", "")] = event
             self._show_inject_result(event)
             self._refresh_detail()
+        elif kind == "login_state":
+            self._handle_login_state(event)
+
+    # ---------------- 手动登录事件 → 界面 ----------------
+    def _handle_login_state(self, event: dict) -> None:
+        """开登录页 / 确认登录的结果回传：更新状态灯，放开对应按钮。"""
+        state, ok = event.get("state", ""), bool(event.get("ok"))
+        role = event.get("role", self.cred_key)
+        if state == "login_page":
+            # 登录页已可见：放开“我已完成登录”，让用户人工操作完再确认
+            self.btn_confirm_login.configure(state="normal")
+            self.lbl_login.config(text=f"{role}：请在浏览器登录", foreground="#f59e0b")
+            self.stage.config(text=TEXT["LOGIN_PAGE_READY"])
+        elif state == "already_logged":
+            self.logged_roles.add(role)
+            self.btn_confirm_login.configure(state="disabled")
+            self.lbl_login.config(text=f"{role}：已登录（复用）", foreground="#22c55e")
+            self.stage.config(text=TEXT["LOGIN_REUSED"])
+        elif state == "confirmed" and ok:
+            self.logged_roles.add(role)
+            self.btn_confirm_login.configure(state="disabled")
+            self.lbl_login.config(text=f"{role}：已登录", foreground="#22c55e")
+        elif state in ("unknown_page",) and ok:
+            self.btn_confirm_login.configure(state="normal")
+            self.lbl_login.config(text=f"{role}：待确认", foreground="#f59e0b")
+        else:
+            # 失败：保留“我已完成登录”按钮让用户重试，错误原因透出到阶段栏
+            self.lbl_login.config(text=f"{role}：未登录", foreground="#f87171")
+            reason = event.get("error") or TEXT["LOGIN_FAILED"]
+            self.stage.config(text=reason)
+            messagebox.showwarning("登录未完成", reason)
 
     # ---------------- 事件 → 进度台账 ----------------
     def _role_for_shot(self, shot: str) -> str:

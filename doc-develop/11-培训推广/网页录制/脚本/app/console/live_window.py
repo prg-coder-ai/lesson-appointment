@@ -28,8 +28,9 @@ from playwright.async_api import BrowserContext, Page, async_playwright
 from .. import settings as cfg
 from ..config_loader import load_raw_shot
 from ..legacy_runner import (
-    ensure_duration, extract_frames, fill_login, login_form_visible,
-    mask_account_value, now_iso, resolve_entry_url, run_timeline, strip_credentials,
+    _state_has_credential, ensure_duration, extract_frames, fill_login,
+    login_form_visible, mask_account_value, now_iso, persist_state,
+    resolve_entry_url, run_timeline, session_file, strip_credentials,
     transcode, write_log,
 )
 from .models import CredentialState, FailStage, ShotEntry
@@ -59,8 +60,13 @@ class WindowSession:
         self.started_at: float = 0.0
 
     # ---------------- 生命周期 ----------------
-    async def start(self, cred: CredentialState, screens: dict) -> None:
-        """启动常驻窗口（幂等）。headless 由全局开关决定，默认可见。"""
+    async def start(self, cred: CredentialState, screens: dict,
+                    visible: bool | None = None) -> None:
+        """启动常驻窗口（幂等）。headless 由全局开关决定，默认可见。
+
+        visible=True 供“手动登录”入口强制可见：登录要人眼看着浏览器操作
+        （可能有滑块/短信验证码），即使全局配了 LIVE_HEADLESS 也不能藏起来。
+        """
         if self.context is not None:
             return
         from ..legacy_runner import _launch_args
@@ -68,6 +74,7 @@ class WindowSession:
         self.profile.mkdir(parents=True, exist_ok=True)
         self.video_dir.mkdir(parents=True, exist_ok=True)
         view_w, view_h = cfg.record_size(screens)
+        headless = bool(getattr(cfg, "LIVE_HEADLESS", False)) if visible is None else not visible
         try:
             # persistent_context 直接吃 profile 目录：登录态跨镜头、跨进程保留；
             # record_video_dir 让每个 page 各自录一段 webm，page 关闭即 finalize。
@@ -75,7 +82,7 @@ class WindowSession:
             launch = dict(
                 user_data_dir=str(self.profile),
                 executable_path=_edge_path(),
-                headless=bool(getattr(cfg, "LIVE_HEADLESS", False)),
+                headless=headless,
                 args=_launch_args(screens),
                 viewport={"width": view_w, "height": view_h},
                 ignore_https_errors=True,
@@ -118,6 +125,61 @@ class WindowSession:
         self.logged_roles.add(role_key)
         await page.goto(entry_url or cred.url, wait_until="domcontentloaded", timeout=60000)
         return True
+
+    # ---------------- 手动登录（界面显式入口） ----------------
+    async def open_login_page(self, cred: CredentialState, screens: dict,
+                              notify: Notify) -> dict:
+        """打开可见常驻窗口并停在登录页，交由用户人工登录，不自动填表。
+
+        为什么要独立入口、而不是复用 ensure_login 的自动 fill_login：
+        真实登录有滑块/短信验证码/企业 SSO 等自动填表过不了的环节；用户明确要求
+        “点击按钮→出现浏览器和登录界面→人工完成登录”，所以这里只负责开窗+导航，
+        绝不碰登录表单。登录态由 confirm_login 校验后写入 logged_roles，后续镜头
+        在 ensure_login 里直接放行，实现“登录一次、全程不再登录/退出”。
+        """
+        await self.start(cred, screens, visible=True)     # 强制可见，验证码必须人眼可见
+        page = self.base_page
+        try:
+            await page.goto(cred.url, wait_until="domcontentloaded", timeout=60000)
+            if await login_form_visible(page):
+                notify("stage", text="登录页已打开，请在浏览器窗口完成登录（含验证码），再点“我已完成登录”")
+                return {"ok": True, "state": "login_page", "url": cred.url}
+            # 已经登录（profile 里残留有效登录态）：直接确认为已登录，省得用户白等
+            state = await self.context.storage_state()
+            if _state_has_credential(state):
+                self.logged_roles.add(cred.role or "anonymous")
+                notify("stage", text="检测到窗口已有登录态，可直接录制")
+                return {"ok": True, "state": "already_logged", "url": cred.url}
+            # 既不在登录页也没有凭据：可能网址不是登录入口，仍返回 login_page 让用户判断
+            notify("stage", text="页面已打开但未识别到登录表单，请在浏览器中确认并登录，再点“我已完成登录”")
+            return {"ok": True, "state": "unknown_page", "url": cred.url}
+        except Exception as exc:
+            return self._fail(FailStage.RECORD,
+                              f"打开登录页失败：{type(exc).__name__}: {exc}", {}, 0.0)
+
+    async def confirm_login(self, cred: CredentialState, notify: Notify) -> dict:
+        """用户点“我已完成登录”后调用：校验登录态并登记到 logged_roles。
+
+        判定口径沿用会话文件那套（_state_has_credential）：localStorage/cookie
+        里有 token 才算登录成功；只看“登录表单消失”不够——网络慢/中间页都可能
+        短暂没有表单，误判后镜头会在未登录状态下开录，全部失败。校验通过时顺手
+        把最新会话回写 session 文件，让未走常驻窗口的旧链路也能复用这次登录。
+        """
+        if self.context is None or self.base_page is None:
+            return self._fail(FailStage.RECORD, "浏览器窗口未打开，请先点“打开浏览器并登录”", {}, 0.0)
+        try:
+            state = await self.context.storage_state()
+            if not _state_has_credential(state):
+                return self._fail(FailStage.RECORD, "未检测到登录态：请确认已在浏览器完成登录（token 未写入）", {}, 0.0)
+            role = cred.role or "anonymous"
+            self.logged_roles.add(role)
+            if role not in ("guest", "shared"):
+                persist_state(self.context, session_file(role))   # 兼容逐镜旧链路复用
+            notify("stage", text=f"{role} 登录态已确认：现在可以逐镜手动录制，不会再登录")
+            return {"ok": True, "role": role, "state": "confirmed"}
+        except Exception as exc:
+            return self._fail(FailStage.RECORD,
+                              f"确认登录失败：{type(exc).__name__}: {exc}", {}, 0.0)
 
     async def close(self) -> None:
         """退出控制台时关窗口；平时绝不主动关。"""

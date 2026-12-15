@@ -148,6 +148,36 @@ class Worker:
                          task.get("confirmed", True))
         elif kind == "manual_run":
             self._manual_one(task["entry"], task["cred"])
+        elif kind == "open_login":                    # [手动登录] 开可见窗口停在登录页，人工操作
+            self._open_login(task["cred"])
+        elif kind == "confirm_login":                 # [手动登录] 校验登录态并登记，后续录制不再登录
+            self._confirm_login(task["cred"])
+
+    # ---------------- 手动登录（界面显式入口） ----------------
+    def _login_notify(self, kind: str, **payload) -> None:
+        """登录阶段只往界面送 stage 文本，不套 ConsoleSink（登录没有 shot）。"""
+        self.q.put({"kind": kind, **payload, "elapsed": 0.0})
+
+    def _open_login(self, cred: CredentialState) -> None:
+        """开可见常驻窗口并停在登录页；不做任何自动填表，登录交给用户。"""
+        try:
+            outcome = asyncio.run(self.window.open_login_page(
+                cred, cfg.pick_screens(), self._login_notify))
+        except Exception as exc:
+            outcome = {"ok": False, "error": f"{type(exc).__name__}: {exc}", "state": "error"}
+        self.q.put({"kind": "login_state", "ok": bool(outcome.get("ok")),
+                    "state": outcome.get("state", "error"), "role": cred.role,
+                    "error": outcome.get("error", "")})
+
+    def _confirm_login(self, cred: CredentialState) -> None:
+        """校验用户已登录，登记到窗口会话；后续逐镜录制直接复用，不再登录。"""
+        try:
+            outcome = asyncio.run(self.window.confirm_login(cred, self._login_notify))
+        except Exception as exc:
+            outcome = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+        self.q.put({"kind": "login_state", "ok": bool(outcome.get("ok")),
+                    "state": "confirmed" if outcome.get("ok") else "unconfirmed",
+                    "role": cred.role, "error": outcome.get("error", "")})
 
     # ---------------- 前置检查 ----------------
     def _precheck(self, entry: ShotEntry, cred: CredentialState, profile) -> tuple[str, str] | None:

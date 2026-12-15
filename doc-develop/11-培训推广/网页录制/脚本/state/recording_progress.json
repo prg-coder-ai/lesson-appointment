@@ -1,31 +1,31 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15 13:47:00",
+  "updatedAt": "2026-12-15 14:14:49",
   "records": {
     "platform_admin|E02_S01": {
       "role": "platform_admin",
       "shot": "E02_S01",
       "status": "失败（录制失败）",
-      "reason": "TimeoutError: Locator.fill: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#login-tenant-code\")\n    - locator resolved to <input readonly type=\"text\" required=\"\" id=\"login-tenant-code\" data-page-node-id=\"R7g6WrwIHgBsJi8HffmgBC\" placeholder=\"平台管理员自动锁定为 platform；租户端可手动填写或由专属链接带入\"/>\n    -",
-      "updatedAt": "2026-12-15 12:32:17",
+      "reason": "TargetClosedError: Target page, context or browser has been closed",
+      "updatedAt": "2026-12-15 13:55:50",
       "target": 14.5,
       "duration": 14.52,
-      "delta": null,
+      "delta": 0.02,
       "video": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S01_error.png",
       "log": "",
-      "source": "result"
+      "source": "run"
     },
     "platform_admin|E02_S02": {
       "role": "platform_admin",
       "shot": "E02_S02",
       "status": "失败（录制失败）",
-      "reason": "TimeoutError: Locator.bounding_box: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"div.menu-item[key=\\\"overview\\\"]\").first\n",
-      "updatedAt": "2026-12-15 13:47:00",
+      "reason": "TargetClosedError: Target page, context or browser has been closed",
+      "updatedAt": "2026-12-15 14:14:49",
       "target": 16.0,
       "duration": 16.0,
       "delta": 0.0,
       "video": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S02_error.png",
-      "log": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\日志\\E02_S02.json",
+      "log": "",
       "source": "run"
     },
     "platform_admin|E02_S04": {
