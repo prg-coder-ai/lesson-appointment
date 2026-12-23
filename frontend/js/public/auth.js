@@ -125,6 +125,9 @@
     try {
       STORE.removeItem('eclassroomConfig');
       sessionStorage.removeItem('eclassroomConfigVerified');
+      // 智能客服 Agent 开关同样按租户下发，换账号/换租户时连「已核对」标记一起清掉
+      STORE.removeItem('agentConfig');
+      sessionStorage.removeItem('agentConfigVerified');
     } catch (e) { /* ignore */ }
     try {
       const d = new Date();
