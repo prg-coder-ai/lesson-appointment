@@ -1,18 +1,20 @@
 package com.reservation.agent;
 
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Duration;
 import java.util.Base64;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Agent → Java 只读问答 API 的内部服务 HMAC-SHA256 鉴权（WP2）。
+ * Agent → Java 只读问答 API 的内部服务 HMAC-SHA256 鉴权（WP2，Redis 严格防重放）。
  *
  * <p>独立于 {@code com.reservation.utils.HmacVerifier}（后者与 classroom-service 共享
  * {@code crypto.hmac-key}），本类使用独立密钥 {@code agent.api.hmac-key} ← {@code AGENT_API_HMAC_KEY}，
@@ -21,24 +23,30 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>签名串：{@code timestamp + "\n" + nonce + "\n" + rawBody}，Base64(HMAC-SHA256)。
  * 请求头：X-Agent-Key / X-Agent-Timestamp / X-Agent-Nonce / X-Agent-Signature / X-Agent-Tenant-Id。
  *
- * <p>⚠️ 现网 api 服务未引入 Redis 客户端依赖，nonce 去重当前走 JVM 内存缓存
- * （单实例有效、300s 窗口、上限 10000 条）。多实例部署需切换为 Redis SETNX，
- * 否则同一 nonce 可能在不同实例各通过一次；timestamp ±300s 与签名校验仍保证无法伪造请求。
- * 未注入密钥时 fail-closed（所有 Agent 查询返回 403），不影响既有服务启动。
+ * <p>防重放：以 {@code SET agent:hmac:nonce:<sha256(nonce)> "1" NX EX 600} 原子消费 nonce，
+ * 多实例共享同一 Redis 严格去重；TTL 600s 覆盖 ±300s 时间窗后自动过期。
+ * Redis 不可用时 fail-closed（拒绝 Agent 请求，不降级到 JVM 内存，避免多实例绕过）。
+ * 未注入密钥时同样 fail-closed，不影响既有服务启动。
  */
+@Slf4j
 @Component
 public class AgentHmacVerifier {
 
     private static final String EXPECTED_KEY = "agent-core";
     private static final long MAX_CLOCK_SKEW_SECONDS = 300L;
-    private static final int MAX_NONCES = 10_000;
+    private static final String NONCE_KEY_PREFIX = "agent:hmac:nonce:";
+    private static final long NONCE_TTL_SECONDS = 600L;
 
-    private final ConcurrentHashMap<String, Long> seenNonces = new ConcurrentHashMap<>();
+    private final StringRedisTemplate stringRedisTemplate;
 
     @Value("${agent.api.hmac-key:}")
     private String hmacKeyBase64;
 
     private volatile SecretKeySpec hmacKey;
+
+    public AgentHmacVerifier(StringRedisTemplate stringRedisTemplate) {
+        this.stringRedisTemplate = stringRedisTemplate;
+    }
 
     @jakarta.annotation.PostConstruct
     public void init() {
@@ -99,9 +107,18 @@ public class AgentHmacVerifier {
         }
 
         // 防重放：先消费 nonce，再验签；即便签名错也消耗该 nonce（不影响合法请求）
-        evictExpired(now);
-        if (seenNonces.putIfAbsent(nonce, now) != null) {
-            throw new AgentAuthException("重复的 X-Agent-Nonce");
+        String nonceKey = NONCE_KEY_PREFIX + sha256Hex(nonce);
+        try {
+            Boolean first = stringRedisTemplate.opsForValue()
+                    .setIfAbsent(nonceKey, "1", Duration.ofSeconds(NONCE_TTL_SECONDS));
+            if (!Boolean.TRUE.equals(first)) {
+                throw new AgentAuthException("重复的 X-Agent-Nonce");
+            }
+        } catch (AgentAuthException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("Agent HMAC nonce 去重依赖 Redis 不可用，已拒绝请求: {}", e.getMessage());
+            throw new AgentAuthException("Redis 防重放校验不可用");
         }
 
         String payload = ts + "\n" + nonce + "\n" + (rawBody == null ? "" : rawBody);
@@ -110,6 +127,20 @@ public class AgentHmacVerifier {
             throw new AgentAuthException("HMAC 签名不匹配");
         }
         return tenantId;
+    }
+
+    private static String sha256Hex(String text) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                sb.append(Character.forDigit((b >> 4) & 0xF, 16));
+                sb.append(Character.forDigit(b & 0xF, 16));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            throw new IllegalStateException("nonce 摘要计算失败", e);
+        }
     }
 
     private static String sign(SecretKeySpec key, String payload) {
@@ -129,18 +160,6 @@ public class AgentHmacVerifier {
             diff |= a.charAt(i) ^ b.charAt(i);
         }
         return diff == 0;
-    }
-
-    private void evictExpired(long now) {
-        if (seenNonces.size() < MAX_NONCES) return;
-        for (Map.Entry<String, Long> e : seenNonces.entrySet()) {
-            if (now - e.getValue() > MAX_CLOCK_SKEW_SECONDS) {
-                seenNonces.remove(e.getKey(), e.getValue());
-            }
-        }
-        if (seenNonces.size() >= MAX_NONCES) {
-            seenNonces.clear();
-        }
     }
 
     public static class AgentAuthException extends RuntimeException {
