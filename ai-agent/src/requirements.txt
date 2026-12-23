@@ -1,0 +1,12 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pydantic>=2.6
+pydantic-settings>=2.2
+httpx>=0.27
+redis>=5.0
+pycryptodome>=3.20
+python-multipart>=0.0.9
+openai>=1.30
+# 排期库只读驱动：MySQL 用 pymysql；PostgreSQL 改用 psycopg2-binary
+pymysql>=1.1.0
+# psycopg2-binary>=2.9.9
