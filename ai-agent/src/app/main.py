@@ -1,122 +1,22 @@
-"""FastAPI 入口：企业微信回调验证 + 消息接收 + 幂等 + 调用 Agent。"""
+"""FastAPI 入口：企业微信回调验证 + 消息接收 + 幂等 + 调用 Agent。
+
+WP4：移除所有公网可伪造身份的绑定写/查接口；绑定审核统一由管理端 Java JWT 端点处理。
+回调验签/解密/MsgId 幂等为最小闭环，出站发送与异步 Worker 在 WP5 落地。
+"""
 import xml.etree.ElementTree as ET
-from typing import Optional, Dict, Any
 
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import PlainTextResponse
-from pydantic import BaseModel
 
 from .config import settings
-from . import crypto, handler, binding
+from . import crypto, handler, redis_client
 
-app = FastAPI(title="家长答疑 Agent 演示")
-
-
-class BindingIn(BaseModel):
-    external_userid: Optional[str] = None
-    unionid: Optional[str] = None
-    openid: Optional[str] = None
-    student_id: str
-    student_name: str = ""
-    phone: Optional[str] = None
-    phone_search_idx: Optional[str] = None
-    source: str = binding.SRC_WECOM_CONTACT
-    tenant_id: str = ""
-
-
-class UnbindIn(BaseModel):
-    external_userid: Optional[str] = None
-    unionid: Optional[str] = None
-    openid: Optional[str] = None
-    student_id: str
-    admin: bool = False
-
-
-def _identity(body) -> Dict[str, Optional[str]]:
-    return {
-        "external_userid": body.external_userid,
-        "unionid": body.unionid,
-        "openid": body.openid,
-    }
-
-_redis = None
-
-
-def _get_redis():
-    """惰性创建 Redis 客户端；未启用或不可用时返回 None。"""
-    global _redis
-    if not settings.redis_enabled:
-        return None
-    if _redis is None:
-        import redis
-
-        _redis = redis.Redis(
-            host=settings.redis_host,
-            port=settings.redis_port,
-            db=settings.redis_db,
-            password=settings.redis_password or None,
-            decode_responses=True,
-        )
-    return _redis
+app = FastAPI(title="智能客服 Agent")
 
 
 @app.get("/health")
 async def health():
     return {"status": "ok"}
-
-
-# ---------- 绑定管理（Agent 自有库；身份通常来自已校验的企业微信回调） ----------
-
-@app.get("/api/v1/binding")
-def list_binding(external_userid: Optional[str] = None,
-                 unionid: Optional[str] = None, openid: Optional[str] = None):
-    """查询某微信身份当前生效的绑定子女。"""
-    identity = {"external_userid": external_userid, "unionid": unionid, "openid": openid}
-    records = binding.list_active_children(identity)
-    return {"bindings": [
-        {"student_id": r.student_id, "student_name": r.student_name,
-         "bind_source": r.bind_source, "status": r.status}
-        for r in records
-    ]}
-
-
-@app.post("/api/v1/binding")
-def create_binding(body: BindingIn):
-    """建立家长—学生绑定（幂等；学生已被其他身份绑定时返回 409 冲突）。"""
-    try:
-        rec = binding.bind(
-            _identity(body), body.student_id, body.student_name,
-            phone=body.phone, phone_search_idx=body.phone_search_idx,
-            source=body.source, tenant_id=body.tenant_id,
-        )
-    except binding.BindingConflict as e:
-        raise HTTPException(status_code=409, detail=str(e))
-    except binding.BindingError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    return {"binding_id": rec.binding_id, "student_id": rec.student_id, "status": rec.status}
-
-
-@app.delete("/api/v1/binding")
-def remove_binding(body: UnbindIn):
-    """解绑；`admin=true` 为教务人工操作，跳过身份匹配。"""
-    try:
-        affected = binding.unbind(_identity(body), body.student_id, admin=body.admin)
-    except binding.BindingError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    return {"unbound": affected}
-
-
-@app.post("/api/v1/binding/transfer")
-def transfer_binding(body: BindingIn):
-    """冲突改绑：人工把学生从旧身份改绑到新身份（先解绑旧绑定再写新绑定）。"""
-    try:
-        rec = binding.admin_transfer_student(
-            body.student_id, _identity(body), body.student_name,
-            source=binding.SRC_ADMIN_MANUAL, tenant_id=body.tenant_id,
-        )
-    except binding.BindingError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    return {"binding_id": rec.binding_id, "student_id": rec.student_id, "status": rec.status}
 
 
 @app.get("/callback")
@@ -130,7 +30,7 @@ async def verify(msg_signature: str, timestamp: str, nonce: str, echostr: str):
 
 @app.post("/callback")
 async def receive(request: Request):
-    """接收家长消息：校验 → 解密 → 幂等 → 进入 Agent 处理。"""
+    """接收家长消息：校验 → 解密 → MsgId 幂等 → 进入 Agent 处理。"""
     body = await request.body()
     if not body:
         return PlainTextResponse("success")
@@ -145,18 +45,25 @@ async def receive(request: Request):
         raise HTTPException(status_code=403, detail="signature invalid")
 
     plain_text, _ = crypto.decrypt(settings.encoding_aes_key, encrypt_msg)
-    msg_id = xml.findtext("MsgId") or ""
-    from_user = xml.findtext("FromUserName") or ""
+    # MsgId 必须来自解密后的明文 XML（加密外层不含 MsgId）
+    root = ET.fromstring(plain_text)
+    msg_id = root.findtext("MsgId") or ""
+    from_user = root.findtext("FromUserName") or ""
 
-    # 幂等：同一 MsgId 只处理一次（Redis 启用时）
-    client = _get_redis()
-    if client and msg_id:
-        if client.set(f"msg:{msg_id}", "1", nx=True, ex=86400) is None:
-            return PlainTextResponse("success")
+    # 幂等：Redis 不可用返回 503 让企微重试，不允许关闭幂等或回退内存
+    client = redis_client.get_redis()
+    if client is None:
+        raise HTTPException(status_code=503, detail="Redis unavailable for idempotency")
+    if msg_id:
+        try:
+            if client.set(f"msg:{msg_id}", "1", nx=True, ex=86400) is None:
+                return PlainTextResponse("success")
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Redis unavailable for idempotency") from exc
 
-    reply = handler.handle(from_user, plain_text)
+    reply = handler.handle(from_user, plain_text, tenant_id=settings.default_tenant_id, msg_id=msg_id)
 
-    # TODO: 通过企业微信发送消息 API 回复 reply.text；
-    # 工单类回复需同步通知人工台排队。
+    # TODO(WP5): 调用企微「发送应用消息 / 发送消息（微信客服）」API 回复 reply.text；
+    # 工单类回复同步经 1C 双通道通知教务坐席。
     _ = reply
     return PlainTextResponse("success")

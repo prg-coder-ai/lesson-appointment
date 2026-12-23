@@ -1,19 +1,21 @@
-"""意图识别与实体抽取：大模型优先，规则引擎兜底。
+"""意图识别与实体抽取：大模型仅做意图/槽位，规则兜底，事实一律经动态词典校验。
 
-- LLM 路径：`llm.extract_raw` 返回固定 JSON，经意图白名单、置信度、词典/库校验后采用；
-- 兜底路径：规则引擎（关键词 + 词典/别名 + 时间词），模型不可用、解析失败、低置信或槽位不合法时启用；
-- 事实不采信模型编造：教师/课程名必须能在词典或业务库匹配，时间必须为合法日期，否则丢弃槽位并兜底。
+- 动态词典来自 Java /api/v1/agent/dict（Redis TTL 5 min，配置变更主动失效），
+  代码内不保留任何演示教师/课程常量；
+- LLM 输出经意图白名单、置信度、词典/日期校验；编造实体直接丢弃并回退规则；
+- 词典降级（degraded=True）时，事实类意图返回 UNKNOWN，由 handler 转人工，绝不编造。
 """
 import datetime
 import re
 from typing import List, Dict, Any, Optional
 
 from .models import IntentResult, Slots, TimeRange
-from . import repository, llm
+from .adapter import java_query, dict_cache
+from . import llm
 from .config import settings
 
 
-# 意图常量
+# 意图常量（与 Java AgentReadonlyService.INTENTS 保持一致）
 TEACHER_SCHEDULE = "teacher_schedule"
 COURSE_SCHEDULE = "course_schedule"
 MY_SCHEDULE = "my_schedule"
@@ -31,23 +33,35 @@ VALID_INTENTS = {
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def classify(text: str) -> IntentResult:
-    """意图分类 + 槽位抽取；优先 LLM，失败/低置信回退规则引擎。"""
+def classify(text: str, tenant_id: Optional[int] = None) -> IntentResult:
+    """意图分类 + 槽位抽取；优先 LLM，失败/低置信/降级回退规则引擎。"""
     t = (text or "").strip()
-    llm_result = _classify_by_llm(t)
+    try:
+        dictionary = dict_cache.get_dict(java_query.resolve_tenant_id(tenant_id))
+    except java_query.JavaQueryError:
+        dictionary = {"teachers": [], "courses": [], "intents": [], "degraded": True}
+
+    llm_result = _classify_by_llm(t, dictionary)
     if llm_result is not None:
         return llm_result
-    return classify_by_rules(t)
+    result = classify_by_rules(t, dictionary)
+    if dictionary.get("degraded") and result.intent in (
+        TEACHER_SCHEDULE, COURSE_SCHEDULE, MY_SCHEDULE
+    ):
+        return IntentResult(intent=UNKNOWN, confidence=0.0, slots=result.slots,
+                            raw=t, source="degraded")
+    return result
 
 
 # ---------- 规则引擎兜底 ----------
 
-def classify_by_rules(text: str) -> IntentResult:
-    """规则引擎分类 + 槽位抽取。"""
+def classify_by_rules(text: str, dictionary: Optional[Dict[str, Any]] = None) -> IntentResult:
+    """规则引擎分类 + 槽位抽取；词典缺省时动态拉取。"""
     t = (text or "").strip()
+    dictionary = dictionary or {"teachers": [], "courses": [], "intents": []}
     slots = Slots(time_range=_week_range(t))
-    candidates = _extract_teachers(t)
-    course_name = _extract_course(t)
+    candidates = _extract_teachers(t, dictionary)
+    course_name = _extract_course(t, dictionary)
 
     if any(k in t for k in ["拖堂", "投诉", "等太久", "太差", "生气", "不满"]):
         intent = COMPLAINT
@@ -88,37 +102,52 @@ def _week_range(text: str) -> TimeRange:
     return TimeRange(start=monday.isoformat(), end=end.isoformat())
 
 
-def _extract_teachers(text: str) -> List[Dict[str, Any]]:
-    """提取教师候选：别名/全名匹配 + 姓氏「X 老师」兜底。"""
+def _extract_teachers(text: str, dictionary: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """提取教师候选：动态词典别名/全名匹配 + 姓氏「X 老师」兜底。"""
     candidates: List[Dict[str, Any]] = []
+    teachers = dictionary.get("teachers") or []
 
-    for alias, tid in repository.TEACHER_ALIASES.items():
+    def _add(item: Dict[str, Any]) -> None:
+        tid = item.get("id")
+        if not tid or any(x["teacher_id"] == tid for x in candidates):
+            return
+        candidates.append({
+            "teacher_id": str(tid),
+            "name": str(item.get("name") or ""),
+            "subject": "",
+            "campus": "",
+        })
+
+    aliases: List[tuple] = []
+    for item in teachers:
+        for alias in item.get("aliases") or []:
+            if alias:
+                aliases.append((str(alias), item))
+        if item.get("name"):
+            aliases.append((str(item["name"]), item))
+    # 长别名优先，避免短别名抢占
+    for alias, item in sorted(aliases, key=lambda x: len(x[0]), reverse=True):
         if alias in text:
-            for c in repository.find_teacher_candidates(alias):
-                if not any(x["teacher_id"] == c["teacher_id"] for x in candidates):
-                    candidates.append(c)
+            _add(item)
 
     m = re.search(r"([一-龥])老师", text)
     if m:
         surname = m.group(1)
-        for t in repository.TEACHERS:
-            if t.name.startswith(surname) and not any(
-                x["teacher_id"] == t.teacher_id for x in candidates
-            ):
-                candidates.append({"teacher_id": t.teacher_id, "name": t.name,
-                                   "subject": t.subject, "campus": t.campus})
+        for item in teachers:
+            if str(item.get("name") or "").startswith(surname):
+                _add(item)
     return candidates
 
 
-def _extract_course(text: str) -> Optional[str]:
-    return _course_matches(text)
+def _extract_course(text: str, dictionary: Dict[str, Any]) -> Optional[str]:
+    return _course_matches(text, dictionary)
 
 
 # ---------- 大模型路径 ----------
 
-def _classify_by_llm(text: str) -> Optional[IntentResult]:
+def _classify_by_llm(text: str, dictionary: Dict[str, Any]) -> Optional[IntentResult]:
     """校验模型输出；任一不满足返回 None，交由规则引擎兜底。"""
-    if not llm.is_enabled():
+    if not llm.is_enabled() or dictionary.get("degraded"):
         return None
 
     raw = llm.extract_raw(text)
@@ -143,10 +172,10 @@ def _classify_by_llm(text: str) -> Optional[IntentResult]:
     slots = Slots(time_range=_week_range(text))
     candidates: List[Dict[str, Any]] = []
 
-    # 教师校验：仅接受词典/库内可匹配的名称；编造名丢弃
+    # 教师校验：仅接受动态词典内可匹配的名称；编造名丢弃
     teacher_name = slots_raw.get("teacher_name")
     if teacher_name:
-        candidates = repository.find_teacher_candidates(str(teacher_name))
+        candidates = _extract_teachers(str(teacher_name), dictionary)
     if candidates:
         slots.teacher_name = candidates[0]["name"]
         if len(candidates) == 1:
@@ -154,8 +183,9 @@ def _classify_by_llm(text: str) -> Optional[IntentResult]:
     else:
         slots.teacher_name = None
 
-    # 课程校验：仅接受词典/库内可匹配的课程名
-    course_name = _course_matches(str(slots_raw["course_name"])) if slots_raw.get("course_name") else None
+    # 课程校验：仅接受动态词典内可匹配的课程名
+    course_name = _course_matches(str(slots_raw["course_name"]), dictionary) \
+        if slots_raw.get("course_name") else None
     slots.course_name = course_name
 
     slots.campus = slots_raw.get("campus") or None
@@ -176,13 +206,13 @@ def _classify_by_llm(text: str) -> Optional[IntentResult]:
                         candidates=candidates, raw=text, source="llm")
 
 
-def _course_matches(text: str) -> Optional[str]:
-    """课程名双向包含匹配，返回词典中的标准课程名；无匹配返回 None。"""
+def _course_matches(text: str, dictionary: Dict[str, Any]) -> Optional[str]:
+    """课程名双向包含匹配，返回动态词典中的标准课程名；无匹配返回 None。"""
     if not text:
         return None
-    for course in repository.COURSES.values():
-        name = course["course_name"]
-        if name in text or text in name:
+    for course in dictionary.get("courses") or []:
+        name = str(course.get("name") or "")
+        if name and (name in text or text in name):
             return name
     return None
 

@@ -1,122 +1,119 @@
-"""T2 绑定服务离线测试：写入 / 幂等 / 冲突 / 解绑 / 改绑（桩掉 Agent 库）。"""
+"""WP4 绑定服务离线契约测试：2C 人工审核 / UUID / 复合手机号 / 核对留痕。"""
+from pathlib import Path
+
 import pytest
 
 from app import binding, db
+from app.adapter import java_query
 from app.config import settings
+
+SID = "123e4567-e89b-12d3-a456-426614174000"
+PHONE = "a1b2c3:ENC_BLOB"
+IDENTITY = {"external_userid": "ext-123", "unionid": "u-uni", "openid": "wx-open"}
 
 
 def setup_function():
     settings.agent_db_enabled = True
+    settings.default_tenant_id = 7
 
 
 def _row(**over):
     row = {
-        "binding_id": 1, "tenant_id": 1, "external_userid": "ext-123",
+        "binding_id": 1, "tenant_id": 7, "external_userid": "ext-123",
         "wx_openid": "wx-open", "wx_unionid": "u-uni",
-        "student_id": "s1", "student_name": "小明",
-        "guardian_phone": None, "phone_search_idx": "idx-1",
-        "verified": 1, "bind_source": "wecom_contact", "status": "active",
+        "student_id": SID, "student_name": "小明",
+        "guardian_phone": PHONE, "verified": 0,
+        "bind_source": "pending_audit", "status": "active",
     }
     row.update(over)
     return row
 
 
-IDENTITY = {"external_userid": "ext-123", "unionid": "u-uni", "openid": "wx-open"}
-
-
-def test_bind_inserts_active_verified(monkeypatch):
-    captured = {}
+def test_submit_binding_starts_pending_audit(monkeypatch):
+    executed = []
 
     def fake_query(sql, params=None):
-        return []  # 无已有绑定、无冲突绑定
+        return []
 
     def fake_execute(sql, params=None):
-        captured["sql"] = sql
-        captured["params"] = params
-        return 10
+        executed.append((sql, params))
+        return 10 if len(executed) == 1 else 11
 
     monkeypatch.setattr(db, "agent_query", fake_query)
     monkeypatch.setattr(db, "agent_execute", fake_execute)
 
-    rec = binding.bind(IDENTITY, "s1", "小明", phone_search_idx="idx-1")
+    rec = binding.submit_binding(7, IDENTITY, SID, PHONE, "小明")
     assert rec.binding_id == 10
-    assert rec.status == "active"
-    assert rec.verified == 1
-    assert captured["params"]["student_id"] == "s1"
-    assert captured["params"]["source"] == "wecom_contact"
+    assert rec.verified == 0
+    assert rec.bind_source == "pending_audit"
+    assert executed[0][1]["verified"] == 0
+    assert executed[0][1]["source"] == "pending_audit"
+    assert "binding_audit" in executed[1][0]
 
 
-def test_bind_idempotent_returns_existing(monkeypatch):
-    executed = {"n": 0}
+def test_submit_rejects_non_uuid_and_plain_phone(monkeypatch):
+    monkeypatch.setattr(db, "agent_query", lambda sql, params=None: [])
+    with pytest.raises(binding.BindingError, match="UUID"):
+        binding.submit_binding(7, IDENTITY, "s001", PHONE)
+    with pytest.raises(binding.BindingError, match="密文"):
+        binding.submit_binding(7, IDENTITY, SID, "13812345678")
 
+
+def test_submit_conflict_with_other_identity(monkeypatch):
     def fake_query(sql, params=None):
-        return [_row()]
-
-    def fake_execute(sql, params=None):
-        executed["n"] += 1
-        return 1
-
-    monkeypatch.setattr(db, "agent_query", fake_query)
-    monkeypatch.setattr(db, "agent_execute", fake_execute)
-
-    rec = binding.bind(IDENTITY, "s1", "小明")
-    assert rec.binding_id == 1
-    assert executed["n"] == 0, "已有生效绑定不应重复写入"
-
-
-def test_bind_conflict_with_other_identity(monkeypatch):
-    def fake_query(sql, params=None):
-        # 身份作用域查询（查重）：无命中；学生作用域查询：已有其他身份生效绑定
         if "external_userid = %(external_userid)s" in sql:
             return []
         return [_row(external_userid="other-ext", wx_unionid=None, wx_openid=None)]
 
     monkeypatch.setattr(db, "agent_query", fake_query)
-
     with pytest.raises(binding.BindingConflict):
-        binding.bind(IDENTITY, "s1", "小明")
+        binding.submit_binding(7, IDENTITY, SID, PHONE)
 
 
-def test_unbind_own_binding(monkeypatch):
+def test_audit_approve_requires_guardian_match(monkeypatch):
+    executed = []
+    monkeypatch.setattr(db, "agent_query", lambda sql, params=None: [_row()])
+    monkeypatch.setattr(db, "agent_execute", lambda sql, params=None: executed.append((sql, params)) or 1)
+    monkeypatch.setattr(java_query, "verify_guardian", lambda tid, sid, phone_hmac=None: False)
+
+    rec = binding.audit_binding(7, 1, "approve", "admin_1", "人工核对")
+    assert rec.status == "unbound"  # 不匹配自动驳回
+    audit_params = [p for sql, p in executed if "binding_audit" in sql][0]
+    assert audit_params["action"] == "reject"
+    assert audit_params["phone_match"] == 0
+
+
+def test_audit_approve_success_sets_verified(monkeypatch):
+    executed = []
+    monkeypatch.setattr(db, "agent_query", lambda sql, params=None: [_row()])
+    monkeypatch.setattr(db, "agent_execute", lambda sql, params=None: executed.append((sql, params)) or 1)
+    monkeypatch.setattr(java_query, "verify_guardian", lambda tid, sid, phone_hmac=None: True)
+
+    rec = binding.audit_binding(7, 1, "approve", "admin_1")
+    assert rec.verified == 1
+    assert rec.bind_source == "admin_audit"
+    assert executed[-1][1]["action"] == "approve"
+    assert executed[-1][1]["phone_match"] == 1
+
+
+def test_active_children_require_tenant_and_verified(monkeypatch):
     captured = {}
 
-    def fake_execute(sql, params=None):
+    def fake_query(sql, params=None):
         captured["sql"] = sql
         captured["params"] = params
-        return 1
+        return [_row(verified=1, bind_source="admin_audit")]
 
-    monkeypatch.setattr(db, "agent_execute", fake_execute)
-    affected = binding.unbind(IDENTITY, "s1")
-    assert affected == 1
-    # 非管理员解绑必须带身份匹配条件
-    assert "external_userid" in captured["sql"]
-    assert captured["params"]["unbound"] == "unbound"
-
-
-def test_unbind_admin_skips_identity(monkeypatch):
-    captured = {}
-
-    def fake_execute(sql, params=None):
-        captured["sql"] = sql
-        return 1
-
-    monkeypatch.setattr(db, "agent_execute", fake_execute)
-    binding.unbind(IDENTITY, "s1", admin=True)
-    assert "external_userid" not in captured["sql"]
+    monkeypatch.setattr(db, "agent_query", fake_query)
+    children = binding.list_active_children(7, IDENTITY)
+    assert len(children) == 1
+    assert captured["params"]["tenant_id"] == 7
+    assert captured["params"]["verified"] == 1
+    assert "b.tenant_id = %(tenant_id)s" in captured["sql"]
 
 
-def test_unbind_not_found_raises(monkeypatch):
-    monkeypatch.setattr(db, "agent_execute", lambda sql, params=None: 0)
-    with pytest.raises(binding.BindingError):
-        binding.unbind(IDENTITY, "s1")
-
-
-def test_disabled_agent_db_rejects_write(monkeypatch):
-    settings.agent_db_enabled = False
-    with pytest.raises(binding.BindingError):
-        binding.bind(IDENTITY, "s1", "小明")
-
-
-def test_list_children_empty_when_disabled(monkeypatch):
-    settings.agent_db_enabled = False
-    assert binding.list_active_children(IDENTITY) == []
+def test_public_main_has_no_binding_write_endpoints():
+    src = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
+    assert '@app.post("/api/v1/binding")' not in src
+    assert '@app.delete("/api/v1/binding")' not in src
+    assert "admin: bool" not in src

@@ -7,6 +7,5 @@ redis>=5.0
 pycryptodome>=3.20
 python-multipart>=0.0.9
 openai>=1.30
-# 排期库只读驱动：MySQL 用 pymysql；PostgreSQL 改用 psycopg2-binary
+# Agent 自有库 agent_center 驱动（业务排期库不再由 Python 直连）
 pymysql>=1.1.0
-# psycopg2-binary>=2.9.9

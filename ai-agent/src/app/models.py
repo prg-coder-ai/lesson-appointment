@@ -53,9 +53,8 @@ class BindingRecord:
     wx_openid: Optional[str] = None
     wx_unionid: Optional[str] = None
     guardian_phone: Optional[str] = None
-    phone_search_idx: Optional[str] = None
-    verified: int = 1
-    bind_source: str = "wecom_contact"
+    verified: int = 0
+    bind_source: str = "pending_audit"
     status: str = "active"
 
 
