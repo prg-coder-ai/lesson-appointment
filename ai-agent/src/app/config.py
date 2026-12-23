@@ -12,18 +12,21 @@ class Settings(BaseSettings):
     token: str = ""
     encoding_aes_key: str = ""
 
+    # 内部服务鉴权：Agent → Java /api/v1/agent/query/*，独立于 crypto.hmac-key
+    agent_api_hmac_key: str = ""
+
     # 服务
     app_host: str = "0.0.0.0"
-    app_port: int = 8000
+    app_port: int = 8093
 
-    # Redis（可选）
-    redis_enabled: bool = False
+    # Redis（v1.1 强制幂等：MsgId / 会话 / Stream / 字典缓存 / HMAC nonce）
+    redis_enabled: bool = True
     redis_host: str = "127.0.0.1"
     redis_port: int = 6379
     redis_db: int = 0
     redis_password: str = ""
 
-    # 业务排期库（只读账号；db_enabled=false 时回退演示数据）
+    # 业务排期库（v1.1 起 Agent 不再直连，WP4 移除以下 db_* 字段）
     # 现网为 MySQL，库名 lesson_appointment（见 api/src/main/resources/application.properties）
     db_enabled: bool = False
     db_type: str = "mysql"  # mysql | postgres
