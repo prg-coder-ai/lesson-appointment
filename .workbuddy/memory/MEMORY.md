@@ -51,7 +51,8 @@ Result.code=int；fail 白名单 {200,400,401,403,404,409,500,1001}；401/403 �
 ## 智能客服 Agent（2026-12-24，分支 ai_agent）
 - 决策：Python Agent + Java 只读问答 API；API+只读控制；Web 类比 classroom 并入 admin.html。1C 双通道提醒 / 2C 人工审核 / 3B 同租户多企微应用 / 4D 留存可配（平台默认 90 + 租户覆盖）。
 - 文档：ai-agent/docs/ 下评审意见、方案 v1.1、推进计划（WP0~WP11）、各阶段代码说明。
-- 进度：WP0 完成（建 `agent_center` 库 + `bot_readonly` 仅 SELECT 7 表 + `agent_app` 仅 agent_center DML；`AGENT_API_HMAC_KEY` 独立 secrets 不进 keys.env）；WP1 完成并随 WP0 合并提交 0a5fec6b。企微凭据与坐席名单待 WP7 前提供。
+- 进度：WP0 完成（建 `agent_center` 库 + `bot_readonly` 仅 SELECT 7 表 + `agent_app` 仅 agent_center DML；`AGENT_API_HMAC_KEY` 独立 secrets 不进 keys.env）；WP1 随 WP0 合并提交 0a5fec6b；WP2 独立提交 b21a1192（6 端点只读 API + 四处白名单）。企微凭据与坐席名单待 WP7 前提供。
+- 待拍板：现网 api 无 Redis 客户端依赖，WP2 nonce 防重放暂用 JVM 缓存（单实例有效）；多实例严格去重是否引入 spring-boot-starter-data-redis。
 
 ## 排障
 - 工具链实测（2026-12-24）：JAVA_HOME=D:\c_programe\Java\jdk-17、Maven 3.6.3（D:\c_programe\apache-maven-3.6.3）；旧记 JDK21 与 D:\program\mysql84 路径已失效，MySQL 客户端在 D:\c_programe\mysql-8.0.23-winx64\bin\mysql.exe（root/123456）。
