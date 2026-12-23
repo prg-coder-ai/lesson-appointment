@@ -221,6 +221,14 @@ const PERMIT_ALL = [
   '/api/v1/classroom-callback/events',
   '/api/v1/classroom-callback/alerts',
   '/api/v1/classroom-callback/reconcile',
+  // 智能客服 Agent 只读问答端点（独立 AGENT_API_HMAC_KEY 验签，不走 JWT）
+  // 四处白名单同步：SecurityConfig / JwtFilter / WebMvcConfig / 本清单
+  '/api/v1/agent/query/teachers',
+  '/api/v1/agent/query/public-schedule',
+  '/api/v1/agent/query/student-schedule',
+  '/api/v1/agent/query/teacher-profile',
+  '/api/v1/agent/verify/guardian',
+  '/api/v1/agent/dict',
 ];
 const isPermitAll = (p) => PERMIT_ALL.includes(p);
 

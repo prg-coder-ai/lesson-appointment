@@ -198,6 +198,15 @@ public class SecurityConfig {
                             "/api/v1/classroom-callback/reconcile"
                     ).permitAll();
 
+                    // 智能客服 Agent 只读问答端点（独立 AGENT_API_HMAC_KEY 验签，不走 JWT）
+                    // 四处白名单同步：SecurityConfig / JwtFilter / WebMvcConfig / authz PERMIT_ALL
+                    // 管理端 /api/v1/agent/config 等端点不在此列，仍走 JWT + AuthzRules。
+                    auth.requestMatchers(
+                            "/api/v1/agent/query/*",
+                            "/api/v1/agent/verify/guardian",
+                            "/api/v1/agent/dict"
+                    ).permitAll();
+
                     // 教师已上传图片公开伺服（免登录，匿名学生浏览发布页也要看得到）。
                     // 与 JwtFilter.WHITELIST_PREFIXES / WebMvcConfig.EXCLUDE_PATTERNS /
                     // 守卫 PERMIT_ALL 四处同步；双路径形态（/api/v1 前缀 + 裸路径）。

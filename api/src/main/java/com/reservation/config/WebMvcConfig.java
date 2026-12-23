@@ -73,6 +73,15 @@ public class WebMvcConfig implements WebMvcConfigurer {
             "/api/v1/classroom-callback/events", "/classroom-callback/events",
             "/api/v1/classroom-callback/alerts", "/classroom-callback/alerts",
             "/api/v1/classroom-callback/reconcile", "/classroom-callback/reconcile",
+            // 智能客服 Agent 只读问答（HMAC 签名鉴权，无 JWT/无登录态租户上下文）
+            // 四处白名单同步：SecurityConfig / JwtFilter / WebMvcConfig / authz PERMIT_ALL
+            // 第四同步点按精确双路径形态核对，故 6 端点 × 两种形态逐一登记。
+            "/api/v1/agent/query/teachers", "/agent/query/teachers",
+            "/api/v1/agent/query/public-schedule", "/agent/query/public-schedule",
+            "/api/v1/agent/query/student-schedule", "/agent/query/student-schedule",
+            "/api/v1/agent/query/teacher-profile", "/agent/query/teacher-profile",
+            "/api/v1/agent/verify/guardian", "/agent/verify/guardian",
+            "/api/v1/agent/dict", "/agent/dict",
             "/js/**", "/css/**", "/images/**", "/favicon.ico",
             "/error"
     };
