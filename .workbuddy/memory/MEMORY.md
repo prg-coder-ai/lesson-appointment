@@ -4,6 +4,7 @@
 - 连续失败 2~3 次即问用户；先证据后修；写完直接交付、跳过自测但要编译验证；不可逆操作拒绝。
 - 输出首行【YYYY-MM-DD HH:mm】，末尾 🔔🔔🔔。
 - 改既有校验先摆事实+选项让用户拍板；用户库数据只诊断不清理。
+- 智能客服 Agent 等分阶段任务：每阶段完成后须「添加代码说明 + 语法测试 + 提交 git」（用户 2026-12-24 约定）。
 
 ## 守卫 17 道（npm run check:<name>，逃生 SKIP_<大写>）
 core.hooksPath=tools/git-hooks。shared-sync/authz/cascade/ddl-align/tz/global-collide/scheduler/actuator/tenant-xt/secret-env/result-contract/date-contract/status-contract/itest-sut/bridge-exports/endpoints/admin-self-lock/headers。
@@ -47,8 +48,14 @@ Result.code=int；fail 白名单 {200,400,401,403,404,409,500,1001}；401/403 �
 - 深链：classroom.html?scheduleId=<key>；课前 classroom-prep.html?scheduleId=&mode=student。
 - 网页验证：`cd classroom-app && node scripts/serve.js 8098`，浏览器开 my-classroom.html / classroom.html；默认 prod server 模式的 frontendOrigin 是占位域名，本地验证需直接开具体页或改用 dev/local 模式。
 
+## 智能客服 Agent（2026-12-24，分支 ai_agent）
+- 决策：Python Agent + Java 只读问答 API；API+只读控制；Web 类比 classroom 并入 admin.html。1C 双通道提醒 / 2C 人工审核 / 3B 同租户多企微应用 / 4D 留存可配（平台默认 90 + 租户覆盖）。
+- 文档：ai-agent/docs/ 下评审意见、方案 v1.1、推进计划（WP0~WP11）、各阶段代码说明。
+- 进度：WP0 完成（建 `agent_center` 库 + `bot_readonly` 仅 SELECT 7 表 + `agent_app` 仅 agent_center DML；`AGENT_API_HMAC_KEY` 独立 secrets 不进 keys.env）；WP1 完成并随 WP0 合并提交 0a5fec6b。企微凭据与坐席名单待 WP7 前提供。
+
 ## 排障
-- JDK21 路径 C:\Program Files\Eclipse Adoptium\jdk-21.0.8.9-hotspot\bin；MySQL D:\program\mysql84\bin\mysql.exe（root/123456）。
+- 工具链实测（2026-12-24）：JAVA_HOME=D:\c_programe\Java\jdk-17、Maven 3.6.3（D:\c_programe\apache-maven-3.6.3）；旧记 JDK21 与 D:\program\mysql84 路径已失效，MySQL 客户端在 D:\c_programe\mysql-8.0.23-winx64\bin\mysql.exe（root/123456）。
+- 既有 `api/.mvn/maven.config` 的 `# -----` 注释行会使 Maven 3.6.3 报 `Unrecognized option: -----`，全量 mvn compile 受阻；可用 javac + 本地 rep jar 精确编译改动文件验证，勿擅自改既有配置。
 - 云托管无 K8s DNS；服务间调用用内网域名或公网域名；变量 proxy_pass 必须 resolver。
 - 前端上游走运行时 env（API_UPSTREAM/MSG_UPSTREAM），不进镜像。
 - check:cascade / check:secret-env 历史遗留失败，用 SKIP_。
