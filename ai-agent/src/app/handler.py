@@ -66,12 +66,14 @@ def _handoff(
         ticket_id = tools.create_ticket(tenant_id, context.get("intent") or "unknown",
                                         reason, context, external_userid=external_userid)
     except RuntimeError:
-        return Reply(text=f"好的，{reason}已转人工，教务老师会尽快联系您。", handoff=True)
+        return Reply(text=f"好的，{reason}已转人工，教务老师会尽快联系您。",
+                     handoff=True, handoff_reason=reason)
     return Reply(
         text=f"好的，{reason}已为您登记（工单编号：{ticket_id}），"
              "教务老师会在工作时间内联系您，请留意消息。",
         handoff=True,
         ticket_id=ticket_id,
+        handoff_reason=reason,
     )
 
 

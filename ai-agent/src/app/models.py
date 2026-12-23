@@ -64,4 +64,5 @@ class Reply:
     text: str
     handoff: bool = False
     ticket_id: Optional[str] = None
+    handoff_reason: str = ""
     rows: List[ScheduleRow] = field(default_factory=list)

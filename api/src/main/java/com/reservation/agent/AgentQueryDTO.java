@@ -53,4 +53,9 @@ public final class AgentQueryDTO {
     public record DictCourse(String id, String name) {}
 
     public record AgentDict(List<DictTeacher> teachers, List<DictCourse> courses, List<String> intents) {}
+
+    /** 4D 留存配置：平台默认 + 各租户覆盖值（不含任何凭据或业务明细） */
+    public record TenantRetention(long tenantId, int days) {}
+
+    public record RetentionConfigView(int platformDays, List<TenantRetention> tenants) {}
 }

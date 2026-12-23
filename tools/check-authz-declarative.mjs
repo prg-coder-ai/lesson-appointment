@@ -227,6 +227,7 @@ const PERMIT_ALL = [
   '/api/v1/agent/query/public-schedule',
   '/api/v1/agent/query/student-schedule',
   '/api/v1/agent/query/teacher-profile',
+  '/api/v1/agent/query/retention-config',
   '/api/v1/agent/verify/guardian',
   '/api/v1/agent/dict',
 ];

@@ -149,6 +149,31 @@ def log_message(
     )
 
 
+def update_ticket_notify_status(
+    tenant_id: int,
+    ticket_id: str,
+    wecom_status: str,
+    inbox_status: str,
+) -> int:
+    """1C：把企微推送与站内留痕两路送达状态写回 handoff_ticket。"""
+    _require_agent_db()
+    tid = java_query.resolve_tenant_id(tenant_id)
+    return db.agent_execute(
+        """
+        UPDATE handoff_ticket
+           SET notify_wecom_status = %(wecom_status)s,
+               notify_inbox_status = %(inbox_status)s
+         WHERE ticket_id = %(ticket_id)s AND tenant_id = %(tenant_id)s
+        """,
+        {
+            "ticket_id": ticket_id,
+            "tenant_id": tid,
+            "wecom_status": (wecom_status or "failed")[:16],
+            "inbox_status": (inbox_status or "failed")[:16],
+        },
+    )
+
+
 def _require_agent_db() -> None:
     if not settings.agent_db_enabled:
         raise RuntimeError("Agent 自有库未启用（agent_db_enabled=false），无法写工单或留痕")

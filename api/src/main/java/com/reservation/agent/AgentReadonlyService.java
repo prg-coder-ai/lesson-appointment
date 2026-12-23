@@ -8,9 +8,13 @@ import com.reservation.common.ScheduleInstances;
 import com.reservation.dto.ScheduleVO;
 import com.reservation.entity.*;
 import com.reservation.mapper.*;
+import com.reservation.service.SysConfigService;
 import com.reservation.utils.CryptoUtil;
 import com.reservation.utils.TenantContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+
+import javax.sql.DataSource;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -49,6 +53,8 @@ public class AgentReadonlyService {
     private final TeacherProfessionalMapper teacherProfessionalMapper;
     private final TeacherPublishedProfileMapper teacherPublishedProfileMapper;
     private final CryptoUtil cryptoUtil;
+    private final DataSource mainDataSource;
+    private final SysConfigService sysConfigService;
 
     public AgentReadonlyService(UserMapper userMapper,
                                 CourseMapper courseMapper,
@@ -57,7 +63,9 @@ public class AgentReadonlyService {
                                 AppointmentMapper appointmentMapper,
                                 TeacherProfessionalMapper teacherProfessionalMapper,
                                 TeacherPublishedProfileMapper teacherPublishedProfileMapper,
-                                CryptoUtil cryptoUtil) {
+                                CryptoUtil cryptoUtil,
+                                DataSource mainDataSource,
+                                SysConfigService sysConfigService) {
         this.userMapper = userMapper;
         this.courseMapper = courseMapper;
         this.courseScheduleMapper = courseScheduleMapper;
@@ -66,6 +74,20 @@ public class AgentReadonlyService {
         this.teacherProfessionalMapper = teacherProfessionalMapper;
         this.teacherPublishedProfileMapper = teacherPublishedProfileMapper;
         this.cryptoUtil = cryptoUtil;
+        this.mainDataSource = mainDataSource;
+        this.sysConfigService = sysConfigService;
+    }
+
+    /** 7. 4D 留存配置：平台默认（sys_system_config）+ 租户覆盖（sys_tenant_agent_config）。
+     *  Python 侧不直连业务库，清理任务经本只读端点取各租户生效天数。 */
+    public RetentionConfigView queryRetentionConfig(QueryRequest req) {
+        int platformDays = sysConfigService.getInt("agent.message.retention.days", 90);
+        JdbcTemplate jdbc = new JdbcTemplate(mainDataSource);
+        List<TenantRetention> tenants = jdbc.query(
+                "SELECT tenant_id, message_retention_days FROM sys_tenant_agent_config "
+                        + "WHERE message_retention_days IS NOT NULL",
+                (rs, i) -> new TenantRetention(rs.getLong("tenant_id"), rs.getInt("message_retention_days")));
+        return new RetentionConfigView(platformDays, tenants);
     }
 
     /** 1. 教师检索：姓名解密后匹配，支持"X老师"姓氏候选 */

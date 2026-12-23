@@ -206,3 +206,15 @@ def fetch_dict(tenant_id: int) -> Dict[str, Any]:
         "intents": data.get("intents") or [],
         "degraded": False,
     }
+
+
+def query_retention_config() -> Dict[str, Any]:
+    """4D 留存配置：平台默认 + 各租户覆盖值（只读元数据，不含业务明细）。"""
+    tid = resolve_tenant_id()
+    data = _post("/api/v1/agent/query/retention-config", {"tenantId": tid}, tid)
+    if not isinstance(data, dict):
+        raise JavaQueryError("留存配置响应格式异常")
+    return {
+        "platformDays": data.get("platformDays"),
+        "tenants": data.get("tenants") or [],
+    }

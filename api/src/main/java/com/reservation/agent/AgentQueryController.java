@@ -66,6 +66,11 @@ public class AgentQueryController {
         return execute(request, rawBody, readonlyService::dict);
     }
 
+    @PostMapping("/query/retention-config")
+    public Result<RetentionConfigView> queryRetentionConfig(HttpServletRequest request, @RequestBody String rawBody) {
+        return execute(request, rawBody, readonlyService::queryRetentionConfig);
+    }
+
     @FunctionalInterface
     private interface QueryAction<T> {
         T run(QueryRequest req);

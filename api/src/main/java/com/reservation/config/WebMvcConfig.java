@@ -80,6 +80,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
             "/api/v1/agent/query/public-schedule", "/agent/query/public-schedule",
             "/api/v1/agent/query/student-schedule", "/agent/query/student-schedule",
             "/api/v1/agent/query/teacher-profile", "/agent/query/teacher-profile",
+            "/api/v1/agent/query/retention-config", "/agent/query/retention-config",
             "/api/v1/agent/verify/guardian", "/agent/verify/guardian",
             "/api/v1/agent/dict", "/agent/dict",
             "/js/**", "/css/**", "/images/**", "/favicon.ico",
