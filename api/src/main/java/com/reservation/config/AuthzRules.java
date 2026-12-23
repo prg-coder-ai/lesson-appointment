@@ -472,6 +472,23 @@ public final class AuthzRules {
         r.add(new Rule(HttpMethod.GET, "/api/v1/app-package/download/{id}", ALL_ROLES, "≡checkAnyLogin 下载安装包（写审计，流式返回）"));
         r.add(new Rule(HttpMethod.GET, "/api/v1/app-package/storage", PLATFORM_ONLY, "≡checkPlatformAdmin 存储目录（排障用）"));
 
+        // ==================== 九、智能客服 Agent 管理端（2026-12-24 WP3）====================
+        // 与课堂 /eclassroom/config 同范式：/config 各登录角色可查本租户显隐开关；
+        // 其余端点限平台/租户管理员，方法体 permissionCheck.checkAdmin 二次兜底。
+        // 注意：WP2 的 /api/v1/agent/query/*、/verify/guardian、/dict 走 HMAC + 四处白名单，
+        //       全部是 POST，不与下列 GET/POST 管理端点冲突，且不进白名单。
+        r.add(new Rule(HttpMethod.GET, "/api/v1/agent/config", ALL_ROLES, "≡checkAnyLogin 本租户智能客服配置（各角色显隐 UI）"));
+        r.add(new Rule(HttpMethod.GET, "/api/v1/agent/channels", PLATFORM_OR_TENANT_ADMIN, "≡checkAdmin 渠道配置列表（凭据脱敏）"));
+        r.add(new Rule(HttpMethod.POST, "/api/v1/agent/channels/save", PLATFORM_OR_TENANT_ADMIN, "≡checkAdmin 新增/修改企微渠道（3B 多应用）"));
+        r.add(new Rule(HttpMethod.POST, "/api/v1/agent/config/update", PLATFORM_OR_TENANT_ADMIN, "≡checkAdmin 更新租户开关/时区/留存天数"));
+        r.add(new Rule(HttpMethod.GET, "/api/v1/agent/conversations", PLATFORM_OR_TENANT_ADMIN, "≡checkAdmin 会话观察（脱敏摘要）"));
+        r.add(new Rule(HttpMethod.GET, "/api/v1/agent/tickets", PLATFORM_OR_TENANT_ADMIN, "≡checkAdmin 转人工工单列表"));
+        r.add(new Rule(HttpMethod.POST, "/api/v1/agent/tickets/{id}/takeover", PLATFORM_OR_TENANT_ADMIN, "≡checkAdmin 坐席接管"));
+        r.add(new Rule(HttpMethod.POST, "/api/v1/agent/tickets/{id}/reply", PLATFORM_OR_TENANT_ADMIN, "≡checkAdmin 坐席回复留痕"));
+        r.add(new Rule(HttpMethod.POST, "/api/v1/agent/tickets/{id}/close", PLATFORM_OR_TENANT_ADMIN, "≡checkAdmin 关闭工单"));
+        r.add(new Rule(HttpMethod.GET, "/api/v1/agent/bindings", PLATFORM_OR_TENANT_ADMIN, "≡checkAdmin 家长子女绑定列表（手机号不出参）"));
+        r.add(new Rule(HttpMethod.POST, "/api/v1/agent/bindings/audit", PLATFORM_OR_TENANT_ADMIN, "≡checkAdmin 绑定审核（2C 强制手机号核对）"));
+
         return List.copyOf(r);
     }
 }
