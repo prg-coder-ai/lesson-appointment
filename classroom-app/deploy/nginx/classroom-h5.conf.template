@@ -1,0 +1,184 @@
+# ==============================================================================
+# 课堂独立 App · H5（server 模式）宿主机 nginx 站点模板
+# ==============================================================================
+# 用途：给课堂 H5 一个**独立域名**（如 classroom.example.com），静态托管
+#       classroom-app/www，并把 /api/v1/*、/ws/* 分流到三个后端服务。
+#       页面与 API 同源 → 不需要 CORS、不需要绝对地址、不需要 Capacitor 壳。
+#
+# 渲染占位符（由 classroom-app/deploy/publish-h5.sh 用 sed 替换）：
+#   {{SERVER_NAME}}       站点域名，如 classroom.example.com
+#   {{WEB_ROOT}}          静态根，默认 /var/www/classroom-h5
+#   {{BOOKING_UPSTREAM}}  预约主服务，默认 http://127.0.0.1:8081
+#   {{MSG_UPSTREAM}}      消息服务，默认 http://127.0.0.1:8090
+#   {{CLASSROOM_UPSTREAM}} 课堂服务，默认 http://127.0.0.1:8092
+#
+# 部署前提（缺一 nginx -t 失败，整站起不来）：
+#   1. 证书已签：/etc/letsencrypt/live/{{SERVER_NAME}}/{fullchain,privkey}.pem
+#      —— certbot 未签之前**不要 ln -s 启用**，发布脚本会自动跳过启用。
+#   2. /etc/nginx/conf.d/00-limit-req-zone.conf 已就位（限流 zone 定义在 http{}）。
+#   3. /etc/nginx/proxy_params 已就位（CentOS/Anolis 无自带，需从仓库补）。
+#
+# ★ 分流清单与 doc-develop/90-tools/dev-proxy.js#toClassroomService / toMessageService
+#   逐条对齐。改动前先改那边（唯一事实源），否则会出现「本地能跑、上线 404」。
+#
+# ★ location 前缀策略（务必理解，改配置最容易踩的坑）：
+#   - 具体 API 前缀用 `^~`：命中即止，不再检查后面的静态正则。
+#     否则 /api/v1/files/xxx.mp4 会被 `location ~* \.(js|css|mp4)$` 抢走 →
+#     在静态根找文件 → 404，表现是「课件/录播打不开，其他都正常」。
+#   - 通用 `/api/v1/` 兜底**刻意不用 ^~**：要让登录限流、公开 GET 限流那两条
+#     正则 location 有机会匹配（^~ 命中会跳过所有正则，限流被静默绕过）。
+#   - 全文件不使用 add_header 于 location 内，避免 nginx 覆盖式继承把
+#     server 级 6 个安全头整组抹掉；缓存一律用 expires。唯一例外是
+#     /api/v1/files/（讲稿内联需要 SAMEORIGIN），那里已成套重发 6 头。
+# ==============================================================================
+
+server {
+    listen 80;
+    server_name {{SERVER_NAME}};
+    location /.well-known/acme-challenge/ { root /var/www/html; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl http2;
+    server_name {{SERVER_NAME}};
+
+    ssl_certificate     /etc/letsencrypt/live/{{SERVER_NAME}}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{SERVER_NAME}}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    root   {{WEB_ROOT}};
+    index  index.html;
+    charset utf-8;
+
+    server_tokens off;
+    client_max_body_size 20m;
+
+    # 等保 P0-2：6 大安全响应头 + HSTS
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    # 课堂音视频：camera/microphone 必须 self；写成 camera=() 连页面自身都禁。
+    add_header Permissions-Policy "geolocation=(), microphone=(self), camera=(self)" always;
+
+    # ---- 消息服务 :8090 ----
+    location ^~ /api/v1/sse {
+        proxy_pass {{MSG_UPSTREAM}};
+        include /etc/nginx/proxy_params;
+        proxy_http_version 1.1;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_set_header Connection '';
+        proxy_read_timeout 3600s;
+        chunked_transfer_encoding on;
+        limit_req zone=api_zone burst=50 nodelay;
+        limit_req_status 429;
+    }
+    location ^~ /api/v1/message   { proxy_pass {{MSG_UPSTREAM}}; include /etc/nginx/proxy_params; }
+    location ^~ /api/v1/sensitive { proxy_pass {{MSG_UPSTREAM}}; include /etc/nginx/proxy_params; }
+    location ^~ /api/v1/users/    { proxy_pass {{MSG_UPSTREAM}}; include /etc/nginx/proxy_params; }
+
+    # ---- 课堂服务 :8092 ----
+    # 无子段端点必须 `=` 精确：POST /api/v1/admin/classrooms（创建临时课堂）
+    # 路径恰好等于前缀去尾斜杠，永远匹配不到带尾斜杠的 ^~ location。
+    location = /api/v1/admin/classrooms { proxy_pass {{CLASSROOM_UPSTREAM}}; include /etc/nginx/proxy_params; }
+    location ^~ /api/v1/admin/classrooms/ { proxy_pass {{CLASSROOM_UPSTREAM}}; include /etc/nginx/proxy_params; }
+    location ^~ /api/v1/admin/monitor/    { proxy_pass {{CLASSROOM_UPSTREAM}}; include /etc/nginx/proxy_params; }
+    location ^~ /api/v1/admin/reports/    { proxy_pass {{CLASSROOM_UPSTREAM}}; include /etc/nginx/proxy_params; }
+    location ^~ /api/v1/admin/reconcile/  { proxy_pass {{CLASSROOM_UPSTREAM}}; include /etc/nginx/proxy_params; }
+    location ^~ /api/v1/admin/audit/      { proxy_pass {{CLASSROOM_UPSTREAM}}; include /etc/nginx/proxy_params; }
+    location ^~ /api/v1/admin/contract/   { proxy_pass {{CLASSROOM_UPSTREAM}}; include /etc/nginx/proxy_params; }
+    location ^~ /api/v1/admin/exports/    { proxy_pass {{CLASSROOM_UPSTREAM}}; include /etc/nginx/proxy_params; proxy_read_timeout 300s; proxy_buffering off; }
+    location ^~ /api/v1/classrooms/       { proxy_pass {{CLASSROOM_UPSTREAM}}; include /etc/nginx/proxy_params; }
+    location ^~ /api/v1/attendance/       { proxy_pass {{CLASSROOM_UPSTREAM}}; include /etc/nginx/proxy_params; }
+    location ^~ /api/v1/recordings/       { proxy_pass {{CLASSROOM_UPSTREAM}}; include /etc/nginx/proxy_params; }
+    location ^~ /api/v1/uploads/          { proxy_pass {{CLASSROOM_UPSTREAM}}; include /etc/nginx/proxy_params; proxy_read_timeout 300s; }
+    # 复数 schedules 归课堂（排期事件接收）；单数 /api/v1/schedule 归 booking 兜底。
+    location ^~ /api/v1/schedules/        { proxy_pass {{CLASSROOM_UPSTREAM}}; include /etc/nginx/proxy_params; }
+    location ^~ /api/v1/rtc/              { proxy_pass {{CLASSROOM_UPSTREAM}}; include /etc/nginx/proxy_params; }
+    # 签名文件：讲稿 PDF/回放可 iframe 内联，X-Frame-Options 降到 SAMEORIGIN。
+    # 注意 add_header 覆盖式继承：本 location 出现 add_header 后，server 级 6 头
+    # 全部不再下发，故这里必须把 6 头成套重发（缺一条等保审计就报缺头）。
+    location ^~ /api/v1/files/ {
+        proxy_pass {{CLASSROOM_UPSTREAM}};
+        include /etc/nginx/proxy_params;
+        proxy_read_timeout 300s;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-XSS-Protection "1; mode=block" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "geolocation=(), microphone=(self), camera=(self)" always;
+    }
+    # 课堂 WebSocket：白板/心跳/信令三通道，Upgrade + 长连接超时缺一不可。
+    location ^~ /ws/classrooms/ {
+        proxy_pass {{CLASSROOM_UPSTREAM}};
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade    $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+    # 课堂回调预约系统的落点，必须留 booking，不能被 8092 抢。
+    location ^~ /api/v1/classroom-callback/ { proxy_pass {{BOOKING_UPSTREAM}}; include /etc/nginx/proxy_params; }
+
+    # ---- 预约主服务 :8081（限流正则 + 兜底）----
+    # 登录/注册 5 r/s（防暴力破解）
+    location ~* ^/api/v1/(auth/login|auth/refreshToken|auth/logout|auth/wechat-login|auth/wechat-register|auth/wechat/qr|auth/wechat/pc-callback|user/register|promo/register-tenant|promo/register-user|promo/referral/validate)$ {
+        proxy_pass {{BOOKING_UPSTREAM}};
+        include /etc/nginx/proxy_params;
+        limit_req zone=login_zone burst=10 nodelay;
+        limit_req_status 429;
+    }
+    # 公开只读 50 r/s
+    location ~* ^/api/v1/(teacher/published|course/public|tenant/public|industry/options|apiInfo|system/info|tenant/name|legal/doc|term/map|interfaces) {
+        proxy_pass {{BOOKING_UPSTREAM}};
+        include /etc/nginx/proxy_params;
+        limit_req zone=public_zone burst=30 nodelay;
+        limit_req_status 429;
+    }
+    # 通用兜底：**不用 ^~**（让上面两条正则生效）
+    location /api/v1/ {
+        proxy_pass {{BOOKING_UPSTREAM}};
+        include /etc/nginx/proxy_params;
+        proxy_read_timeout 120s;
+        limit_req zone=api_zone burst=50 nodelay;
+        limit_req_status 429;
+    }
+    location /actuator/ {
+        proxy_pass {{BOOKING_UPSTREAM}};
+        access_log off;
+        limit_req zone=public_zone burst=10 nodelay;
+        limit_req_status 429;
+    }
+    # 运维探针（可选）
+    location = /h5-health {
+        access_log off;
+        default_type text/plain;
+        return 200 "classroom-h5 ok\n";
+    }
+
+    # ---- 静态资源 ----
+    # 多页应用（index / login / my-classroom / classroom / ops / verify），不做 SPA 回退：
+    # 路径错就该 404，回退会让错链静默变首页，排查时极难发现。
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff2?|ttf|eot|otf|mp4|webm|webp)$ {
+        expires 7d;
+        try_files $uri =404;
+        access_log off;
+    }
+    location ~* \.html$ { expires -1; }
+    location = /build-info.json { expires -1; }
+    location / { try_files $uri $uri/ =404; }
+
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml text/javascript image/svg+xml;
+    gzip_min_length 1024;
+    gzip_comp_level 6;
+    gzip_vary on;
+}

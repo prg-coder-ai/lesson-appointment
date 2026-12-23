@@ -1,0 +1,62 @@
+{
+  "shot": "E03_S12",
+  "title": "第3集 3-12 左侧系统维护·租户信息· 只读页：基本信息 + 资源",
+  "shotNo": "3-12",
+  "recordMode": "auto",
+  "scene": "左侧「系统维护 → 租户信息」→ 只读页：基本信息 + 资源额度表「资源、已用、限额、余量」；镜头停在余量偏低的资源行，配文字\"额度不足请联系平台管理员\"",
+  "narrationSeconds": 8.5,
+  "targetSeconds": 14.0,
+  "session": "tenant_admin",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    2.4,
+    5.6,
+    9.4
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位租户信息",
+      "selector": "div.menu-item[key=\"tenant_info\"]",
+      "until": 1.7999999999999998
+    },
+    {
+      "at": 1.7999999999999998,
+      "action": "click",
+      "label": "打开租户信息",
+      "selector": "div.menu-item[key=\"tenant_info\"]",
+      "until": 2.5999999999999996
+    },
+    {
+      "at": 2.6999999999999997,
+      "action": "waitVisible",
+      "label": "等待租户信息页",
+      "selector": "#dynamic-content-center",
+      "timeout": 15000
+    },
+    {
+      "at": 2.8,
+      "action": "hover",
+      "label": "基本信息区",
+      "selector": "#dynamic-content-center",
+      "until": 3.6
+    },
+    {
+      "at": 3.6,
+      "action": "scrollTo",
+      "label": "滚动到资源额度表",
+      "selector": "#dynamic-content-center table",
+      "until": 4.8
+    },
+    {
+      "at": 4.8,
+      "action": "hover",
+      "label": "资源额度行",
+      "selector": "#dynamic-content-center table tr",
+      "index": 0,
+      "until": 7.4
+    }
+  ]
+}

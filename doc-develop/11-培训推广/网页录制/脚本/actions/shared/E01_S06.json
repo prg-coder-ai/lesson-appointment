@@ -1,0 +1,11 @@
+{
+  "shot": "E01_S06",
+  "title": "第1集 1-6 手机投屏录制小程序首页与选课页，与网页端学生端课程预",
+  "shotNo": "1-6",
+  "recordMode": "composite",
+  "manual": true,
+  "role": "shared",
+  "scene": "手机投屏录制小程序首页与选课页，与网页端学生端「课程预订」卡片左右对照，两侧同时显示同一门课程、同一排期",
+  "narrationSeconds": 7.0,
+  "targetSeconds": 9.5
+}

@@ -1,0 +1,145 @@
+{
+  "shot": "E02_S04",
+  "role": "platform_admin",
+  "title": "第2集 2-4 租户管理列表行操作列：第 1 个编辑· 弹窗回填·底",
+  "startedAt": "2026-11-29T18:11:52+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***m",
+  "targetSeconds": 16.5,
+  "actualTargetSeconds": 16.5,
+  "durationSeconds": 16.52,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\live_platform_admin\\page@720e6fd39bc1661432a80a451358d644.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E02_S04.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S04_frame_01_4.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S04_frame_02_8.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E02_S04_frame_03_13.0s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 101.391,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位租户管理",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 1.204
+    },
+    {
+      "label": "打开租户管理",
+      "action": "click",
+      "at": 1.8,
+      "spent": 0.796
+    },
+    {
+      "label": "等待租户列表",
+      "action": "waitVisible",
+      "at": 2.7,
+      "spent": 0.0
+    },
+    {
+      "label": "首行操作列",
+      "action": "hover",
+      "at": 2.8,
+      "spent": 1.609
+    },
+    {
+      "label": "点编辑",
+      "action": "clickFirst",
+      "at": 4.4,
+      "spent": 0.781
+    },
+    {
+      "label": "等待回填弹窗",
+      "action": "waitVisible",
+      "at": 5.2,
+      "spent": 0.0
+    },
+    {
+      "label": "联系人字段",
+      "action": "hover",
+      "at": 6.0,
+      "spent": 1.203
+    },
+    {
+      "label": "保存回填",
+      "action": "click",
+      "at": 7.0,
+      "spent": 0.61
+    },
+    {
+      "label": "列表已刷新",
+      "action": "waitVisible",
+      "at": 7.8,
+      "spent": 0.031
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "continuousWindow": true,
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E02_S04.wav",
+      "played": true,
+      "error": ""
+    },
+    "sessionSaved": true,
+    "duration": 16.52,
+    "offsetSeconds": 101.391,
+    "redirectOk": false,
+    "linkage": false
+  },
+  "ok": false,
+  "error": "Error: Locator.click: Error: strict mode violation: locator(\"#tenant-body tr button\").filter(has_text=\"停用\") resolved to 6 elements:\n    1) <button class=\"btn btn-warning\" onclick=\"toggleTenantStatus(18,1)\">停用</button> aka get_by_role(\"button\", name=\"停用\").first\n    2) <button class=\"btn btn-warning\" onclick=\"toggleTenantStatus(16,1)\">停用</button> aka get_by_role(\"button\", name=\"停用\").nth(1)\n    3) <button class=\"btn btn-warning\" onclick=\"toggleTenantStatus(15,1)\">停用</button> aka get_by_role(\"button\", name=\"停用\").nth(2)\n    4) <button class=\"btn btn-warning\" onclick=\"toggleTenantStatus(14,1)\">停用</button> aka get_by_role(\"button\", name=\"停用\").nth(3)\n    5) <button class=\"btn btn-warning\" onclick=\"toggleTenantStatus(13,1)\">停用</button> aka get_by_role(\"button\", name=\"停用\").nth(4)\n    6) <button class=\"btn btn-warning\" onclick=\"toggleTenantStatus(12,1)\">停用</button> aka get_by_role(\"button\", name=\"停用\").nth(5)\n\nCall log:\n  - waiting for locator(\"#tenant-body tr button\").filter(has_text=\"停用\")\n",
+  "mode": "continuous-window",
+  "failStage": "录制",
+  "failReason": "Error: Locator.click: Error: strict mode violation: locator(\"#tenant-body tr button\").filter(has_text=\"停用\") resolved to 6 elements:\n    1) <button class=\"btn btn-warning\" onclick=\"toggleTenantStatus(18,1)\">停用</button> aka get_by_role(\"button\", name=\"停用\").first\n    2) <button class=\"btn btn-warning\" onclick=\"toggleTenantStatus(16,1)\">停用</button> aka get_by_role(\"button\", name=\"停用\").nth(1)\n    3) <button class=\"btn btn-warning\" onclick=\"toggleTenantStatus(15,1)\">停用</button> aka get_by_role(\"button\", name=\"停用\").nth(2)\n    4) <button class=\"btn btn-warning\" onclick=\"toggleTenantStatus(14,1)\">停用</button> aka get_by_role(\"button\", name=\"停用\").nth(3)\n    5) <button class=\"btn btn-warning\" onclick=\"toggleTenantStatus(13,1)\">停用</button> aka get_by_role(\"button\", name=\"停用\").nth(4)\n    6) <button class=\"btn btn-warning\" onclick=\"toggleTenantStatus(12,1)\">停用</button> aka get_by_role(\"button\", name=\"停用\").nth(5)\n\nCall log:\n  - waiting for locator(\"#tenant-body tr button\").filter(has_text=\"停用\")\n",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

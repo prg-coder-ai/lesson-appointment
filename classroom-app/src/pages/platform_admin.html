@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>跳转中…</title>
+</head>
+<body>
+  <p>正在进入工作台…</p>
+  <script>
+    // 独立站没有 platform_admin.html；role-router 已将平台管理员映射到 teacher.html。
+    // 保留 query / hash，兼容 pageUrl() 自动携带的平台租户码。
+    location.replace('teacher.html' + location.search + location.hash);
+  </script>
+  <noscript><a href="teacher.html">工作台</a></noscript>
+</body>
+</html>

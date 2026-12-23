@@ -15,6 +15,9 @@
 
   const API_BASE_URL = window.API_BASE_URL || '';
 
+  // 端点常量：统一取共享事实源 shared/apiPaths.js（经桥接挂到 window.ApiPaths）。
+  const ENDPOINTS = (window.ApiPaths && window.ApiPaths.ENDPOINTS) || {};
+
   /**
    * 统一 API 路径前缀：前后端分离后所有接口收敛到 /api/v1
    * - 绝对地址（含 http，如 message-service 的 MESSAGE_API_BASE_URL）原样返回
@@ -22,8 +25,16 @@
    * - 旧 /api/* 自动升 /api/v1
    * - 裸路径 /xxx 补 /api/v1
    * 注意：axios 对以 / 开头的 url 会忽略 baseURL，故不能靠设 baseURL 解决，必须改 url 字符串
+   *
+   * 权威源：shared/apiPaths.js 的 normalizeUrl（经桥接挂到 window.ApiPaths），与小程序端
+   * miniprogram/core/request.js 共用同一份实现。此处保留同语义的实现作为**降级快照**
+   * （bridge 未加载时兜底），不是第二权威源——改算法只改 shared/，再重跑桥接生成器。
    */
   function normalizeUrl(url) {
+    if (typeof window !== 'undefined' && window.ApiPaths
+        && typeof window.ApiPaths.normalizeUrl === 'function') {
+      return window.ApiPaths.normalizeUrl(url);
+    }
     if (!url) return url;
     if (/^https?:\/\//i.test(url)) return url;
     if (url.indexOf('/api/v1') === 0) return url;
@@ -84,25 +95,220 @@
 
   function getNewToken() {
     const refreshToken = localStorage.getItem('refreshToken');
-    // 修复：localStorage 存的是 JSON 字符串，必须先 JSON.parse 才能取字段
-    // 否则 cuser.account / cuser.role 都是 undefined，刷新接口拿不到账号 → 401 → 又触发刷新 → 死循环
-    let account = undefined;
-    let role = undefined;
-    try {
-      const cuserStr = localStorage.getItem('currentUser');
-      if (cuserStr) {
-        const cuser = JSON.parse(cuserStr);
-        account = cuser && cuser.account;
-        role = cuser && cuser.role;
-      }
-    } catch (e) {
-      console.warn('解析 currentUser 失败：', e);
-    }
-    return refreshTokenAxios.post('/auth/refreshToken', {
-      refreshToken: refreshToken,
-      account: account,
-      role: role
+    // 【P2 修复 2026-11-04】不再向后端传 account/role：
+    //   后端 authController.refreshToken 注释明确"完全忽略前端传的 account/role"，
+    //   role 从 user 表实时查。account 可能是手机号/邮箱（敏感信息），多余传输。
+    //   原 getNewToken 解析 currentUser 取 account/role 的逻辑也随之删除。
+    // 端点常量：权威源 shared/apiPaths.js 的 ENDPOINTS.AUTH_REFRESH（裸路径，
+    // 由 refreshTokenAxios 的请求拦截器统一过 normalizeUrl 补 /api/v1 前缀）。
+    return refreshTokenAxios.post(ENDPOINTS.AUTH_REFRESH || '/auth/refreshToken', {
+      refreshToken: refreshToken
     });
+  }
+
+  /**
+   * 【2026-11-05 复核修复】统一「清登录态 + 跳登录页」。
+   * #5：跳转执行后复位 isRedirecting，避免 RouterAdapter 拦截跳转后永久锁死。
+   */
+  function forceLogout(msg, config) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('currentUser');
+    showError(msg);
+    if (isRedirecting) return;
+    // 公开落地页 / 登录页：不跳登录页，否则与 index 的 tCode 重定向形成死循环
+    if (window.__PUBLIC_LANDING__ || config.noAuthRedirect || isLoginPage()) return;
+    isRedirecting = true;
+    saveLoginRedirect('401');
+    setTimeout(() => {
+      var _loginTarget = (typeof window.pageUrl === 'function') ? window.pageUrl('login.html') : './login.html';
+      if (window.RouterAdapter && typeof window.RouterAdapter.openUrl === 'function') {
+        window.RouterAdapter.openUrl(_loginTarget);
+      } else {
+        location.href = _loginTarget;
+      }
+      // 跳转未生效（被路由适配拦截 / iframe 内嵌）时释放锁，后续 401 仍可再试
+      isRedirecting = false;
+    }, 500);
+  }
+
+  function backendErrMsg(refreshErr, fallback) {
+    if (!refreshErr) return fallback;
+    if (typeof refreshErr === 'string') return refreshErr;
+    if (refreshErr.response && refreshErr.response.data) {
+      const d = refreshErr.response.data;
+      return (d && (d.message || d.msg)) || fallback;
+    }
+    return refreshErr.message || fallback;
+  }
+
+  /**
+   * 刷新成功后同步 currentUser 里的 token 快照（2026-11-20 N10 B1）。
+   *
+   * <p>登录时 auth.js 把 token 同时写进 localStorage.token 与 currentUser.token 两份；
+   * 刷新只更新前者就会分叉，而 autoLoginCheck 优先读 currentUser.token —— 读到旧值便判定
+   * 「登录已过期」并清掉 token/refreshToken/currentUser 跳登录页。于是只要发生过一次刷新，
+   * 此后任何页面重载都会掉线。
+   *
+   * <p>脏数据（currentUser 不可解析）直接清掉：留着只会让下一次进入继续读到坏值。
+   */
+  function syncCurrentUserToken(newToken) {
+    if (!newToken) return;
+    try {
+      const raw = localStorage.getItem('currentUser');
+      if (!raw) return;
+      const cur = JSON.parse(raw);
+      if (!cur || typeof cur !== 'object') return;
+      if (cur.token === newToken) return;
+      cur.token = newToken;
+      localStorage.setItem('currentUser', JSON.stringify(cur));
+    } catch (e) {
+      try { localStorage.removeItem('currentUser'); } catch (e2) { /* ignore */ }
+    }
+  }
+
+  /**
+   * 供「不走本拦截器」的模块复用一次刷新（2026-11-20 N10 A2）。
+   *
+   * <p>典型场景：消息中心 8090 用的是独立 axios 实例（baseURL 不同），它自己不接
+   * refreshAndReplay，401 时原先直接清态跳登录 —— 用户在页面停留超过 access 有效期（1 小时）
+   * 后点开消息中心就被登出，哪怕 refresh token 还有 6 天。
+   *
+   * <p>与 refreshAndReplay 的分工：这里只负责「换一张票」，不重放、不清态、不跳转；
+   * 失败时 throw，由调用方走自己的登出逻辑。
+   *
+   * <p>并发：与主链路共用 isRefreshing。若已有刷新在飞（主链路正在刷），等它落地后
+   * 直接返回本地新 token，避免同一时刻签发两对凭证。
+   */
+  async function refreshAccessTokenOnce() {
+    if (isRefreshing) {
+      // 等主链路刷新落地（最多约 5 秒），然后读它写回的新值
+      for (let i = 0; i < 50; i++) {
+        await new Promise((r) => setTimeout(r, 100));
+        if (!isRefreshing) break;
+      }
+      const t = localStorage.getItem('token');
+      if (!t) throw new Error('刷新未完成');
+      return t;
+    }
+    isRefreshing = true;
+    try {
+      const refreshRes = await getNewToken();
+      if (!(refreshRes && refreshRes.status === 200 && refreshRes.data && refreshRes.data.code === 200)) {
+        throw new Error((refreshRes && refreshRes.data && (refreshRes.data.message || refreshRes.data.msg)) || '刷新凭证失败');
+      }
+      const data = refreshRes.data.data || {};
+      if (!data.token) throw new Error('刷新接口未返回 token');
+      if (!window.__LOGGING_OUT__) {
+        localStorage.setItem('token', data.token);
+        if (data.refreshToken) localStorage.setItem('refreshToken', data.refreshToken);
+        syncCurrentUserToken(data.token);
+      }
+      return data.token;
+    } finally {
+      isRefreshing = false;
+    }
+  }
+
+  /**
+   * 【2026-11-05 复核修复】统一「刷新 + 重放」入口：
+   * HTTP 401（过滤器层）与 HTTP 200 + body.code=401（业务层）都走这里（#3）。
+   * 同时收口：
+   *   #1 只有明确 401 才清登录态；5xx / 网关错误只提示重试（refreshToken 仍有效）
+   *   #4 isRefreshing / requestQueue 用 finally 复位，避免异常导致队列永久 pending
+   *   #6 登出进行中（window.__LOGGING_OUT__）不把新 token 写回本地
+   */
+  async function refreshAndReplay(originalRequest, config) {
+    // 公开落地页 / 登录页 / 调用方显式声明：401 属预期，不刷新、不跳登录页
+    if (window.__PUBLIC_LANDING__ || config.noAuthRedirect || isLoginPage()) {
+      return Promise.reject(new Error('unauthorized'));
+    }
+    // 已重试过仍 401：新 token 也不行，清态并跳登录页
+    if (originalRequest._retry) {
+      forceLogout('登录已过期，请重新登录', config);
+      return Promise.reject(new Error('unauthorized'));
+    }
+    originalRequest._retry = true;
+
+    // 同一页面内已有刷新在进行：排队等待，刷新完成后用新 token 重放
+    if (isRefreshing) {
+      return new Promise((resolve, reject) => {
+        requestQueue.push({
+          resolve, reject,
+          fn: (newToken) => {
+            originalRequest.headers = originalRequest.headers || {};
+            originalRequest.headers.Authorization = `Bearer ${newToken}`;
+            service(originalRequest).then(resolve).catch(reject);
+          }
+        });
+      });
+    }
+
+    isRefreshing = true;
+    try {
+      const refreshRes = await getNewToken();
+      if (!(refreshRes && refreshRes.status === 200 && refreshRes.data && refreshRes.data.code === 200)) {
+        const e = new Error(
+          (refreshRes && refreshRes.data && (refreshRes.data.message || refreshRes.data.msg)) || '刷新凭证失败'
+        );
+        // Result.fail(500) 是 HTTP 200，必须带业务码才能在 catch 里识别服务异常
+        e.bizCode = (refreshRes && refreshRes.data && refreshRes.data.code) || null;
+        throw e;
+      }
+      const data = refreshRes.data.data || {};
+      const newToken = data.token;
+      const newRefreshToken = data.refreshToken;
+      if (!newToken) throw new Error('刷新接口未返回 token');
+
+      // #6：登出已开始 → 不再写回，避免登出后残留有效凭证
+      if (!window.__LOGGING_OUT__) {
+        localStorage.setItem('token', newToken);
+        if (newRefreshToken) localStorage.setItem('refreshToken', newRefreshToken);
+        // 2026-11-20 N10 B1：currentUser 里还存着一份 token 快照（auth.js 登录时写入），
+        // 只更新 localStorage.token 会让两份值分叉 —— autoLoginCheck 优先读 currentUser.token，
+        // 读到过期值就把整份会话清掉，表现为「发生过一次刷新之后，按 F5 必掉线」。
+        syncCurrentUserToken(newToken);
+      }
+      originalRequest.headers = originalRequest.headers || {};
+      originalRequest.headers.Authorization = `Bearer ${newToken}`;
+
+      const pending = requestQueue.slice();
+      requestQueue = [];
+      pending.forEach((item) => item.fn(newToken));
+      return service(originalRequest);
+    } catch (refreshErr) {
+      const pending = requestQueue.slice();
+      requestQueue = [];
+      pending.forEach((item) => item.reject(refreshErr));
+
+      // #1 分类：网络故障 / 服务异常都保留登录态，只有明确 401 才清
+      const isNetworkError = refreshErr && typeof refreshErr === 'object'
+        && !refreshErr.response
+        && (refreshErr.code === 'ECONNABORTED' || refreshErr.code === 'ERR_NETWORK');
+      const bizCode = refreshErr && refreshErr.bizCode;
+      const httpStatus = refreshErr && refreshErr.response && refreshErr.response.status;
+      const isServiceError = (typeof bizCode === 'number' && bizCode >= 500)
+        || (typeof httpStatus === 'number' && httpStatus >= 500);
+
+      if (isNetworkError || isServiceError) {
+        console.warn('[RefreshToken] 临时故障（未清登录态）：', isNetworkError ? '网络' : '服务', refreshErr);
+        if (config.customErrorMsg !== false) {
+          showError(isNetworkError
+            ? '网络异常，Token 刷新失败，请检查网络后重试'
+            : '服务暂时不可用，请稍后重试');
+        }
+        return Promise.reject(refreshErr);
+      }
+
+      const msg = backendErrMsg(refreshErr, '登录已过期，请重新登录');
+      console.warn('[RefreshToken] 凭证失效，最终提示用户：', msg, '原始 error=', refreshErr);
+      forceLogout(msg, config);
+      return Promise.reject(refreshErr);
+    } finally {
+      // #4：无论成功、失败还是 forEach 抛错，都必须复位
+      isRefreshing = false;
+      requestQueue = [];
+    }
   }
 
   /**
@@ -127,7 +333,7 @@
       let relUrl = window.location.pathname + window.location.search + window.location.hash;
 
       if (!relUrl || relUrl === '/' || relUrl === '') {
-        relUrl = './index.html';
+        relUrl = './login.html';
       } else if (!relUrl.startsWith('.')) {
         // pathname 如 /admin.html → 转成 ./admin.html 匹配实际项目的相对路径
         relUrl = '.' + relUrl;
@@ -137,7 +343,7 @@
       const safe = /^(\.\/|\.\.\/)?[A-Za-z0-9_\-]+\.html(\?[^#]*)?(#.*)?$/.test(relUrl);
       if (!safe) {
         console.warn('[AuthRedirect] 3.a 未通过白名单，降级跳首页：', relUrl);
-        relUrl = './index.html';
+        relUrl = './login.html';
       }
 
       const info = {
@@ -226,10 +432,26 @@
     }
   }
 
-  // 暴露到全局，供 auth.js / api.js / 各业务页面统一调用
-  window.saveLoginRedirect = saveLoginRedirect;
-  window.consumeLoginRedirect = consumeLoginRedirect;
-  window.clearLoginRedirect = clearLoginRedirect;
+// 暴露到全局，供 auth.js / api.js / 各业务页面统一调用
+window.saveLoginRedirect = saveLoginRedirect;
+window.consumeLoginRedirect = consumeLoginRedirect;
+window.clearLoginRedirect = clearLoginRedirect;
+
+/**
+ * 当前是否登录页（login.html）。
+ *
+ * 登录页自身的 401（公开端点被拒、登录 POST 被过滤器层拒绝等）不代表"登录过期"，
+ * 不应触发「清登录态 + 跳登录页」：跳转目标就是本页，整页刷新只会把 URL 参数
+ * （ref/tCode/redirect）全部打掉——2026-10-14 修复的推广落地页事故正是如此：
+ * 注册弹窗刚弹出，随后的行业下拉请求 401 就把用户踢到了裸 login.html。
+ */
+function isLoginPage() {
+  try {
+    return window.location.pathname.endsWith('login.html');
+  } catch (e) {
+    return false;
+  }
+}
 
   const service = axios.create({
     baseURL: API_BASE_URL,
@@ -250,6 +472,21 @@
   service.interceptors.request.use(
     (config) => {
       config.url = normalizeUrl(config.url);
+
+      // ╔══════════════════════════════════════════════════════════╗
+      // ║ 【FormData 特殊处理】                                     ║
+      // ║ axios 默认全局 headers 设了 'Content-Type: application/json'， ║
+      // ║ 导致 FormData 上传时 axios 不自动改写成 multipart/form-data  ║
+      // ║ (因为 headers 已存在 Content-Type)，后端收到 Content-Type     ║
+      // ║ 仍是 application/json → Spring 抛 MultipartException：          ║
+      // ║   Current request is not a multipart request                 ║
+      // ║ 解决：检测到 FormData 就删掉 Content-Type，让 axios 自动带 boundary ║
+      // ╚══════════════════════════════════════════════════════════╝
+      if (config.data instanceof FormData) {
+        delete config.headers['Content-Type'];
+        delete config.headers['content-type'];
+      }
+
       const token = localStorage.getItem('token');
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
@@ -270,7 +507,7 @@
   );
 
   service.interceptors.response.use(
-    (response) => {
+    async (response) => {
        let errMsg ="";
 
       const config = response.config;
@@ -284,21 +521,18 @@
         return res.data;
       }
       
-      // 业务层 401：后端以 HTTP 200 + body.code=401 返回（token 失效）
-      // 不在这里跳转/刷新，统一交给 error 拦截器或调用方处理；这里仅 reject
+      // 业务层 401：后端以 HTTP 200 + body.code=401 返回（UnLoginException / JwtException 等）。
+      // 【2026-11-05 复核修复 #3】不再只弹提示，与 HTTP 401 统一走刷新 / 重放入口；
+      // 重放后仍 401 时由 refreshAndReplay 的 _retry 分支清态跳登录，不会无限循环。
       if (res.code === 401) {
-          errMsg = res.message || res.msg || '登录已过期';
-        if (config.customErrorMsg !== false) {
-          showError(errMsg);
-        }
-        return Promise.reject(res);
+        return refreshAndReplay(config, config);
       }
 
       // 业务层 403：权限不足（与 HTTP 403 同义）—— 不刷新 token，不跳转登录页
-      // 之前用 window.href（错误拼写，应为 window.location.href）跳转 index.html 是错的：
+      // 之前用 window.href（错误拼写，应为 window.location.href）跳转登录页(login.html)是错的：
       // 权限不足 ≠ 未登录，跳登录页会让用户困惑
       if (res.code === 403) {
-         errMsg = res.message || res.msg || '无权限访问该资源';
+         errMsg = window.ErrorCodeDomain.resolveResult(res).message;
         if (config.customErrorMsg !== false) {
           showError(errMsg);
         }
@@ -306,7 +540,7 @@
       }
 
       // 其他业务错误码
-        errMsg = res.message || res.msg || '操作失败';
+        errMsg = window.ErrorCodeDomain.resolveResult(res).message;
       if (config.customErrorMsg !== false) {
         showError(errMsg);
       }
@@ -318,7 +552,7 @@
 
       // ① 超时
       if (error.code === 'ECONNABORTED' && error.message.includes('timeout')) {
-        const msg = '请求超时，请稍后重试';
+        const msg = window.ErrorCodeDomain.resolveRequestError(error).message;
         if (config.customErrorMsg !== false) {
           showError(msg);
         }
@@ -327,7 +561,7 @@
 
       // ② 网络不可达
       if (!error.response) {
-        const msg = '网络连接失败，请检查网络';
+        const msg = window.ErrorCodeDomain.resolveRequestError(error).message;
         if (config.customErrorMsg !== false) {
           showError(msg);
         }
@@ -337,173 +571,57 @@
       const status = error.response.status;
       const originalRequest = config;
 
-      // ====== 关键修复：只对 401 刷新 token，403 不刷新 ======
-      // 原因：403 表示"已登录但权限不足"，刷新 token 后用户角色/权限不变，
-      //       重试请求还是 403，又会触发刷新 → 无限循环
-      //       401 才表示"未登录或 token 失效"，需要刷新
-      //
-      // ====== 关键修复：originalRequest._retry 标记 ======
-      // 已重试过的请求若再次 401，不再刷新，避免嵌套循环
-      if (status === 401 && !originalRequest._retry) {
-
-        originalRequest._retry = true; // 标记：本请求已尝试过刷新重试
-
-        // ②-a 已有刷新在进行：排队等待，刷新完成后用新 token 重发
-        if (isRefreshing) {
-          return new Promise((resolve, reject) => {
-            // 修复：队列项需同时保存 resolve 和 reject，
-            // 否则刷新失败时排队的 Promise 永远 pending
-            requestQueue.push({
-              resolve,
-              reject,
-              fn: (newToken) => {
-                originalRequest.headers = originalRequest.headers || {};
-                originalRequest.headers.Authorization = `Bearer ${newToken}`;
-                service(originalRequest).then(resolve).catch(reject);
-              }
-            });
-          });
-        }
-
-        // ②-b 没有刷新在进行：自己发起刷新
-        isRefreshing = true;
-        try {
-          const refreshRes = await getNewToken();
-          // 后端响应：HTTP 200 + body.code === 200 才算刷新成功
-          if (
-            refreshRes &&
-            refreshRes.status === 200 &&
-            refreshRes.data &&
-            refreshRes.data.code === 200
-          ) {
-            const result = refreshRes.data;
-            const newToken = result.data && result.data.token;
-            const newRefreshToken = result.data && result.data.refreshToken;
-            if (!newToken) {
-              throw new Error('刷新接口未返回 token');
-            }
-            localStorage.setItem('token', newToken);
-            if (newRefreshToken) {
-              localStorage.setItem('refreshToken', newRefreshToken);
-            }
-            originalRequest.headers = originalRequest.headers || {};
-            originalRequest.headers.Authorization = `Bearer ${newToken}`;
-
-            // 唤醒所有排队请求
-            requestQueue.forEach((item) => item.fn(newToken));
-            requestQueue = [];
-            isRefreshing = false;
-
-            // 重试原请求
-            return service(originalRequest);
-          }
-          // 刷新接口返回非 200 业务码：当作刷新失败
-          throw new Error(
-            (refreshRes && refreshRes.data && (refreshRes.data.message || refreshRes.data.msg)) ||
-            '刷新凭证失败'
-          );
-        } catch (refreshErr) {
-          // ③ 刷新失败：区分"凭证失效"和"网络故障"两种场景
-          //
-          // 凭证失效（refreshToken 过期/无效/被踢）：
-          //   - 后端返回 HTTP 200 + body.code=401 → 手动 throw Error(message)
-          //   - 后端返回 HTTP 4xx/5xx → axios 自动 reject，refreshErr.response 存在
-          //   → 清登录态、跳登录页
-          //
-          // 网络故障（超时/断网/服务不可达）：
-          //   - refreshErr.response 不存在，refreshErr.code === 'ECONNABORTED' 或无 response
-          //   → 不清登录态（refreshToken 可能还有效），不跳登录，只提示网络异常
-          //   → 用户网络恢复后可继续操作，下次 401 再触发刷新
-
-          requestQueue.forEach((item) => item.reject(refreshErr));
-          requestQueue = [];
-          isRefreshing = false;
-
-          const isNetworkError = !refreshErr ||
-            (typeof refreshErr === 'object' && !refreshErr.response && !refreshErr.message?.includes('刷新'));
-
-          if (isNetworkError) {
-            // 网络故障：不清登录态，不跳登录，让用户稍后重试
-            const netMsg = '网络异常，Token 刷新失败，请检查网络后重试';
-            console.warn('[RefreshToken] 网络故障导致刷新失败（未清登录态）：', refreshErr);
-            if (config.customErrorMsg !== false) {
-              showError(netMsg);
-            }
-            return Promise.reject(refreshErr);
-          }
-
-          // 凭证失效：提取后端 message
-          let backendMsg = '登录已过期，请重新登录';
-          if (refreshErr) {
-            if (typeof refreshErr === 'string') {
-              backendMsg = refreshErr;
-            } else if (refreshErr.response && refreshErr.response.data) {
-              const r = refreshErr.response.data;
-              backendMsg = (r && (r.message || r.msg)) || backendMsg;
-            } else if (refreshErr.message) {
-              backendMsg = refreshErr.message;
-            }
-          }
-          console.warn('[RefreshToken] 凭证失效，最终提示用户：', backendMsg, '原始 error=', refreshErr);
-
-          localStorage.removeItem('token');
-          localStorage.removeItem('refreshToken');
-          localStorage.removeItem('currentUser');
-          showError(backendMsg);
-
-          // 跳转保护：避免多个并发请求同时触发跳转
-          if (!isRedirecting) {
-            isRedirecting = true;
-            undefined;
-            saveLoginRedirect('401');
-            setTimeout(() => {
-              location.href = './index.html';
-            }, 500);
-          }
-          return Promise.reject(refreshErr);
-        }
+      // ====== 【2026-11-05 复核修复】401 统一交给 refreshAndReplay ======
+      // HTTP 401（过滤器层）与业务层 code=401 已共用同一「刷新 → 重放 → 清态」入口，
+      // 分类与健壮性收口见本文件上方 refreshAndReplay / forceLogout（#1 #3 #4 #5 #6）。
+      if (status === 401) {
+        return refreshAndReplay(originalRequest, config);
       }
 
-      // ④ 非 401 / 已重试过的 401 / 403 等：按状态码提示，不再刷新
+      // ④ 非 401 / 已重试过的 401 / 403 等：按状态码提示，不再刷新。
+      // 2026-10-10 用户拍板（29-b 方案 A 配套）：优先读后端 body 的真实文案（message/msg）——
+      // 业务 400/404/409 现在走真实 HTTP 状态落到这里，固定文案会丢真实原因
+      //（如注册重名"该账号已注册"→"请求错误：400"）；取不到再退回固定文案。
+      // 安全层 401/403 的 JSON 也用 message 字段，故 bodyMsg 优先对它们同样成立。
+      // 401 分支保持固定文案：那是"清登录态 + 跳转"的鉴权路径，不动。
+      const bodyMsg = error.response && error.response.data
+        ? (error.response.data.message || error.response.data.msg) : '';
       let errMsg = '';
       switch (status) {
         case 401:
-          // 已重试过仍 401（新 token 也不行）：清登录态并跳转
+          // 401 已在上方统一交给 refreshAndReplay（含清态 + 跳转），此处仅兜底提示
           errMsg = '登录已过期，请重新登录';
-          localStorage.removeItem('token');
-          localStorage.removeItem('refreshToken');
-          localStorage.removeItem('currentUser');
-          // 跳转保护：避免多个并发请求同时触发跳转
-          if (!isRedirecting) {
-            isRedirecting = true;
-            undefined;
-            saveLoginRedirect('401');
-            setTimeout(() => {
-              location.href = './index.html';
-            }, 500);
-          }
           break;
         case 403:
           // 权限不足：只提示，不刷新，不跳转（保留当前页面上下文）
-          errMsg = '无权限访问该资源';
+          errMsg = bodyMsg || '无权限访问该资源';
           break;
         case 404:
-          errMsg = '接口地址不存在';
+          errMsg = bodyMsg || '接口地址不存在';
           break;
         case 500:
-          errMsg = '服务器内部错误';
+          errMsg = bodyMsg || '服务器内部错误';
           break;
         default:
-          errMsg = `请求错误：${status}`;
+          errMsg = bodyMsg || `请求错误：${status}`;
       }
       if (config.customErrorMsg !== false) {
         showError(errMsg);
       }
+      // 把最终文案（body 真实文案优先）挂到 error 上再 reject：
+      // reject 的仍是 axios 原始 error（.message 是 "Request failed with status code xxx"），
+      // 调用方读 error.bodyMsg 才能拿到后端真实原因，否则 UI 只能显示英文 404。
+      error.bodyMsg = errMsg;
       return Promise.reject(error);
     }
   );
 
   window.request = service;
+  /**
+   * 对外暴露「换一次票」（2026-11-20 N10 A2）：供消息中心等独立 axios 实例复用，
+   * 避免它们在 401 时直接清态跳登录。调用约定见函数注释：成功返回新 access token，失败 throw。
+   */
+  window.refreshAccessTokenOnce = refreshAccessTokenOnce;
 })();
 
 /*

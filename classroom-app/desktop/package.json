@@ -1,0 +1,69 @@
+{
+  "name": "classroom-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "云课堂桌面版（Windows / macOS / Linux）—— Electron 套壳 classroom-app/www，内置同源反向代理，后端零改动",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:dev": "cross-env CLASSROOM_DESKTOP_DEV=1 electron .",
+    "pack:win": "electron-builder --win --x64",
+    "pack:sfx": "node scripts/pack-sfx.cjs",
+    "pack:sfx:rebuild": "node scripts/pack-sfx.cjs --rebuild",
+    "pack:mac": "electron-builder --mac",
+    "pack:linux": "electron-builder --linux"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.lessonappointment.classroom.desktop",
+    "productName": "云课堂",
+    "directories": {
+      "output": "../../deploy/.build/desktop",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "server.js",
+      "preload.js",
+      "badge-icon.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../www",
+        "to": "www"
+      },
+      {
+        "from": "config.json",
+        "to": "config.json"
+      }
+    ],
+    "win": {
+      "executableName": "eclassroom",
+      "artifactName": "eClassroom-1.0.${ext}",
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.education"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Education"
+    }
+  }
+}

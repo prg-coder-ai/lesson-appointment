@@ -39,45 +39,15 @@ function platformOrgText(u) {
 
 function renderPlatformUserPage() {
   const c = document.getElementById('dynamic-content-center');
-  c.innerHTML = `
-    <div class="card">
-      <div class="card-header">
-        <div class="card-title"><i class="fa fa-users-cog"></i> 用户管理</div>
-        <button class="btn btn-primary" onclick="openPlatformAddUser()"><i class="fa fa-plus"></i> 新增用户</button>
-      </div>
-      <div class="filter-bar">
-        <div class="filter-item"><input type="text" id="pu-account" placeholder="账号"></div>
-        <div class="filter-item"><input type="text" id="pu-name" placeholder="姓名"></div>
-        <div class="filter-item">
-          <select id="pu-role">
-            <option value="">全部角色</option>
-            <option value="platform_admin">平台管理员</option>
-            <option value="admin">租户管理员</option>
-          </select>
-        </div>
-        <div class="filter-item">
-          <select id="pu-status">
-            <option value="">全部状态</option>
-            <option value="active">正常</option>
-            <option value="frozen">已冻结</option>
-            <option value="pending">待审核</option>
-            <option value="inactive">停用</option>
-          </select>
-        </div>
-        <button class="btn" onclick="searchPlatformUsers()"><i class="fa fa-search"></i> 搜索</button>
-        <button class="btn btn-default" onclick="resetPlatformUserSearch()">重置</button>
-      </div>
-      <div class="table-container">
-        <table class="data-table">
-          <thead><tr>
-            <th>序号</th><th>公司名称</th><th>角色</th><th>账号</th><th>姓名</th><th>电话</th><th>邮箱</th><th>状态</th><th>操作</th>
-          </tr></thead>
-          <tbody id="pu-body"></tbody>
-        </table>
-      </div>
-      <div id="pu-pagebar"></div>
-    </div>`;
+  const tpl = document.getElementById('tpl-platform-user-page');
+  if (!tpl) { console.error('[user] 缺少 #tpl-platform-user-page'); return; }
+  c.replaceChildren(tpl.content.cloneNode(true));
   if (window.applyTerms) applyTerms(c);
+  const $ = id => document.getElementById(id);
+  const on = (el, ev, fn) => { if (el) el.addEventListener(ev, fn); };
+  on($('pu-add-btn'), 'click', () => openPlatformAddUser());
+  on($('pu-search-btn'), 'click', () => searchPlatformUsers());
+  on($('pu-reset-btn'), 'click', () => resetPlatformUserSearch());
   loadPlatformUserList();
 }
 
@@ -123,13 +93,13 @@ function renderPlatformUserRows(rows) {
       <td>${platformRoleText(u.role)}</td>
       <td>${escapeHtml(u.account || '')}</td>
       <td>${escapeHtml(u.name || '')}</td>
-      <td>${escapeHtml(u.phone || '')}</td>
-      <td>${escapeHtml(u.email || '')}</td>
+      <td>${maskPhone(u.phone || '')}</td>
+      <td>${maskEmail(u.email || '')}</td>
       <td>${platformStatusText(u.status)}</td>
       <td>
         <button class="btn btn-default" onclick="openPlatformEditUser('${u.userId}')">编辑</button>
         <button class="btn btn-warning" onclick="openPlatformResetPwd('${u.userId}')">重置密码</button>
-        <button class="btn btn-info" onclick="window.openComposeToUser('${u.userId}','${u.role}','${(u.name||'').replace(/'/g,'')}')">发消息</button>
+        <button class="btn btn-info" onclick="window.openComposeToUser('${u.userId}','${u.role}','${(u.name||'').replace(/'/g,'')}','${(u.account||'').replace(/'/g,'')}')">发消息</button>
         ${isSelf
           ? '<span style="color:#aaa;font-size:12px;" title="不能冻结/删除当前登录账号">(当前登录)</span>'
           : (isFrozen
@@ -171,11 +141,16 @@ function refreshPlatformCache(rows) {
 
 /* ---------- 新增用户 ---------- */
 let __puTenantOptions = null; // 租户下拉缓存
+// ⚠ 2026-11-22：此缓存曾导致「新增租户后在新增用户弹窗里看不到」。
+//   原因是 openPlatformAddUser 传的是 false，缓存一旦建立就永不刷新；
+//   平台端是 template 渲染的单页，切菜单不重载页面，所以缓存能存活整个会话。
+//   两条约束：① 打开弹窗必须 force=true 重新拉；② 请求失败**不得**缓存空数组，
+//   否则一次 token 过期/网络抖动就会让它永久停在「只有 -- 选择租户 --」。
 function loadTenantOptions(force) {
   if (__puTenantOptions && !force) return Promise.resolve(__puTenantOptions);
   return request({ url: '/tenant/list', method: 'get' })
     .then(list => { __puTenantOptions = list || []; return __puTenantOptions; })
-    .catch(() => { __puTenantOptions = []; return __puTenantOptions; });
+    .catch(() => { __puTenantOptions = null; return []; }); // 失败不缓存，下次可重试
 }
 function openPlatformAddUser() {
   let modal = document.getElementById('platformUserModal');
@@ -207,8 +182,15 @@ function openPlatformAddUser() {
         <button type="button" class="btn btn-cancel" onclick="closePlatformUserModal()">取消</button>
       </div>
     </form>`;
-  // 加载租户下拉
-  loadTenantOptions(false).then(() => fillTenantSelect());
+  // 加载租户下拉：**每次打开都强制刷新**（force=true）。
+  // 不能复用缓存——新增租户后本页不重载，缓存里就没有新租户。
+  loadTenantOptions(true).then(list => {
+    fillTenantSelect();
+    if (!list || !list.length) {
+      const sel = document.getElementById('puAddTenant');
+      if (sel) sel.innerHTML = '<option value="">未获取到租户列表，请关闭后重试</option>';
+    }
+  });
   puAddRoleChanged();
 }
 function fillTenantSelect() {
@@ -293,6 +275,23 @@ function openPlatformEditUser(userId) {
   modal.style.display = 'flex';
   document.getElementById('platformUserModalTitle').innerText = '编辑用户';
   const fc = document.getElementById('platformUserModalForm');
+  // ===== 自锁防护（UI 侧）=====
+  // 平台管理员把自己改成非 active → 全平台再没有能审批/配置的账号，只能改库恢复。
+  // 服务端在 UserService.assertNoAdminSelfLock 权威拦截（返回 400），
+  // 这里置灰可见而非隐藏：用户看得到功能存在、也知道为什么不能改。
+  const lockSelf = !!__selfId && String(userId) === String(__selfId);
+  const statusControl = lockSelf
+    ? `<select id="puEditStatus" disabled title="当前登录账号不可修改自身状态">
+         <option value="active" selected>正常</option>
+       </select>
+       <div class="form-tip" style="color:#faad14;">当前登录账号不可修改自身状态；管理员一旦把自己置为非启用，
+         本平台将没有可用管理员审批，只能由数据库修复。请交由其他管理员操作。</div>`
+    : `<select id="puEditStatus">
+        <option value="active" ${user.status === 'active' ? 'selected' : ''}>正常</option>
+        <option value="frozen" ${user.status === 'frozen' ? 'selected' : ''}>已冻结</option>
+        <option value="pending" ${user.status === 'pending' ? 'selected' : ''}>待审核</option>
+        <option value="inactive" ${user.status === 'inactive' ? 'selected' : ''}>停用</option>
+      </select>`;
   fc.innerHTML = `
     <form id="platformUserForm" class="form-item">
       <input type="hidden" id="puEditUserId" value="${escapeAttr(user.userId)}">
@@ -304,12 +303,7 @@ function openPlatformEditUser(userId) {
       <div class="form-line"><label>姓名</label><input id="puEditName" value="${escapeAttr(user.name)}"></div>
       <div class="form-line"><label>手机号</label><input id="puEditPhone" value="${escapeAttr(user.phone)}"></div>
       <div class="form-line"><label>电子邮箱</label><input id="puEditEmail" value="${escapeAttr(user.email)}"></div>
-      <div class="form-line"><label>状态</label><select id="puEditStatus">
-        <option value="active" ${user.status === 'active' ? 'selected' : ''}>正常</option>
-        <option value="frozen" ${user.status === 'frozen' ? 'selected' : ''}>已冻结</option>
-        <option value="pending" ${user.status === 'pending' ? 'selected' : ''}>待审核</option>
-        <option value="inactive" ${user.status === 'inactive' ? 'selected' : ''}>停用</option>
-      </select></div>
+      <div class="form-line"><label>状态</label>${statusControl}</div>
       <div class="form-tip">账号不可修改；公司名称改动会同步到所属${user.role === 'platform_admin' ? '平台' : '租户'}。</div>
       <div class="form-error" id="puEditErr"></div>
       <div class="btn-group">
@@ -328,6 +322,12 @@ function submitPlatformEditUser() {
   const err = document.getElementById('puEditErr');
   if (!userId) { err.innerText = '用户Id缺失，请刷新后重试'; return; }
   if (!phone && !email) { err.innerText = '手机号和电子邮箱至少填写一项'; return; }
+  // 自锁兜底（UI 第二道）：置灰 + 提示挡不住改 DOM / 直接打接口，
+  // 真正拦截在服务端 assertNoAdminSelfLock；这里只负责给一句人话。
+  if (__selfId && userId === String(__selfId) && status !== 'active') {
+    err.innerText = '不能停用自己的账号状态，请交由其他管理员操作';
+    return;
+  }
   // 基本信息
   request({ url: '/user/updateInfo', method: 'POST', data: { userId: userId, name: name, phone: phone, email: email, status: status } })
     .then(() => {

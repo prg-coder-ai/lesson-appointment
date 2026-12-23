@@ -6,6 +6,7 @@ import  com.reservation.query.*;
 import  com.reservation.dto.CourseQueryParam;
 import com.reservation.service.CourseService;
 import com.reservation.utils.PermissionCheck;
+import com.reservation.utils.TermMsg;
 import com.reservation.audit.Audit;
 import com.reservation.audit.AuditAction;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,7 +60,7 @@ public class CourseController {
           }
         // 调用服务层创建课程，返回courseId（对应设计2.2.2 课程创建返回数据）
         Map<String, String> resultMap = courseService.addCourse(course);
-        return Result.success(resultMap, "课程创建成功");
+        return Result.success(resultMap, TermMsg.t("{course}创建成功"));
     }
      
     /**
@@ -76,7 +77,7 @@ public class CourseController {
          String courseId = req.getCourseid(); 
         // 执行对应操作
         courseService.updateCourseStatus(courseId, req.getStatus()); 
-        return Result.success(true, "课程状态修改成功");
+        return Result.success(true, TermMsg.t("{course}状态修改成功"));
     }
 
     @PostMapping("/updateStatusByLastId/{id}")
@@ -87,7 +88,7 @@ public class CourseController {
         permissionCheck.checkTeacherOrAdmin(token);
         // 执行对应操作
         Integer rows = courseService.updateCourseStatusByLastId(id, status);
-        return Result.success(rows, "课程状态修改成功");
+        return Result.success(rows, TermMsg.t("{course}状态修改成功"));
     }
 
 
@@ -97,16 +98,22 @@ public class CourseController {
             @RequestHeader("Authorization") String token) {
         // 权限校验： 
         permissionCheck.checkTeacherOrAdmin(token);
-        // 校验课程归属
-       // String courseId = req.getCourseId();
-        //String teacherId = permissionCheck.getUserIdFromToken(token);
-        //courseService.checkCourseOwner(courseId, teacherId); 
          try{
+        // 课程归属校验（2026-11-19 H-2 恢复）：原先这两行被注释掉，
+        // 任何教师都能改任意课程（含把别人课程的 teacherId 改到自己名下）。
+        // 管理员/平台管理员不做归属校验（可跨教师维护），口径与 checkTeacherOrAdmin 一致。
+        assertCourseOwnedByTeacher(token, req.getCourseId());
+        // 教师改自己的课：teacherId 钉回本人，避免请求体把课程改挂到别的教师名下
+        // （改完就再也找不回来，且接管者能删排期、看名单）。管理员保持请求体值（用于转交课程）。
+        if (RoleConst.TEACHER.equals(permissionCheck.getRoleFromToken(token))) {
+            req.setTeacherId(permissionCheck.getUserIdFromToken(token));
+        }
         // 执行对应操作
         courseService.update(req); 
-        return Result.success(true, "课程修改成功");
+        return Result.success(true, TermMsg.t("{course}修改成功"));
          }  catch (Exception e) {
-           return Result.success(false, "课程修失败: " + e.getMessage());      
+           // 异常详情属动态数据，接在术语模板**之外**——不参与取词，否则详情里恰好出现的行业词会被误改
+           return Result.fail(400, TermMsg.t("{course}修改失败: ") + e.getMessage());
        }
     }
 
@@ -118,12 +125,16 @@ public class CourseController {
        // 校验权限：只能教师或管理员有权限删除.教师只删除自己的课程
         permissionCheck.checkTeacherOrAdmin(token);
      try {
-        // 实际删除操作
+        // 课程归属校验（H-2 恢复）：原先只判角色，教师能删任意课程，
+        // 而 deleteById 会连带删掉该课程的排期→预订→课次，是不可逆的整链删除。
+        assertCourseOwnedByTeacher(token, id);
+        // 实际删除操作（级联在 CourseService#deleteById 内：排期 → 预订 → 课次）
+        // cascade: none 本层不处置，Controller 只是薄转发
           int result = courseService.deleteById(id);
         
-           return Result.success(result, "课程删除成功");
+           return Result.success(result, TermMsg.t("{course}删除成功"));
        } catch (Exception e) {
-           return Result.success(0, "课程删除失败: " + e.getMessage());      
+           return Result.fail(400, TermMsg.t("{course}删除失败: ") + e.getMessage());
        }
    }
 
@@ -133,14 +144,41 @@ public class CourseController {
        // 校验权限：只能教师或管理员有权限删除.教师只删除自己的课程
         permissionCheck.checkTeacherOrAdmin(token);
        try{
+        // 模板归属校验（H-2）：模板可能被多名教师共用，教师只能删「整批都属于自己」的模板
+        assertTemplateOwnedByTeacher(token, id);
         // 实际删除操作
          int result = courseService.deleteByTemplateId(id);
-         return Result.success(result, "课程删除成功");
+         return Result.success(result, TermMsg.t("{course}删除成功"));
        
        } catch (Exception e) {
-           return Result.success(0, "课程删除失败: " + e.getMessage());      
+           return Result.fail(400, TermMsg.t("{course}删除失败: ") + e.getMessage());
        }
    }
+
+    /**
+     * 教师只能改/删<b>自己名下</b>的课程；管理员与平台管理员放行。
+     *
+     * <p>只对 teacher 生效——管理员跨教师维护是产品既有能力（转交课程、修数据），
+     * 平台管理员还要跨租户，统一收口会把运维动作挡死。
+     *
+     * @param courseId 课程ID（不存在时 checkCourseOwner 抛「课程不存在」）
+     */
+    private void assertCourseOwnedByTeacher(String token, String courseId) {
+        if (!RoleConst.TEACHER.equals(permissionCheck.getRoleFromToken(token))) {
+            return;
+        }
+        courseService.checkCourseOwner(courseId, permissionCheck.getUserIdFromToken(token));
+    }
+
+    /**
+     * 教师调用按模板删除时的归属校验（模板下存在他人课程则拒绝，见 CourseService#checkTemplateOwner）。
+     */
+    private void assertTemplateOwnedByTeacher(String token, String templateId) {
+        if (!RoleConst.TEACHER.equals(permissionCheck.getRoleFromToken(token))) {
+            return;
+        }
+        courseService.checkTemplateOwner(templateId, permissionCheck.getUserIdFromToken(token));
+    }
 
     /**
      * 查询课程列表，对应设计2.2.2 接口：/api/v1/course/list（教师、管理员权限）
@@ -153,10 +191,12 @@ public class CourseController {
      */
     @GetMapping("/list")
     @ResponseBody
-        // 权限校验：教师或管理员、学生均可操作  //@Validated @RequestBody(required = false) 
+        // 权限校验（2026-10-10 P1-4 一致化）：教师/管理员/学生均可——学生约课链路确实要读课程列表
+        // （student-bookingBrowserCards.js 走 fetchCourseList 打本端点）。原 checkTeacherOrAdmin 会把学生
+        // 挡成 403（既存缺陷），现与 /page、/{courseid} 统一为 checkAnyLogin（对齐 ALL_ROLES 声明）。
    public Result<List<Course>> getCourseList(CourseQueryParam params,
                                                           @RequestHeader("Authorization") String token) {
-        permissionCheck.checkTeacherOrAdmin(token);
+        permissionCheck.checkAnyLogin(token);
         // 调用服务层查询课程列表
          log.debug("getCourseList controller: " + params);
         List<Course> courseList = courseService.getCourseList(params);
@@ -173,13 +213,11 @@ public class CourseController {
     private Integer pageSize;  // 每页条数
     private Integer totalPages;// 总页数
     */
-   public Result<PageResult<Course>> getCourseListByPage(CourseQueryPage query, 
+   public Result<PageResult<Course>> getCourseListByPage(CourseQueryPage query,
                                                           @RequestHeader("Authorization") String token) {
 
-        //   log.debug("getCourseListByPage input:" + query);                                                   
-        //permissionCheck.checkTeacherOrAdmin(token);
-        // 调用服务层查询课程列表
-       //  log.debug("getCourseList controller: " + query);
+        // 方法级兜底（2026-10-10 P1-4 一致化）：与 /list、/{courseid} 统一为 ALL_ROLES
+        permissionCheck.checkAnyLogin(token);
         PageResult<Course> courseList = courseService.getCoursePage( query);
         //Map<String, List<Course>> resultMap = Map.of("courses", courseList);
        // log.debug("getCourseListByPage output:" + courseList);
@@ -191,9 +229,8 @@ public class CourseController {
         // 权限校验：教师或管理员、学生均可操作
    public Result<Course> getCourseById(@PathVariable String courseid,
                                                           @RequestHeader("Authorization") String token) {
-        //permissionCheck.checkTeacherOrAdmin(token);
-        // 调用服务层查询课程列表
-        // log.debug("getCourseByID controller: " + courseid);
+        // 方法级兜底（2026-10-10 P1-4 一致化）：与 /list、/page 统一为 ALL_ROLES
+        permissionCheck.checkAnyLogin(token);
          Course  course  = courseService.getCourseById(courseid);
         //Map<String, List<Course>> resultMap = Map.of("courses", courseList);
         return Result.success(course, "查询成功");
@@ -222,6 +259,29 @@ public class CourseController {
           @RequestParam("courseId") String courseId) {
     String classForm = courseService.getClassFormByCourseId(courseId);
     return Result.success(classForm, "查询成功");
+  }
+
+  /**
+   * 取排期表单需要的「课程/咨询类型 · 授课语言 · 课时长度 · 课程形式」（2026-10-25）。
+   *
+   * <p>前端调用: GET /course/teachingProps?courseId=xxx
+   * <p>返回: {"languageType":"english","workLanguage":"french","classDuration":90,"classForm":"1p1"}
+   *
+   * <p>{@code languageType} 是 classType 的 code（显示词需经 sys_term 按行业渲染）；
+   * {@code workLanguage} 才是「用哪种语言上课」的 code（取自 sys_work_language，不经 term）。
+   * 两者语义不同，前端不要把 languageType 当教学语言显示。
+   *
+   * <p>为什么要一个专门的端点，而不是让前端从课程列表里取：排期页的课程下拉可能
+   * 来自不同时间点的缓存（检索后未刷新），课时长度一旦是旧值，保存排期就会把
+   * 冲突检查用的时长写错；这里每次都按 courseId 现查，且带模板回落。
+   */
+  @GetMapping("/teachingProps")
+  @ResponseBody
+  public Result<Map<String, Object>> getTeachingProps(
+          @RequestParam("courseId") String courseId,
+          @RequestHeader("Authorization") String token) {
+    permissionCheck.checkTeacherOrAdmin(token);
+    return Result.success(courseService.getTeachingProps(courseId), "查询成功");
   }
 
     /**

@@ -1,0 +1,11 @@
+{
+  "shot": "E02_S10",
+  "title": "第2集 2-10 左侧系统维护组依次悬停系统日志审计日志后台信息数据维",
+  "shotNo": "2-10",
+  "recordMode": "composite",
+  "manual": true,
+  "role": "platform_admin",
+  "scene": "左侧「系统维护」组依次悬停「系统日志」「审计日志」「后台信息」「数据维护」；进「后台信息」→ 服务页签「主业务服务」「消息服务」→ 表格行「运行状态」「已运行时长」；收尾卡",
+  "narrationSeconds": 11.5,
+  "targetSeconds": 16.0
+}

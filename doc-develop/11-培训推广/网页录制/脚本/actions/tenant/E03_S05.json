@@ -1,0 +1,29 @@
+{
+  "shot": "E03_S05",
+  "title": "第3集 3-5 左侧课程管理·课程模板· 右上新增模板· 弹窗填授课",
+  "shotNo": "3-5",
+  "recordMode": "auto",
+  "session": "tenant_admin",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
+  "scene": "左侧「课程管理 → 课程模板」→ 右上「新增模板」→ 弹窗填「授课语言、难度、时长、价格、描述」→ 时长填 20 后提交，等浏览器原生确认框（后端校验/失败文案）；随后能取消就取消，不在演示库留模板。",
+  "narrationSeconds": 14.0,
+  "targetSeconds": 23.0,
+  "frameTimes": [3.8, 10.0, 15.5],
+  "timeline": [
+    { "at": 0.6, "action": "hover", "selector": "div.menu-item[key=\"course_template\"]", "until": 1.8, "label": "定位课程模板" },
+    { "at": 1.8, "action": "click", "selector": "div.menu-item[key=\"course_template\"]", "until": 2.8, "label": "打开课程模板" },
+    { "at": 3.0, "action": "waitVisible", "selector": "#dynamic-content-center button", "text": "新增模板", "timeout": 20000, "label": "等待新增模板按钮" },
+    { "at": 3.8, "action": "click", "selector": "#dynamic-content-center button", "text": "新增模板", "until": 4.8, "label": "点新增模板" },
+    { "at": 5.0, "action": "waitVisible", "selector": "#templateModal", "timeout": 15000, "label": "等待模板弹窗" },
+    { "at": 5.6, "action": "selectReal", "selector": "[name=languageType]", "selectIndex": 1, "until": 7.0, "label": "选授课语言" },
+    { "at": 7.0, "action": "selectReal", "selector": "[name=difficultyLevel]", "value": "B1", "until": 8.4, "label": "选难度 B1" },
+    { "at": 8.4, "action": "selectReal", "selector": "[name=classForm]", "value": "1p1", "until": 9.6, "label": "选授课形式 1p1" },
+    { "at": 9.6, "action": "type", "selector": "[name=classDuration]", "value": "20", "until": 11.2, "label": "时长填 20（非 15 倍数）" },
+    { "at": 11.2, "action": "type", "selector": "[name=classFee]", "value": "200", "until": 12.6, "label": "填写课时费" },
+    { "at": 12.6, "action": "type", "selector": "[name=description]", "value": "自动录制演示模板", "until": 14.2, "label": "填写描述" },
+    { "at": 14.4, "action": "clickDialog", "selector": "#templateForm .btn-primary", "accept": true, "waitSeconds": 10, "require": false, "until": 16.4, "label": "提交并捕获确认框" },
+    { "at": 16.4, "action": "click", "selector": "#templateModal .btn-cancel", "optional": true, "force": true, "until": 18.0, "label": "取消收起弹窗" },
+    { "at": 18.0, "action": "hold", "duration": 5.0, "label": "停住收尾" }
+  ]
+}

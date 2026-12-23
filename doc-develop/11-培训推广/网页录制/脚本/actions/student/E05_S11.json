@@ -1,0 +1,89 @@
+{
+  "shot": "E05_S11",
+  "title": "第5集 5-11 学生端个人中心",
+  "level": "B",
+  "entry": "student.home",
+  "session": "student",
+  "readySelector": "#dynamic-content-center",
+  "targetSeconds": 21.0,
+  "frameTimes": [1.4, 11.6, 19.6],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "click",
+      "selector": "div.menu-item[key=\"profile\"]",
+      "until": 1.4,
+      "label": "进入个人中心"
+    },
+    {
+      "at": 1.4,
+      "action": "waitVisible",
+      "selector": "#sp-stats",
+      "until": 3.0,
+      "label": "等待我的统计渲染"
+    },
+    {
+      "at": 3.0,
+      "action": "hover",
+      "selector": "#sp-editinfo",
+      "until": 5.4,
+      "label": "悬停修改个人信息"
+    },
+    {
+      "at": 5.4,
+      "action": "click",
+      "selector": "#sp-editinfo",
+      "until": 6.6,
+      "label": "打开修改个人信息弹窗"
+    },
+    {
+      "at": 6.6,
+      "action": "waitVisible",
+      "selector": "#ep-learnGoal",
+      "until": 8.0,
+      "label": "等待弹窗渲染"
+    },
+    {
+      "at": 8.0,
+      "action": "hover",
+      "selector": "#ep-learnGoal",
+      "until": 10.6,
+      "label": "展示学习目标"
+    },
+    {
+      "at": 10.6,
+      "action": "hover",
+      "selector": "#ep-languageLevel",
+      "until": 13.0,
+      "label": "展示语言水平下拉"
+    },
+    {
+      "at": 13.0,
+      "action": "click",
+      "selector": "button[data-act=\"ep-cancel\"]",
+      "until": 14.4,
+      "label": "取消并关闭弹窗"
+    },
+    {
+      "at": 14.4,
+      "action": "hover",
+      "selector": "#sp-chgpwd",
+      "until": 17.0,
+      "label": "悬停修改密码"
+    },
+    {
+      "at": 17.0,
+      "action": "hover",
+      "selector": "#sp-wx",
+      "until": 19.0,
+      "label": "悬停微信绑定"
+    },
+    {
+      "at": 19.0,
+      "action": "hover",
+      "selector": "#sp-stats",
+      "until": 21.0,
+      "label": "停留我的统计"
+    }
+  ]
+}

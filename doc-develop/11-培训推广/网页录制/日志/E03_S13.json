@@ -1,0 +1,123 @@
+{
+  "shot": "E03_S13",
+  "role": null,
+  "title": "第3集 3-13 左侧系统维护·审计日志跳 ·筛选操作、资源、结果、日",
+  "startedAt": "2026-11-29T20:11:43+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***n",
+  "targetSeconds": 13.0,
+  "actualTargetSeconds": 13.0,
+  "overrun": false,
+  "durationSeconds": 13.0,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E03_S13.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E03_S13.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S13_frame_01_3.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S13_frame_02_7.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S13_frame_03_10.6s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 1.594,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "等待审计日志表",
+      "action": "waitVisible",
+      "at": 0.8,
+      "spent": 0.016
+    },
+    {
+      "label": "结果筛选",
+      "action": "selectReal",
+      "at": 1.4,
+      "spent": 1.015
+    },
+    {
+      "label": "用户ID筛选",
+      "action": "type",
+      "at": 2.4,
+      "spent": 1.0
+    },
+    {
+      "label": "查询",
+      "action": "clickFirst",
+      "at": 3.4,
+      "spent": 1.0
+    },
+    {
+      "label": "日志行详情列",
+      "action": "hover",
+      "at": 4.4,
+      "spent": 1.219
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E03_S13.wav",
+      "played": true,
+      "error": ""
+    },
+    "sessionReused": true,
+    "sessionRelogin": false,
+    "sessionSaved": true,
+    "duration": 13.0,
+    "offsetSeconds": 1.594,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": false,
+  "error": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#audit-tbody tr button\").filter(has_text=\"查看\").first\n",
+  "failStage": "录制",
+  "failReason": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#audit-tbody tr button\").filter(has_text=\"查看\").first\n",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

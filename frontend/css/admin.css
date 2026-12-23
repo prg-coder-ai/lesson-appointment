@@ -56,153 +56,7 @@ font-size: 14px;
 font-size: 14px;
 color: #333;
 }
-/* 补充核心布局样式，确保动态区域居中显示 */
-.layout-container {
-display: flex;
-height: calc(100vh - 60px);
-overflow: hidden;
-}
-.sidebar {
-width: 220px;
-background: #f8f9fa;
-border-right: 1px solid #e9ecef;
-height: 100%;
-flex-shrink: 0;
-}
-/* 侧边栏菜单样式 */
-.menu-group {
-margin-bottom: 20px;
-}
-.menu-group-title {
-padding: 12px 20px;
-font-size: 12px;
-color: #999;
-text-transform: uppercase;
-}
-.menu-item {
-padding: 12px 20px;
-display: flex;
-align-items: center;
-gap: 10px;
-font-size: 14px;
-color: #333;
-cursor: pointer;
-transition: all 0.2s;
-}
-.menu-item:hover {
-background: #e9ecef;
-}
-.menu-item.active {
-background: #722ed1;
-color: #fff;
-}
-.content-wrapper {
-flex: 1;
-display: flex;
-flex-direction: column;
-overflow: auto;
-padding: 20px;
-background: #f5f5f5;
-}
-.content-header {
-margin-bottom: 20px;
-}
-.page-title {
-margin: 0;
-font-size: 24px;
-color: #333;
-}
-.dynamic-content-center {
-width: 100%;
-max-width: 1200px;
-margin: 0 auto;
-flex: 1;
-}
-/* 原有面板样式适配 */
-.stats-panel {
-display: grid;
-grid-template-columns: repeat(5, 1fr);
-gap: 20px;
-margin-bottom: 20px;
-}
-.stats-item {
-padding: 20px;
-background: #fff;
-border-radius: 8px;
-box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-}
-.stats-label {
-font-size: 14px;
-color: #999;
-margin-bottom: 8px;
-}
-.stats-value {
-font-size: 24px;
-font-weight: 600;
-color: #333;
-margin-bottom: 8px;
-}
-.stats-desc {
-font-size: 12px;
-color: #666;
-}
-.table-container {
-padding-left: 20px;
-padding-right: 20px;
-overflow-x: auto;
-}
-.data-table {
-width: 100%;
-border-collapse: collapse;
-}
-.data-table th, .data-table td {
-padding: 12px 15px;
-border-bottom: 1px solid #e9ecef;
-text-align: left;
-}
-.data-table th {
-background: #f8f9fa;
-font-weight: 600;
-}
-.btn {
-padding: 8px 16px;
-border: none;
-border-radius: 4px;
-cursor: pointer;
-font-size: 14px;
-transition: all 0.2s;
-}
-.btn:hover {
-opacity: 0.9;
-}
-.btn-primary {
-background: #722ed1;
-color: #fff;
-}
-.btn-success {
-background: #52c41a;
-color: #fff;
-}
-.btn-danger {
-background: #f5222d;
-color: #fff;
-}
-.btn-warning {
-background: #faad14;;
-color: #fff;
-}
-.btn-default {
-background: #f8f9fa;
-color: #333;
-border: 1px solid #e9ecef;
-}
-/* 定义CSS变量 */
-:root {
---success-color: #52c41a;
---warning-color: #faad14;
---danger-color: #f5222d;
---border-color: #e9ecef;
-}
+/* Token 定义已统一到 theme.css（单一来源），本文件不再重复定义 :root */
 
 /* 课程模板弹窗样式（复用index.html注册弹窗风格） */
 .modal-mask {
@@ -237,7 +91,7 @@ padding-bottom: 8px;
 .modal-close {
 cursor: pointer;
 font-size: 18px;
-color: #999;
+color: #6b7587;
 }
 .modal-close:hover {
 color: #333;
@@ -269,10 +123,6 @@ border: none;
 border-radius: 4px;
 cursor: pointer;
 font-size: 14px;
-}
-.btn-primary {
-background: #409eff;
-color: #fff;
 }
 .btn-cancel {
 background: #909399;
@@ -318,22 +168,7 @@ button {
   border-radius: 4px;
   cursor: pointer;
 }
-.btn-primary {
-  background: #409eff;
-  color: white;
-}
-.btn-success {
-  background: #67c23a;
-  color: white;
-}
-.btn-warning {
-  background: #e6a23c;
-  color: white;
-}
-.btn-danger {
-  background: #f56c6c;
-  color: white;
-}
+
 .btn-group {
   display: flex;
   gap: 10px;
@@ -495,7 +330,7 @@ table th {
 
 .js-teacher-name {
   cursor: pointer;
-  color: #409eff;
+  color: #722ed1;
   font-weight: bold;
   transition: all 0.2s;
 }
@@ -513,6 +348,14 @@ table th {
 
 /* ============ 移动端适配（A 方案响应式改造，2026-09-05）============ */
 /* 兼容式：电脑端默认样式不变，仅手机/平板断点内覆盖；不改动 HTML/JS 结构 */
+
+/* ADMIN_STATS_DESKTOP 数据总览桌面列数（base 提供 display 基础后补回，置于 media 之前避免被覆盖） */
+.stats-panel { grid-template-columns: repeat(5, 1fr); }
+
+/* 租户信息页「基本信息 / 套餐」小卡片网格：复用数据概览 .stats-item，自适应列数（无需媒体查询）。
+ * 本选择器特异性高于 .stats-panel，故与数据总览的 5 列布局互不干扰。 */
+.stats-panel.tenant-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; padding: 16px 20px; margin-bottom: 0; }
+
 @media (max-width: 768px) {
   .layout-container {
     flex-direction: column;
@@ -528,6 +371,7 @@ table th {
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
+    overflow-y: hidden; /* 移动端是横向平铺，不需要纵向滚动，覆盖桌面端的 overflow-y:auto */
     -webkit-overflow-scrolling: touch;
     align-items: stretch;
     gap: 10px;
@@ -585,4 +429,111 @@ table th {
   .stats-panel { grid-template-columns: repeat(3, 1fr); }
   .schedule-container { max-width: 100%; }
   .container { max-width: 960px; }
+}
+
+/* 全局键盘焦点可见性（WCAG 2.2：焦点必须可辨识） */
+:focus-visible {
+  outline: 2px solid var(--primary-color, #722ed1);
+  outline-offset: 2px;
+}
+
+
+
+/* ============================================================
+   课堂实例「新建 / 编辑」弹窗布局（platform-admin-eclassroom.js）
+   背景：通用 .modal-content 没有 max-height / overflow，12 个 form-line 竖排
+   超过视口；.modal-mask 又用 height:100% + align-items:center 居中，
+   超出的部分上下同时被裁 → 底部「保存 / 取消」看不见也点不到。
+   这里只作用于带 --instance 的弹窗（选择器带双 class 提高优先级，
+   避免被后面 @media 里的 .modal-content 覆盖），不影响其它弹窗。
+   ============================================================ */
+.modal-mask.modal-mask--instance {
+  padding: 24px 12px;
+  box-sizing: border-box;
+}
+.modal-content.modal-content--instance {
+  width: 760px;
+  max-width: 100%;
+  max-height: calc(100vh - 48px);
+  padding: 20px 24px 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.modal-content.modal-content--instance > .modal-header {
+  flex: 0 0 auto;
+  margin-bottom: 12px;
+}
+.modal-content.modal-content--instance > .modal-body--instance {
+  flex: 1 1 auto;
+  min-height: 0;              /* flex 子项要能收缩，否则 overflow 不生效 */
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.modal-content.modal-content--instance > .modal-footer--instance {
+  flex: 0 0 auto;
+  border-top: 1px solid #eee;
+  padding: 12px 0 16px;
+  background: #fff;
+}
+.modal-content.modal-content--instance .btn-group {
+  margin: 0;
+  justify-content: flex-end;
+}
+.eclassroom-instance-form { margin-bottom: 0; }
+.ec-form-section { margin-bottom: 14px; }
+.ec-form-section-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7587;
+  letter-spacing: .5px;
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed #e8ebf0;
+}
+.ec-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 20px;
+}
+.modal-content.modal-content--instance .ec-form-grid .form-line {
+  margin-left: 0;             /* 清掉通用 .form-line 的 120px 左缩进 */
+  margin-bottom: 10px;
+  gap: 8px;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+}
+.modal-content.modal-content--instance .ec-form-grid .form-line label {
+  width: 72px;
+  flex: 0 0 72px;
+  margin-bottom: 0;
+  white-space: nowrap;
+}
+.modal-content.modal-content--instance .ec-form-grid .form-line > input,
+.modal-content.modal-content--instance .ec-form-grid .form-line > select,
+.modal-content.modal-content--instance .ec-form-grid .form-line > textarea {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;                /* 覆盖通用 .form-item input 的 width:100% */
+  padding: 7px 10px;
+}
+.modal-content.modal-content--instance .ec-form-grid .form-line--full {
+  grid-column: 1 / -1;
+}
+.modal-content.modal-content--instance .ec-form-grid textarea {
+  resize: vertical;
+  min-height: 56px;
+}
+@media (max-width: 768px) {
+  .modal-mask.modal-mask--instance { padding: 10px; }
+  .modal-content.modal-content--instance {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100vh - 20px);
+    padding: 16px 16px 0;
+  }
+  .modal-content.modal-content--instance .ec-form-grid {
+    grid-template-columns: 1fr;
+  }
 }

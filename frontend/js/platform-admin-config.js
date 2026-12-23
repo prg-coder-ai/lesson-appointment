@@ -27,20 +27,17 @@ function renderPaginationBar(el, state, gotoFnName) {
 
 function renderConfigPage() {
   const c = document.getElementById('dynamic-content-center');
-  c.innerHTML = `
-    <div class="card">
-      <div class="card-header">
-        <div class="card-title"><i class="fa fa-cog"></i> 系统设置</div>
-        <div class="tab-bar">
-          <button class="btn ${currentConfigTab==='industry'?'btn-primary':'btn-default'}" id="tab-industry" onclick="switchConfigTab('industry')">行业管理</button>
-          <button class="btn ${currentConfigTab==='term'?'btn-primary':'btn-default'}" id="tab-term" onclick="switchConfigTab('term')">行业词汇</button>
-          <button class="btn ${currentConfigTab==='system'?'btn-primary':'btn-default'}" id="tab-system" onclick="switchConfigTab('system')">系统参数</button>
-        </div>
-        <button class="btn btn-primary" onclick="switchConfigTab(currentConfigTab)"><i class="fa fa-refresh"></i> 刷新</button>
-      </div>
-      <div id="config-tab-body"></div>
-    </div>`;
+  const tpl = document.getElementById('tpl-config-page');
+  if (!tpl) { console.error('[config] 缺少 #tpl-config-page'); return; }
+  c.replaceChildren(tpl.content.cloneNode(true));
   if (window.applyTerms) applyTerms(c);
+  const $ = id => document.getElementById(id);
+  const on = (el, ev, fn) => { if (el) el.addEventListener(ev, fn); };
+  on($('tab-industry'), 'click', () => switchConfigTab('industry'));
+  on($('tab-term'), 'click', () => switchConfigTab('term'));
+  on($('tab-system'), 'click', () => switchConfigTab('system'));
+  on($('tab-legal'), 'click', () => switchConfigTab('legal'));
+  on($('config-refresh-btn'), 'click', () => switchConfigTab(currentConfigTab));
   // 默认进入本次新增的「行业管理」Tab
   switchConfigTab('industry');
 }
@@ -52,14 +49,18 @@ function switchConfigTab(tab) {
   const b1 = document.getElementById('tab-industry');
   const b2 = document.getElementById('tab-term');
   const b3 = document.getElementById('tab-system');
+  const b4 = document.getElementById('tab-legal');
   if (b1) b1.className = 'btn ' + (tab === 'industry' ? 'btn-primary' : 'btn-default');
   if (b2) b2.className = 'btn ' + (tab === 'term' ? 'btn-primary' : 'btn-default');
   if (b3) b3.className = 'btn ' + (tab === 'system' ? 'btn-primary' : 'btn-default');
+  if (b4) b4.className = 'btn ' + (tab === 'legal' ? 'btn-primary' : 'btn-default');
   const body = document.getElementById('config-tab-body');
   if (tab === 'industry') {
     if (typeof renderIndustryPage === 'function') renderIndustryPage();
   } else if (tab === 'term') {
     if (typeof renderTermPage === 'function') renderTermPage();
+  } else if (tab === 'legal') {
+    if (typeof renderLegalPage === 'function') renderLegalPage();
   } else {
     renderSystemConfigInner(body);
   }
@@ -71,13 +72,9 @@ let configPage = { pageNum: 1, pageSize: 10 };
 
 // 系统参数（原 sys_system_config 列表）渲染到指定容器
 function renderSystemConfigInner(body) {
-  body.innerHTML = `
-    <div class="table-container">
-      <table class="data-table"><thead><tr>
-        <th>名称</th><th>键</th><th>值</th><th>分组</th><th>类型</th><th>语言</th><th>可编辑</th><th>操作</th>
-      </tr></thead><tbody id="cfg-body"></tbody></table>
-    </div>
-    <div id="cfg-pagebar"></div>`;
+  const tpl = document.getElementById('tpl-config-system');
+  if (!tpl) { console.error('[config] 缺少 #tpl-config-system'); return; }
+  body.replaceChildren(tpl.content.cloneNode(true));
   loadConfigList();
 }
 function loadConfigList() {
@@ -115,4 +112,74 @@ function editConfig(cf) {
   if (v === null) return;
   request({ url: '/sys/config/update', method: 'POST', data: { configKey: cf.configKey, configValue: v } })
     .then(() => loadConfigList()).catch(() => {});
+}
+
+/* ---------- 协议与政策（平台级维护，平台管理员 scope=0） ---------- */
+// docType 白名单：正式版 + 租户参考模板；服务端 doc_type 为 varchar(32) 无枚举约束，前端加校验防脏
+const LEGAL_DOCTYPE_FORMAL = ['user_agreement', 'privacy_policy'];
+const LEGAL_DOCTYPE_TEMPLATE = ['user_agreement_template', 'privacy_policy_template'];
+const LEGAL_DOCTYPE_ALL = LEGAL_DOCTYPE_FORMAL.concat(LEGAL_DOCTYPE_TEMPLATE);
+const LEGAL_HINTS = {
+  user_agreement: '平台正式版：租户注册/自动开通时签署；终端用户访问 legal.html（tenant 未指定）时阅读此版本。',
+  privacy_policy: '平台正式版：与用户协议配套的隐私政策，租户注册时签署留痕。',
+  user_agreement_template: '租户参考模板（场景 B）：租户管理员"采纳模板"后，发布为 tenant_id=N 的本租户用户协议；终端用户看到的是租户发布版本，而非此处。',
+  privacy_policy_template: '租户参考模板（场景 B）：同上，租户采纳后发布为租户自己的隐私政策。'
+};
+
+function isLegalTemplate(docType) { return LEGAL_DOCTYPE_TEMPLATE.indexOf(docType) >= 0; }
+
+function renderLegalPage() {
+  const tpl = document.getElementById('tpl-config-legal');
+  if (!tpl) { console.error('[legal] 缺少 #tpl-config-legal'); return; }
+  const body = document.getElementById('config-tab-body');
+  body.replaceChildren(tpl.content.cloneNode(true));
+  const $ = id => document.getElementById(id);
+  const on = (el, ev, fn) => { if (el) el.addEventListener(ev, fn); };
+
+  // 平台管理员维护平台级文档（后端 resolveScope 由令牌派生 tenantId=0）；
+  // 租户级覆盖由租户管理员在 admin.html 维护（本页不做），避免越权。
+
+  function updateHint(docType) {
+    const hint = $('legal-hint');
+    if (!hint) return;
+    hint.style.color = isLegalTemplate(docType) ? '#c56a00' : '#1f2937';
+    hint.textContent = LEGAL_HINTS[docType] || '';
+  }
+
+  function loadLegal() {
+    const docType = $('legal-doc-type').value;
+    const lang = $('legal-doc-lang').value;
+    if (LEGAL_DOCTYPE_ALL.indexOf(docType) < 0) { alert('不支持的文档类型：' + docType); return; }
+    updateHint(docType);
+    request({ url: '/sys/legal-doc', method: 'get', params: { docType, lang }, customErrorMsg: false })
+      .then(doc => {
+        $('legal-title').value = doc && doc.title ? doc.title : '';
+        $('legal-content').value = doc && doc.content ? doc.content : '';
+        const suffix = isLegalTemplate(docType)
+          ? '（租户参考模板 · tenantId=0）'
+          : '（平台统一版本 · tenantId=' + (doc ? doc.tenantId : 0) + '）';
+        $('legal-hint').textContent = doc
+          ? ('当前生效版本 v' + doc.version + suffix + ' — ' + LEGAL_HINTS[docType])
+          : ('尚未配置，保存后将创建首个版本' + suffix + ' — ' + LEGAL_HINTS[docType]);
+      })
+      .catch(() => { $('legal-hint').textContent = '读取失败，请重试'; });
+  }
+
+  on($('legal-doc-type'), 'change', loadLegal);
+  on($('legal-load-btn'), 'click', loadLegal);
+  on($('legal-save-btn'), 'click', () => {
+    const docType = $('legal-doc-type').value;
+    const lang = $('legal-doc-lang').value;
+    const title = $('legal-title').value.trim();
+    const content = $('legal-content').value;
+    if (LEGAL_DOCTYPE_ALL.indexOf(docType) < 0) { alert('不支持的文档类型'); return; }
+    if (!title) { alert('请填写标题'); return; }
+    if (isLegalTemplate(docType) && !confirm('当前保存的是「租户参考模板」，不会直接展示给终端用户。确认保存？')) return;
+    request({ url: '/sys/legal-doc/update', method: 'POST',
+      data: { docType, language: lang, title, content }, customErrorMsg: false })
+      .then(doc => { alert('已保存为新版本（v' + (doc && doc.version) + '），旧版本自动停用'); loadLegal(); })
+      .catch(() => { $('legal-hint').textContent = '保存失败，请重试'; });
+  });
+
+  loadLegal();
 }

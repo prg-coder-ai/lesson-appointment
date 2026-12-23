@@ -1,0 +1,151 @@
+{
+  "shot": "E03_S07",
+  "title": "第3集 3-7 左侧排期与预订·课程排期· 工具栏新建、复制此排期、",
+  "shotNo": "3-7",
+  "recordMode": "auto",
+  "scene": "左侧「排期与预订 → 课程排期」→ 选课程、勾「上课星期」并填排期名称 →「预览排期」→ 等内联预览摘要出现 → 切「排期结果」看课时列表 → 回「排期设置」；「保存并发布」只悬停不点击，避免真写排期",
+  "narrationSeconds": 15.0,
+  "targetSeconds": 25.0,
+  "session": "tenant_admin",
+  "entry": "admin.home",
+  "readySelector": "#dynamic-content-center",
+  "frameTimes": [
+    6.8,
+    7.8,
+    9.4
+  ],
+  "timeline": [
+    {
+      "at": 0.6,
+      "action": "hover",
+      "label": "定位课程排期",
+      "selector": "div.menu-item[key=\"schedule\"]"
+    },
+    {
+      "at": 1.8,
+      "action": "click",
+      "label": "打开课程排期",
+      "selector": "div.menu-item[key=\"schedule\"]"
+    },
+    {
+      "at": 2.4,
+      "action": "waitVisible",
+      "label": "等待排期工具栏",
+      "selector": "#scheduleSelect",
+      "timeout": 20000
+    },
+    {
+      "at": 2.6,
+      "action": "clickFirst",
+      "label": "点新建初始化排期对象",
+      "selector": "#dynamic-content-center button",
+      "text": "新建"
+    },
+    {
+      "at": 3.0,
+      "action": "selectReal",
+      "label": "选择第一门课程",
+      "selector": "#courseSelect",
+      "selectIndex": 1
+    },
+    {
+      "at": 3.6,
+      "action": "click",
+      "label": "勾选周一",
+      "selector": "#quickWeekday input",
+      "index": 0
+    },
+    {
+      "at": 4.2,
+      "action": "type",
+      "label": "填排期名称",
+      "selector": "#scheduleName",
+      "value": "演示排期{{stamp}}"
+    },
+    {
+      "at": 5.0,
+      "action": "hover",
+      "label": "时区设置",
+      "selector": "#timeZone"
+    },
+    {
+      "at": 5.6,
+      "action": "hover",
+      "label": "开始时间",
+      "selector": "#startTime"
+    },
+    {
+      "at": 6.2,
+      "action": "hover",
+      "label": "重复规则",
+      "selector": "#repeatType"
+    },
+    {
+      "at": 6.8,
+      "action": "clickFirst",
+      "label": "点预览排期",
+      "selector": "#dynamic-content-center button",
+      "text": "预览排期"
+    },
+    {
+      "at": 7.4,
+      "action": "waitVisible",
+      "label": "等待预览摘要",
+      "selector": "#schedPreviewSummary",
+      "timeout": 20000
+    },
+    {
+      "at": 7.8,
+      "action": "hover",
+      "label": "预览摘要",
+      "selector": "#schedPreviewSummary"
+    },
+    {
+      "at": 8.4,
+      "action": "click",
+      "label": "切排期结果页签",
+      "selector": "button[data-tab=\"tab-result\"]"
+    },
+    {
+      "at": 9.0,
+      "action": "waitVisible",
+      "label": "等待排期结果面板",
+      "selector": "#tab-result",
+      "timeout": 15000
+    },
+    {
+      "at": 9.4,
+      "action": "hover",
+      "label": "课时列表首行",
+      "selector": "#resultBody tr",
+      "index": 0
+    },
+    {
+      "at": 9.8,
+      "action": "click",
+      "label": "回排期设置页签",
+      "selector": "button[data-tab=\"tab-set\"]"
+    },
+    {
+      "at": 10.4,
+      "action": "waitVisible",
+      "label": "等待排期设置面板",
+      "selector": "#tab-set",
+      "timeout": 15000
+    },
+    {
+      "at": 10.8,
+      "action": "hover",
+      "label": "排期名称",
+      "selector": "#scheduleName"
+    },
+    {
+      "at": 11.4,
+      "action": "hover",
+      "label": "保存并发布（只看不点）",
+      "selector": "#dynamic-content-center button",
+      "text": "保存并发布",
+      "until": 15.0
+    }
+  ]
+}

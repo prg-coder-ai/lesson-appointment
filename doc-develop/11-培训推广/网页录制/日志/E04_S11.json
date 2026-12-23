@@ -1,0 +1,238 @@
+{
+  "shot": "E04_S11",
+  "role": null,
+  "title": "第4集 4-11 租户端教师管理点教师姓名进入 ：查看模式点编辑· 表",
+  "startedAt": "2026-11-29T20:12:50+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***n",
+  "targetSeconds": 28.0,
+  "actualTargetSeconds": 28.0,
+  "overrun": false,
+  "durationSeconds": 28.0,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E04_S11.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E04_S11.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E04_S11_frame_01_4.4s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E04_S11_frame_02_12.2s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E04_S11_frame_03_20.6s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 2.078,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位教师管理菜单",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 1.047
+    },
+    {
+      "label": "打开教师管理",
+      "action": "click",
+      "at": 1.6,
+      "spent": 0.781
+    },
+    {
+      "label": "等待教师列表",
+      "action": "waitVisible",
+      "at": 2.4,
+      "spent": 0.031
+    },
+    {
+      "label": "教师姓名行",
+      "action": "hover",
+      "at": 3.2,
+      "spent": 1.141
+    },
+    {
+      "label": "点教师姓名进入名片",
+      "action": "clickFirst",
+      "at": 4.2,
+      "spent": 0.641
+    },
+    {
+      "label": "等待进入教师名片",
+      "action": "waitUrl",
+      "at": 5.0,
+      "spent": 1.015
+    },
+    {
+      "label": "名片操作区",
+      "action": "hover",
+      "at": 6.0,
+      "spent": 1.141
+    },
+    {
+      "label": "退出默认编辑模式（资料不全时页面会直接进编辑）",
+      "action": "clickFirst",
+      "at": 6.6,
+      "spent": 0.5
+    },
+    {
+      "label": "等待查看模式",
+      "action": "waitVisible",
+      "at": 7.6,
+      "spent": 0.047
+    },
+    {
+      "label": "查看模式操作区",
+      "action": "hover",
+      "at": 8.2,
+      "spent": 0.969
+    },
+    {
+      "label": "点编辑",
+      "action": "clickFirst",
+      "at": 8.8,
+      "spent": 0.453
+    },
+    {
+      "label": "等待编辑表单",
+      "action": "waitVisible",
+      "at": 9.6,
+      "spent": 0.094
+    },
+    {
+      "label": "个人照片区",
+      "action": "hover",
+      "at": 10.0,
+      "spent": 1.422
+    },
+    {
+      "label": "照片预览",
+      "action": "hover",
+      "at": 11.4,
+      "spent": 1.188
+    },
+    {
+      "label": "资格证书区",
+      "action": "hover",
+      "at": 12.6,
+      "spent": 1.203
+    },
+    {
+      "label": "可预约时间段",
+      "action": "hover",
+      "at": 13.8,
+      "spent": 1.312
+    },
+    {
+      "label": "取消编辑（不写库，回到查看模式）",
+      "action": "clickFirst",
+      "at": 15.0,
+      "spent": 0.891
+    },
+    {
+      "label": "回到查看模式",
+      "action": "waitVisible",
+      "at": 16.2,
+      "spent": 0.016
+    },
+    {
+      "label": "点发布/转发",
+      "action": "clickFirst",
+      "at": 16.6,
+      "spent": 1.0
+    },
+    {
+      "label": "等待发布模式按钮组",
+      "action": "waitVisible",
+      "at": 17.8,
+      "spent": 0.0
+    },
+    {
+      "label": "点预览",
+      "action": "clickFirst",
+      "at": 18.4,
+      "spent": 1.0
+    },
+    {
+      "label": "等待名片预览",
+      "action": "waitVisible",
+      "at": 19.4,
+      "spent": 0.016
+    },
+    {
+      "label": "保存为图片",
+      "action": "click",
+      "at": 19.8,
+      "spent": 0.797
+    },
+    {
+      "label": "名片预览收尾",
+      "action": "hover",
+      "at": 20.6,
+      "spent": 6.39
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E04_S11.wav",
+      "played": true,
+      "error": ""
+    },
+    "redirectOk": true,
+    "redirectUrl": "https://152.136.254.127/teacherInfo.html?userId=16d62ff16f0c4e47ad37ea3fafd1f31d",
+    "sessionReused": true,
+    "sessionRelogin": false,
+    "sessionSaved": true,
+    "duration": 28.0,
+    "offsetSeconds": 2.078,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": true,
+  "error": null,
+  "failStage": null,
+  "failReason": "",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}

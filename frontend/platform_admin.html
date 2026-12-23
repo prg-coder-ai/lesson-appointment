@@ -3,17 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>语言教学预约系统 - 平台管理端</title>
+  <title data-term-title="{lessonSystem} - 平台管理端">语言教学预约系统 - 平台管理端</title>
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon">
   <!-- 引入管理端全局样式 -->
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/admin.css">
   <!-- 引入图标库 -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="js/public/vendor/font-awesome/css/all.min.css">
 
   <style>
     /* 平台管理端布局与 admin.html 保持一致 */
   </style>
+<script src="js/shared-domain-bridge.js"></script>
 </head>
 <body>
   <!-- 头部区域 -->
@@ -60,14 +63,51 @@
           <i class="fa fa-chart-line"></i>
           <span>运营统计</span>
         </div>
-        <div class="menu-item" key="config">
-          <i class="fa fa-cog"></i>
-          <span>系统设置</span>
-        </div>
         <div class="menu-item" key="messages">
           <i class="fa fa-bell"></i>
           <span>消息中心</span>
           <span class="msg-badge" id="msg-unread-badge" style="display:none;"></span>
+        </div>
+        <div class="menu-item" key="msg_manage">
+          <i class="fa fa-envelope-open-text"></i>
+          <span>消息管理</span>
+        </div>
+       
+      </div>
+
+      <!-- 在线课堂（2026-11-20）：课堂实例从「平台运营」移入独立菜单组，
+           并新增「课堂监视」按实例看租户归属 / 课程数 / 实时在线数 -->
+      <div class="menu-group">
+        <div class="menu-group-title">在线课堂</div>
+        <div class="menu-item" key="eclassroom_instances">
+          <i class="fa fa-server"></i>
+          <span>课堂实例</span>
+        </div>
+        <div class="menu-item" key="eclassroom_monitor">
+          <i class="fa fa-desktop"></i>
+          <span>课堂监视</span>
+        </div>
+      </div>
+
+      <div class="menu-group">
+        <div class="menu-group-title">系统配置</div>
+        <div class="menu-item" key="msg_category">
+          <i class="fa fa-tags"></i>
+          <span>消息分类管理</span>
+        </div>
+        <!-- 课堂 App 安装包（2026-11-26）：平台管理员是全局角色，不按单个租户开关隐藏，
+             故不加 data-module="classroom"；租户端（admin/teacher/student）才与「我的课堂」同显隐。 -->
+        <div class="menu-item" key="app_package">
+          <i class="fa fa-laptop"></i>
+          <span>课堂 App 包管理</span>
+        </div>
+         <div class="menu-item" key="sensitive_words">
+          <i class="fa fa-shield-alt"></i>
+          <span>敏感词管理</span>
+        </div>
+        <div class="menu-item" key="config">
+          <i class="fa fa-cog"></i>
+          <span>系统设置</span>
         </div>
       </div>
 
@@ -84,6 +124,18 @@
         <div class="menu-item" key="backend_info">
           <i class="fa fa-server"></i>
           <span>后台信息</span>
+        </div>
+        <div class="menu-item" key="promo_stats">
+          <i class="fa fa-chart-pie"></i>
+          <span>推广统计</span>
+        </div>
+        <div class="menu-item" key="my_promo">
+          <i class="fa fa-bullhorn"></i>
+          <span>我的推广</span>
+        </div>
+        <div class="menu-item" key="data_maintain">
+          <i class="fa fa-cogs"></i>
+          <span>数据维护</span>
         </div>
       </div>
     </aside>
@@ -127,6 +179,22 @@
       case "tenant":
         if (typeof renderTenantCards === 'function') renderTenantCards();
         break;
+      // 课堂服务实例管理（2026-10-28 阶段7）：平台管理员维护 classroom-service 实例 + 为租户绑定
+      case "eclassroom_instances":
+        if (typeof window.renderEclassroomInstancesPage === 'function') {
+          window.renderEclassroomInstancesPage();
+        } else if (dynamicContentCenter) {
+          dynamicContentCenter.innerHTML = '<div class="card"><div class="card-body">课堂实例模块未加载（platform-admin-eclassroom.js）。</div></div>';
+        }
+        break;
+      // 课堂监视（2026-11-20）：每个实例的租户归属 / 今日课程数 / 进行中 / 实时在线数
+      case "eclassroom_monitor":
+        if (typeof window.renderEclassroomMonitorPage === 'function') {
+          window.renderEclassroomMonitorPage();
+        } else if (dynamicContentCenter) {
+          dynamicContentCenter.innerHTML = '<div class="card"><div class="card-body">课堂监视模块未加载（platform-admin-eclassroom.js）。</div></div>';
+        }
+        break;
       case "user":
         if (typeof renderPlatformUserPage === 'function') renderPlatformUserPage();
         break;
@@ -136,6 +204,20 @@
       case "statistics":
         if (typeof renderStatisticsPage === 'function') renderStatisticsPage();
         break;
+      // 平台推广统计（2026-10-13 双码）：全平台推广漏斗 + 推广者排行 + 最近转化
+      case "promo_stats":
+        if (typeof window.renderPlatformPromoStatsPage === 'function') {
+          window.renderPlatformPromoStatsPage();
+        } else if (dynamicContentCenter) {
+          dynamicContentCenter.innerHTML = '<div class="card"><div class="card-body">平台推广统计模块未加载（platform-promo-stats.js）。</div></div>';
+        }
+        break;
+      // 我的推广（2026-10-13 双码，2026-12-08 改为右侧内嵌）：每个已登录用户
+      // （含平台管理员）都有自己的推广页（平台码/租户码双卡 + 个人业绩）。
+      // promo.html 保留给旧书签/深链；菜单入口改为 iframe 内嵌，右侧不再留白。
+      case "my_promo":
+        window.embedPageInCenter(dynamicContentCenter, 'promo.html', null, '我的推广');
+        break;
       case "config":
         if (typeof renderConfigPage === 'function') renderConfigPage();
         break;
@@ -144,18 +226,58 @@
           window.renderMessagesPage(dynamicContentCenter);
         }
         break;
-      // 系统日志 / 审计日志：与 admin.html 一致，跳转到独立页面浏览。
-      // 带 from 参数，使日志页的「返回」按钮能回到平台管理端而不是 admin.html。
-      case "sys_log":
-        window.location.href = './logBrowser.html?from=platform_admin.html';
+      case "msg_manage":
+        if (typeof window.renderMessageManagePage === 'function') {
+          window.renderMessageManagePage();
+        } else {
+          dynamicContentCenter.innerHTML = '<div class="card"><div class="card-body">消息管理模块未加载（admin-messageManage.js）。</div></div>';
+        }
         break;
+      case "sensitive_words":
+        if (typeof window.renderSensitiveWordsPage === 'function') {
+          window.renderSensitiveWordsPage(dynamicContentCenter);
+        } else {
+          dynamicContentCenter.innerHTML = '<div class="card"><div class="card-body">敏感词模块未加载（sensitiveWords.js）。</div></div>';
+        }
+        break;
+      // 系统配置：消息分类管理（发送时仅可下拉选择，由管理员在此维护）
+      case "msg_category":
+        if (typeof renderMessageCategoryPage === 'function') {
+          renderMessageCategoryPage();
+        } else if (dynamicContentCenter) {
+          dynamicContentCenter.innerHTML = '<div class="card"><div class="card-body">消息分类模块未加载（admin-messageCategory.js）。</div></div>';
+        }
+        break;
+      // 系统配置：课堂 App 安装包管理（2026-11-26），与租户端共用 admin-appPackage.js
+      case "app_package":
+        if (typeof window.renderAppPackagePage === 'function') {
+          window.renderAppPackagePage();
+        } else if (dynamicContentCenter) {
+          dynamicContentCenter.innerHTML = '<div class="card"><div class="card-body">课堂 App 包管理模块未加载（admin-appPackage.js）。</div></div>';
+        }
+        break;
+      // 系统日志：仍跳独立页 logBrowser.html（本次不纳入内嵌范围）。
       case "audit_log":
-        window.location.href = './auditLog.html?from=platform_admin.html';
+        // 【2026-12-08 改】原跳 auditLog.html 独立页，右侧内容区留白；改为 iframe 内嵌。
+        // auditLog.html 保留：旧书签/深链仍可用；from 参数一并保留，兼容独立访问时的返回按钮。
+        window.embedPageInCenter(dynamicContentCenter, 'auditLog.html', { from: 'platform_admin.html' }, '审计日志');
+        break;
+      case "sys_log":
+        window.location.href = ((typeof window.pageUrl === 'function') ? window.pageUrl('logBrowser.html', { from: 'platform_admin.html' }) : './logBrowser.html?from=platform_admin.html');
         break;
       // 后台信息：展示 booking_api / message-service 的运行信息（getApiInfo 全字段）
       case "backend_info":
         if (typeof renderBackendInfoPage === 'function') {
           renderBackendInfoPage(dynamicContentCenter);
+        }
+        break;
+      // 数据维护（2026-10-24）：平台级对象的回收站清理 —— 租户 / 用户 / 租户套餐。
+      // 与租户端「数据维护」不同：那个维护租户内业务数据（课程/排期/…），本页维护平台对象。
+      case "data_maintain":
+        if (typeof window.renderPlatformDataMaintainPage === 'function') {
+          window.renderPlatformDataMaintainPage();
+        } else if (dynamicContentCenter) {
+          dynamicContentCenter.innerHTML = '<div class="card"><div class="card-body">数据维护模块未加载（platform-admin-dataMaintain.js）。</div></div>';
         }
         break;
       default:
@@ -195,7 +317,7 @@
       if (typeof window.saveLoginRedirect === 'function') {
         window.saveLoginRedirect('noauth');
       }
-      location.href = './index.html';
+      location.href = ((typeof window.pageUrl === 'function') ? window.pageUrl('login.html') : './login.html');
       return;
     }
 
@@ -204,7 +326,7 @@
       if (typeof window.redirectToUserPage === 'function') {
         window.redirectToUserPage(user);
       } else {
-        location.href = './index.html';
+        location.href = ((typeof window.pageUrl === 'function') ? window.pageUrl('login.html') : './login.html');
       }
       return;
     }
@@ -240,18 +362,20 @@
   </script>
 
   <!-- 公共脚本（提供 request / token / 术语归一化 / 退出等全局能力） -->
-  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
-  <script src="js/public/terms.js"></script>
+  <script src="js/public/vendor/axios.min.js"></script>
   <script src="js/public/termsFunction.js"></script>
+  <script src="js/public/documentTitle.js"></script>
   <script src="js/public/utility_request.js"></script>
   <script src="js/public/auth.js"></script>
   <script src="js/public/api.js"></script>
+  <script src="js/public/embed-page.js"></script>
   <script src="js/public/dataFunctions.js"></script>
   <script src="js/public/courseAndBooking.js"></script>
   <script src="js/public/appointmentNotes.js"></script>
 
   <!-- 平台管理员功能页（租户 / 用户 / 套餐 / 运营统计 / 系统设置 / 后台信息） -->
    <script src="js/platform-admin-tenant.js"></script>
+  <script src="js/platform-admin-eclassroom.js"></script>
   <script src="js/platform-admin-user.js"></script>
   <script src="js/platform-admin-package.js"></script>
   <script src="js/platform-admin-dashboard.js"></script>
@@ -259,9 +383,320 @@
   <script src="js/platform-admin-config-industry.js"></script>
   <script src="js/platform-admin-config-term.js"></script>
   <script src="js/platform-admin-backend-info.js"></script>
+  <script src="js/platform-admin-dataMaintain.js"></script>
   <script src="js/messages-inbox.js"></script>
+  <script src="js/sensitiveWords.js"></script>
+  <script src="js/admin-messageCategory.js"></script>
+  <!-- 系统配置 → 课堂 App 安装包管理（2026-11-26） -->
+  <script src="js/admin-appPackage.js"></script>
+  <script src="js/admin-messageManage.js"></script>
+  <script src="js/platform-promo-stats.js"></script>
  
   <script>
   </script>
+
+  <!-- ===================== A′ 改造：页面骨架模板（2026-09-28） ===================== -->
+  <!-- 结构原住在各 platform-admin-*.js 的 innerHTML 字符串里，现搬进此处；JS 改为取模板 -> clone -> 绑事件。 -->
+  <!-- 含插值的占位：term-search-lang 仅留"全部语言"、backend-info 的 endpoint-bar/tab-bar 留空由 JS 填、package 两个 tab 按钮留默认 class 由 JS 按 pkgTab 设高亮。 -->
+
+  <template id="tpl-config-page">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa fa-cog"></i> 系统设置</div>
+        <div class="tab-bar">
+          <button class="btn btn-default" id="tab-industry">行业管理</button>
+          <button class="btn btn-default" id="tab-term">行业词汇</button>
+          <button class="btn btn-default" id="tab-system">系统参数</button>
+          <button class="btn btn-default" id="tab-legal">协议与政策</button>
+        </div>
+        <button class="btn btn-primary" id="config-refresh-btn"><i class="fa fa-refresh"></i> 刷新</button>
+      </div>
+      <div id="config-tab-body"></div>
+    </div>
+  </template>
+
+  <template id="tpl-config-system">
+    <div class="table-container">
+      <table class="data-table"><thead><tr>
+        <th>名称</th><th>键</th><th>值</th><th>分组</th><th>类型</th><th>语言</th><th>可编辑</th><th>操作</th>
+      </tr></thead><tbody id="cfg-body"></tbody></table>
+    </div>
+    <div id="cfg-pagebar"></div>
+  </template>
+
+  <template id="tpl-config-legal">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa fa-file-contract"></i> 协议与政策</div>
+        <div class="tab-bar" style="margin-left:16px;">
+          <select id="legal-doc-type">
+            <optgroup label="正式版（用户实际阅读）">
+              <option value="user_agreement">用户协议 · 场景 A（平台对租户）</option>
+              <option value="privacy_policy">隐私政策 · 场景 A（平台对租户）</option>
+            </optgroup>
+            <optgroup label="租户参考模板（租户采纳后作为场景 B 生效）">
+              <option value="user_agreement_template">用户协议 · 租户对用户模板</option>
+              <option value="privacy_policy_template">隐私政策 · 租户对用户模板</option>
+            </optgroup>
+          </select>
+          <select id="legal-doc-lang">
+            <option value="zh">中文</option>
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+          </select>
+          <button class="btn btn-primary" id="legal-load-btn"><i class="fa fa-refresh"></i> 读取</button>
+          <button class="btn btn-primary" id="legal-save-btn"><i class="fa fa-save"></i> 保存为新版本</button>
+        </div>
+      </div>
+      <div class="form-item" style="margin:16px 0 8px;">
+        <label>标题</label>
+        <input type="text" id="legal-title" placeholder="文档标题，如：用户服务协议 / 隐私政策">
+      </div>
+      <div class="form-item" style="margin-bottom:8px;">
+        <label>正文（支持 HTML，平台统一版本）</label>
+        <textarea id="legal-content" rows="18" style="width:100%;font-family:monospace;padding:10px;border:1px solid #ddd;border-radius:4px;box-sizing:border-box;"></textarea>
+      </div>
+      <div id="legal-hint" style="color:#6b7587;font-size:12px;margin-bottom:8px;"></div>
+    </div>
+  </template>
+
+  <template id="tpl-industry-page">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa fa-industry"></i> 行业管理</div>
+        <button class="btn btn-primary" id="industry-add-btn"><i class="fa fa-plus"></i> 新增行业</button>
+      </div>
+      <div class="table-container">
+        <table class="data-table"><thead><tr>
+          <th>ID</th><th>编码</th><th>名称</th><th>状态</th><th>备注</th><th>操作</th>
+        </tr></thead><tbody id="industry-body"></tbody></table>
+      </div>
+      <div id="industry-pagebar"></div>
+    </div>
+  </template>
+
+  <template id="tpl-term-page">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa fa-book"></i> 行业词汇</div>
+        <div class="tab-bar" style="margin-left:16px;">
+          <select id="term-scope-select">
+            <option value="0">平台词（全系统默认）</option>
+            <option value="-1">-- 按行业过滤 --</option>
+          </select>
+        </div>
+        <button class="btn btn-default" id="term-copy-btn"><i class="fa fa-copy"></i> 行业词复制</button>
+        <button class="btn btn-primary" id="term-add-btn"><i class="fa fa-plus"></i> 新增词条</button>
+      </div>
+      <div style="margin-bottom:10px;padding:8px 12px;border-radius:6px;background:rgba(59,130,246,.08);color:#3b82f6;font-size:12px;line-height:1.7;">
+        编码命名规范：标签/菜单/按钮/提示词用语义名（如 <code>courseType</code>）；<b>下拉选项词 = 标签词 + "." + 选项编码</b>（如 <code>courseType.oneOnOne</code>），词表优先、缺词回退页面默认文案
+      </div>
+      <div class="filter-bar">
+        <input id="term-search-key" placeholder="编码（模糊）" style="width:130px;">
+        <input id="term-search-name" placeholder="显示词（模糊）" style="width:130px;">
+        <input id="term-search-remark" placeholder="备注（模糊）" style="width:150px;">
+        <select id="term-search-lang">
+          <option value="">全部语言</option>
+        </select>
+        <select id="term-search-type">
+          <option value="">全部类型</option>
+          <option value="label">label</option>
+          <option value="menu">menu</option>
+          <option value="button">button</option>
+          <option value="tip">tip</option>
+        </select>
+        <button class="btn btn-primary" id="term-search-btn"><i class="fa fa-search"></i> 搜索</button>
+        <button class="btn btn-default" id="term-reset-btn">重置</button>
+      </div>
+      <div class="table-container">
+        <table class="data-table"><thead><tr>
+          <th>编码</th><th>显示词</th><th>语言</th><th>类型</th><th>排序</th><th>状态</th><th>备注</th><th>操作</th>
+        </tr></thead><tbody id="term-body"></tbody></table>
+      </div>
+      <div id="term-pagebar"></div>
+    </div>
+  </template>
+
+  <template id="tpl-backend-info">
+    <div class="bi-card">
+      <div class="bi-card-header">
+        <div class="bi-card-title"><i class="fa fa-server"></i> 后台信息</div>
+        <button class="btn btn-default btn-sm" id="bi-refresh-btn"><i class="fa fa-refresh"></i> 刷新</button>
+      </div>
+      <div class="bi-endpoint-bar" id="bi-endpoint-bar"></div>
+      <div class="bi-frontend-build" id="bi-frontend-build"></div>
+      <div class="bi-tab-bar" id="bi-tab-bar"></div>
+      <div class="bi-body" id="bi-body"></div>
+    </div>
+  </template>
+
+  <template id="tpl-platform-overview">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa fa-tachometer-alt"></i> 平台总览</div>
+        <button class="btn btn-primary" id="overview-refresh-btn"><i class="fa fa-refresh"></i> 刷新</button>
+      </div>
+      <div id="pf-ov" class="stats-panel"></div>
+      <h3 style="margin:16px 0 8px;">租户趋势</h3>
+      <div id="pf-trend" class="trend-chart"></div>
+      <h3 style="margin:16px 0 8px;">各租户在线</h3>
+      <div id="pf-online" class="online-list"></div>
+    </div>
+  </template>
+
+  <template id="tpl-statistics-page">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa fa-chart-line"></i> 运营统计</div>
+        <button class="btn btn-primary" id="statistics-refresh-btn"><i class="fa fa-refresh"></i> 刷新</button>
+      </div>
+      <h3 style="margin:12px 0 8px;">平台汇总</h3>
+      <div id="st-ov" class="stats-panel"></div>
+      <h3 style="margin:16px 0 8px;">租户用量</h3>
+      <div class="filter-bar">
+        <div class="filter-item"><input type="text" id="usage-kw" placeholder="机构名/编码"></div>
+        <button class="btn" id="usage-search-btn"><i class="fa fa-search"></i> 搜索</button>
+      </div>
+      <div class="table-container">
+        <table class="data-table"><thead><tr>
+          <th>机构</th><th>编码</th><th>套餐等级</th><th><span data-term="course">课程</span></th><th><span data-term="schedule">排期</span></th><th>用户</th><th><span data-term="teacher">教师</span></th><th><span data-term="student">学生</span></th>
+        </tr></thead><tbody id="usage-body"></tbody></table>
+      </div>
+      <div id="usage-pagebar"></div>
+      <h3 style="margin:16px 0 8px;">到期预警</h3>
+      <div class="table-container">
+        <table class="data-table"><thead><tr>
+          <th>机构</th><th>联系人</th><th>电话</th><th>到期时间</th>
+        </tr></thead><tbody id="expire-body"></tbody></table>
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-tenant-cards">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa fa-building"></i> 租户管理</div>
+        <button class="btn btn-primary" id="tenant-add-btn"><i class="fa fa-plus"></i> 新增租户</button>
+      </div>
+      <div class="filter-bar">
+        <div class="filter-item"><input type="text" id="tenant-kw" placeholder="机构名/编码/联系人"></div>
+        <div class="filter-item"><select id="tenant-status">
+          <option value="">全部状态</option>
+          <option value="1">正常</option>
+          <option value="2">停用</option>
+          <option value="3">退租</option>
+        </select></div>
+        <button class="btn" id="tenant-search-btn"><i class="fa fa-search"></i> 搜索</button>
+        <button class="btn btn-default" id="tenant-reset-btn">重置</button>
+      </div>
+      <div class="table-container">
+        <table class="data-table">
+          <thead><tr>
+            <th>序号</th><th>机构名称</th><th>编码</th><th>联系人</th><th>电话</th><th>行业</th><th>状态</th><th>课堂</th><th>到期时间</th><th>操作</th>
+          </tr></thead>
+          <tbody id="tenant-body"></tbody>
+        </table>
+      </div>
+      <div id="tenant-pagebar"></div>
+    </div>
+  </template>
+
+  <template id="tpl-platform-user-page">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa fa-users-cog"></i> 用户管理</div>
+        <button class="btn btn-primary" id="pu-add-btn"><i class="fa fa-plus"></i> 新增用户</button>
+      </div>
+      <div class="filter-bar">
+        <div class="filter-item"><input type="text" id="pu-account" placeholder="账号"></div>
+        <div class="filter-item"><input type="text" id="pu-name" placeholder="姓名"></div>
+        <div class="filter-item">
+          <select id="pu-role">
+            <option value="">全部角色</option>
+            <option value="platform_admin">平台管理员</option>
+            <option value="admin">租户管理员</option>
+          </select>
+        </div>
+        <div class="filter-item">
+          <select id="pu-status">
+            <option value="">全部状态</option>
+            <option value="active">正常</option>
+            <option value="frozen">已冻结</option>
+            <option value="pending">待审核</option>
+            <option value="inactive">停用</option>
+          </select>
+        </div>
+        <button class="btn" id="pu-search-btn"><i class="fa fa-search"></i> 搜索</button>
+        <button class="btn btn-default" id="pu-reset-btn">重置</button>
+      </div>
+      <div class="table-container">
+        <table class="data-table">
+          <thead><tr>
+            <th>序号</th><th>公司名称</th><th>角色</th><th>账号</th><th>姓名</th><th>电话</th><th>邮箱</th><th>状态</th><th>操作</th>
+          </tr></thead>
+          <tbody id="pu-body"></tbody>
+        </table>
+      </div>
+      <div id="pu-pagebar"></div>
+    </div>
+  </template>
+
+  <template id="tpl-package-cards">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa fa-th-large"></i> 套餐管理</div>
+      </div>
+      <div class="filter-bar">
+        <button class="btn btn-default" id="pkg-tab-template">套餐模板</button>
+        <button class="btn btn-default" id="pkg-tab-tenant">租户套餐</button>
+        <button class="btn btn-primary" style="margin-left:auto;" id="pkg-add-tpl-btn">新增模板</button>
+      </div>
+      <div id="pkg-body-area"></div>
+    </div>
+  </template>
+
+  <template id="tpl-pkg-tpl-table">
+    <div class="table-container">
+      <table class="data-table"><thead><tr>
+        <th>序号</th><th>模板名称</th><th>编码</th><th><span data-term="course">课程</span>上限</th><th><span data-term="schedule">排期</span>上限</th><th>用户上限</th><th><span data-term="teacher">教师</span>上限</th><th><span data-term="student">学生</span>上限</th><th>状态</th><th>操作</th>
+      </tr></thead><tbody id="pkgtpl-body"></tbody></table>
+    </div><div id="pkgtpl-pagebar"></div>
+  </template>
+
+  <template id="tpl-tenant-pkg-table">
+    <div class="table-container">
+      <table class="data-table"><thead><tr>
+        <th>序号</th><th>租户</th><th><span data-term="course">课程</span>(用/限)</th><th><span data-term="schedule">排期</span>(用/限)</th><th>用户(用/限)</th><th><span data-term="teacher">教师</span>(用/限)</th><th><span data-term="student">学生</span>(用/限)</th><th>操作</th>
+      </tr></thead><tbody id="tpkg-body"></tbody></table>
+    </div><div id="tpkg-pagebar"></div>
+    <div style="margin-top:12px;">
+      <button class="btn btn-primary" id="tpkg-create-btn">从模板为租户创建套餐</button>
+    </div>
+    <!-- 选择卡片：点上面按钮后在此展开。用「租户名称」「套餐名称」选择，再点「指定套餐」建立关联。
+         原实现是两次 prompt（租户ID/模板ID），id 记不住、填错就把套餐建到别的租户头上。 -->
+    <div id="tpkg-picker" style="display:none;margin-top:12px;border:1px solid #e0e4ea;border-radius:10px;background:#fbfcfe;padding:14px;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+        <span style="font-weight:600;">从模板为租户创建套餐</span>
+        <span style="color:#8a94a6;font-size:12px;">① 选租户 → ② 选套餐模板 → ③ 点「指定套餐」</span>
+      </div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;">
+        <div style="flex:1 1 300px;min-width:260px;">
+          <div style="font-size:13px;color:#5b6472;margin-bottom:6px;">① 租户</div>
+          <div id="tpkg-pick-tenants" style="max-height:260px;overflow:auto;background:#fff;border:1px solid #eceff5;border-radius:8px;padding:8px;"></div>
+        </div>
+        <div style="flex:1 1 300px;min-width:260px;">
+          <div style="font-size:13px;color:#5b6472;margin-bottom:6px;">② 套餐模板（仅启用）</div>
+          <div id="tpkg-pick-templates" style="max-height:260px;overflow:auto;background:#fff;border:1px solid #eceff5;border-radius:8px;padding:8px;"></div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;">
+        <span id="tpkg-pick-summary" style="color:#8a94a6;font-size:13px;">尚未选择</span>
+        <span style="flex:1;"></span>
+        <button class="btn btn-cancel" id="tpkg-pick-cancel">取消</button>
+        <button class="btn btn-primary" id="tpkg-pick-confirm" disabled>指定套餐</button>
+      </div>
+    </div>
+  </template>
+
 </body>
 </html>

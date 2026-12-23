@@ -1,0 +1,95 @@
+{
+  "shot": "SMOKE_LOGIN",
+  "role": null,
+  "title": "无会话手动登录分支",
+  "startedAt": "2026-11-29T15:47:41+08:00",
+  "url": "https://example.invalid/",
+  "account": "",
+  "targetSeconds": 4.0,
+  "actualTargetSeconds": 4.0,
+  "overrun": false,
+  "durationSeconds": 4.0,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\SMOKE_LOGIN.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\SMOKE_LOGIN.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\SMOKE_LOGIN_frame_01_1.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\SMOKE_LOGIN_frame_02_2.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\SMOKE_LOGIN_frame_03_3.5s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 3.062,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "到位后继续",
+      "action": "hold",
+      "at": 0.0,
+      "spent": 4.0
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "narration": {
+      "path": "",
+      "played": false,
+      "error": "本镜未配置旁白"
+    },
+    "sessionReused": false,
+    "sessionRelogin": false,
+    "sessionManualLogin": true,
+    "sessionSaved": false,
+    "duration": 4.0,
+    "offsetSeconds": 3.062,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": true,
+  "error": null
+}

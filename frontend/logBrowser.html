@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>系统日志 - 语言教学预约系统</title>
+  <title data-term-title="系统日志 - {lessonSystem}">系统日志 - 语言教学预约系统</title>
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon">
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/admin.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="js/public/vendor/font-awesome/css/all.min.css">
   <style>
     body { margin: 0; font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f0f2f5; }
     .header { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 0 24px; height: 60px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
@@ -47,6 +49,7 @@
 
     .empty-tip { text-align: center; color: #999; padding: 40px 0; }
   </style>
+<script src="js/shared-domain-bridge.js"></script>
 </head>
 <body>
   <!-- 头部 -->
@@ -99,9 +102,9 @@
   </div>
 
   <!-- 依赖脚本 -->
-  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
-  <script src="js/public/terms.js"></script>
+  <script src="js/public/vendor/axios.min.js"></script>
   <script src="js/public/termsFunction.js"></script>
+  <script src="js/public/documentTitle.js"></script>
   <script src="js/public/utility_request.js"></script>
   <script src="/js/public/auth.js"></script>
   <script src="js/public/api.js"></script>
@@ -123,11 +126,13 @@
       var user = getCurrentUserInfo();
       if (!user) {
         saveLoginRedirect && saveLoginRedirect('no-login');
-        window.location.href = './index.html';
+        window.location.href = ((typeof window.pageUrl === 'function') ? window.pageUrl('login.html') : './login.html');
         return;
       }
       // 租户管理员(admin) 与平台管理员(platform_admin) 均可查看系统日志。
-      // 注：后端 /api/logs/* 只要求认证、不做角色鉴权，此处仅为前端入口守卫。
+      // 后端口径（2026-11-08 核对）：AuthzRules 已把 /api/v1/logs/{tail,date,search,dates}
+      // 登记为 PLATFORM_OR_TENANT_ADMIN，非管理员请求会被授权层拒绝（403），
+      // 此处前端守卫只是提前拦截、少一次无效请求。
       if (user.role !== 'admin' && user.role !== 'platform_admin') {
         document.querySelector('.container').innerHTML =
           '<div class="card"><div class="card-body empty-tip">仅管理员可访问本页面</div></div>';
@@ -146,7 +151,7 @@
       } else if (document.referrer) {
         window.history.back();
       } else {
-        window.location.href = './admin.html';
+        window.location.href = ((typeof window.pageUrl === 'function') ? window.pageUrl('admin.html') : './admin.html');
       }
     }
   </script>

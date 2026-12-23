@@ -1,0 +1,123 @@
+{
+  "shot": "E03_S06",
+  "role": null,
+  "title": "第3集 3-6 左侧课程管理·课程列表· 筛选状态选待审核· 行操作",
+  "startedAt": "2026-11-29T20:04:19+08:00",
+  "url": "https://152.136.254.127",
+  "account": "a***n",
+  "targetSeconds": 24.0,
+  "actualTargetSeconds": 24.0,
+  "overrun": false,
+  "durationSeconds": 24.0,
+  "videoRaw": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\原始\\E03_S06.webm",
+  "videoOut": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\成品\\E03_S06.mp4",
+  "frames": [
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S06_frame_01_4.8s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S06_frame_02_11.0s.png",
+    "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\网页录制\\截图\\E03_S06_frame_03_17.6s.png"
+  ],
+  "viewport": "1920x1080",
+  "fps": 25,
+  "offsetSeconds": 2.063,
+  "screens": {
+    "monitors": [
+      {
+        "left": 0,
+        "top": 0,
+        "right": 1680,
+        "bottom": 1050,
+        "work": [
+          0,
+          0,
+          1680,
+          1010
+        ],
+        "primary": true,
+        "width": 1680,
+        "height": 1050
+      },
+      {
+        "left": 1680,
+        "top": -27,
+        "right": 3600,
+        "bottom": 1053,
+        "work": [
+          1680,
+          -27,
+          3600,
+          1013
+        ],
+        "primary": false,
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "prompt": [
+      48,
+      48,
+      560,
+      460
+    ],
+    "browser": [
+      1680,
+      -27,
+      1920,
+      1080
+    ]
+  },
+  "steps": [
+    {
+      "label": "定位课程列表",
+      "action": "hover",
+      "at": 0.6,
+      "spent": 1.328
+    },
+    {
+      "label": "打开课程列表",
+      "action": "click",
+      "at": 1.8,
+      "spent": 0.656
+    },
+    {
+      "label": "等待课程表",
+      "action": "waitVisible",
+      "at": 2.7,
+      "spent": 0.016
+    },
+    {
+      "label": "状态选待审核",
+      "action": "selectReal",
+      "at": 2.8,
+      "spent": 0.797
+    },
+    {
+      "label": "待审核课程行",
+      "action": "hover",
+      "at": 3.6,
+      "spent": 1.406
+    }
+  ],
+  "checks": {
+    "viewport": "1920x1080",
+    "narration": {
+      "path": "H:\\2026\\lesson-appointment_saas\\doc-develop\\11-培训推广\\音频\\E03_S06.wav",
+      "played": true,
+      "error": ""
+    },
+    "sessionReused": true,
+    "sessionRelogin": false,
+    "sessionSaved": true,
+    "duration": 24.0,
+    "offsetSeconds": 2.063,
+    "redirectOk": false,
+    "linkage": false,
+    "overrun": false
+  },
+  "ok": false,
+  "error": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#course-table-body tr button\").filter(has_text=\"启用\")\n",
+  "failStage": "录制",
+  "failReason": "TimeoutError: Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#course-table-body tr button\").filter(has_text=\"启用\")\n",
+  "injectRef": null,
+  "injected": false,
+  "injectNote": "本次未注入"
+}
