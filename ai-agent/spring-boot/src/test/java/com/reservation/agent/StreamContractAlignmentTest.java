@@ -58,4 +58,31 @@ class StreamContractAlignmentTest {
         assertTrue(pyWorker.contains("\"_cached_reply\""));
         assertTrue(pyWorker.contains("\"error\": error[:500]"));
     }
+
+    @Test
+    void llmConfigAndSystemPromptMatchPythonContract() throws IOException {
+        String pyConfig = read("ai-agent/src/app/config.py");
+        String pyLlm = read("ai-agent/src/app/llm.py");
+        String pyEnv = read("ai-agent/src/.env.example");
+        String yml = read("ai-agent/spring-boot/src/main/resources/application.yml");
+
+        assertTrue(pyConfig.contains("llm_base_url: str = \"\""));
+        assertTrue(pyConfig.contains("llm_confidence_threshold: float = 0.6"));
+        assertTrue(pyEnv.contains("LLM_BASE_URL="));
+        assertTrue(pyEnv.contains("LLM_CONFIDENCE_THRESHOLD=0.6"));
+        assertTrue(yml.contains("llm-base-url: ${LLM_BASE_URL:}"));
+        assertTrue(yml.contains("llm-api-key: ${LLM_API_KEY:}"));
+        assertTrue(yml.contains("llm-model: ${LLM_MODEL:}"));
+        assertTrue(yml.contains("llm-timeout: ${LLM_TIMEOUT:8.0}"));
+        assertTrue(yml.contains("llm-confidence-threshold: ${LLM_CONFIDENCE_THRESHOLD:0.6}"));
+
+        // 系统提示词逐字一致，确保两版意图契约与槽位口径不漂移
+        int start = pyLlm.indexOf("_SYSTEM_PROMPT = \"\"\"") + "_SYSTEM_PROMPT = \"\"\"".length();
+        int end = pyLlm.indexOf("\"\"\"", start);
+        String pyPrompt = pyLlm.substring(start, end).trim();
+        assertEquals(pyPrompt, com.reservation.agent.adapter.LlmClient.SYSTEM_PROMPT.trim());
+        assertTrue(pyLlm.contains("(?<!\\d)1[3-9]\\d{9}(?!\\d)"));
+        assertEquals("请联系[手机号]处理",
+                com.reservation.agent.adapter.LlmClient.maskSensitive("请联系13812345678处理"));
+    }
 }

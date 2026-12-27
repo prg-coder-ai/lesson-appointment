@@ -59,6 +59,13 @@ public class AgentProperties {
     public String agentContentEncryptKey = "";
     public int retentionFallbackDays = 90;
 
+    /** 大模型（OpenAI 兼容协议）；三项均非空才启用，否则仅规则引擎。 */
+    public String llmBaseUrl = "";
+    public String llmApiKey = "";
+    public String llmModel = "";
+    public double llmTimeout = 8.0;
+    public double llmConfidenceThreshold = 0.6;
+
     public boolean agentDbEnabled = false;
     public String agentDbType = "mysql";
     public String agentDbHost = "127.0.0.1";
@@ -160,6 +167,16 @@ public class AgentProperties {
     public void setAgentContentEncryptKey(String agentContentEncryptKey) { this.agentContentEncryptKey = agentContentEncryptKey; }
     public int getRetentionFallbackDays() { return retentionFallbackDays; }
     public void setRetentionFallbackDays(int retentionFallbackDays) { this.retentionFallbackDays = retentionFallbackDays; }
+    public String getLlmBaseUrl() { return llmBaseUrl; }
+    public void setLlmBaseUrl(String llmBaseUrl) { this.llmBaseUrl = llmBaseUrl; }
+    public String getLlmApiKey() { return llmApiKey; }
+    public void setLlmApiKey(String llmApiKey) { this.llmApiKey = llmApiKey; }
+    public String getLlmModel() { return llmModel; }
+    public void setLlmModel(String llmModel) { this.llmModel = llmModel; }
+    public double getLlmTimeout() { return llmTimeout; }
+    public void setLlmTimeout(double llmTimeout) { this.llmTimeout = llmTimeout; }
+    public double getLlmConfidenceThreshold() { return llmConfidenceThreshold; }
+    public void setLlmConfidenceThreshold(double llmConfidenceThreshold) { this.llmConfidenceThreshold = llmConfidenceThreshold; }
     public boolean isAgentDbEnabled() { return agentDbEnabled; }
     public void setAgentDbEnabled(boolean agentDbEnabled) { this.agentDbEnabled = agentDbEnabled; }
     public String getAgentDbType() { return agentDbType; }

@@ -3,6 +3,7 @@ package com.reservation.agent.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.reservation.agent.adapter.DictCacheService;
 import com.reservation.agent.adapter.JavaReadonlyClient;
+import com.reservation.agent.adapter.LlmClient;
 import com.reservation.agent.config.AgentProperties;
 import org.springframework.stereotype.Service;
 
@@ -12,10 +13,14 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** 动态词典规则引擎（第一阶段不含 LLM；事实只来自 Java 只读 API 词典，降级转人工）。 */
+/**
+ * 意图识别与槽位抽取：LLM 优先，失败/低置信/编造实体一律回退规则引擎；
+ * 事实只来自 Java 只读 API 动态词典，词典降级时事实类意图转人工，绝不编造。
+ */
 @Service
 public class NluService {
     public static final String TEACHER_SCHEDULE = "teacher_schedule";
@@ -27,27 +32,42 @@ public class NluService {
     public static final String CHITCHAT = "chitchat";
     public static final String UNKNOWN = "unknown";
 
+    public static final Set<String> VALID_INTENTS = Set.of(
+            TEACHER_SCHEDULE, COURSE_SCHEDULE, MY_SCHEDULE, CHANGE_REQUEST,
+            ENROLL_REQUEST, COMPLAINT, CHITCHAT, UNKNOWN);
+    private static final Pattern SURNAME_RE = Pattern.compile("([\\u4e00-\\u9fa5])老师");
+    private static final Pattern DATE_RE = Pattern.compile("^\\d{4}-\\d{2}-\\d{2}$");
+
     public static class IntentResult {
         public String intent = UNKNOWN;
         public double confidence = 0.4;
         public String teacherId;
         public String teacherName;
         public String courseName;
+        public String campus;
+        public String childName;
         public String start;
         public String end;
         public List<Map<String, String>> candidates = List.of();
         public String source = "rules";
     }
 
-    private static final Pattern SURNAME_RE = Pattern.compile("([\\u4e00-\\u9fa5])老师");
     private final DictCacheService dictCache;
     private final JavaReadonlyClient client;
     private final AgentProperties props;
+    private final LlmClient llm;
 
     public NluService(DictCacheService dictCache, JavaReadonlyClient client, AgentProperties props) {
+        this(dictCache, client, props, new LlmClient(props, new com.fasterxml.jackson.databind.ObjectMapper()));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public NluService(DictCacheService dictCache, JavaReadonlyClient client,
+                      AgentProperties props, LlmClient llm) {
         this.dictCache = dictCache;
         this.client = client;
         this.props = props;
+        this.llm = llm;
     }
 
     public IntentResult classify(String text, long tenantId) {
@@ -56,10 +76,14 @@ public class NluService {
         boolean degraded;
         try {
             dictionary = dictCache.getDict(tenantId);
-            degraded = false;
+            degraded = dictionary != null && dictionary.path("degraded").asBoolean(false);
         } catch (JavaReadonlyClient.JavaQueryError e) {
             dictionary = client.parse("{\"teachers\":[],\"courses\":[],\"intents\":[]}");
             degraded = true;
+        }
+        if (!degraded) {
+            IntentResult llmResult = classifyByLlm(t, dictionary);
+            if (llmResult != null) return llmResult;
         }
         IntentResult result = classifyByRules(t, dictionary);
         if (degraded && (result.intent.equals(TEACHER_SCHEDULE)
@@ -75,8 +99,7 @@ public class NluService {
         String t = text == null ? "" : text.trim();
         JsonNode dict = dictionary == null ? client.parse("{}") : dictionary;
         IntentResult result = new IntentResult();
-        LocalDate monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY);
-        if (t.contains("下周")) monday = monday.plusWeeks(1);
+        LocalDate monday = weekMonday(t);
         result.start = monday.toString();
         result.end = monday.plusDays(6).toString();
 
@@ -114,6 +137,94 @@ public class NluService {
         }
         result.confidence = result.intent.equals(UNKNOWN) ? 0.4 : 0.8;
         return result;
+    }
+
+    /** LLM 路径：白名单 + 置信度 + 动态词典/日期/意图-槽位一致性全量校验；任一不满足返回 null 回退规则。 */
+    public IntentResult classifyByLlm(String text, JsonNode dictionary) {
+        if (llm == null || !llm.isEnabled()) return null;
+        if (dictionary != null && dictionary.path("degraded").asBoolean(false)) return null;
+        JsonNode raw = llm.extractRaw(text);
+        if (raw == null || !raw.isObject()) return null;
+
+        String intent = textOf(raw.get("intent"));
+        if (!VALID_INTENTS.contains(intent)) return null;
+
+        JsonNode confNode = raw.get("confidence");
+        double confidence;
+        try {
+            if (confNode == null || confNode.isNull()) confidence = 0.5;
+            else if (confNode.isNumber()) confidence = confNode.asDouble();
+            else confidence = Double.parseDouble(confNode.asText());
+        } catch (Exception e) {
+            return null;
+        }
+        if (!(confidence >= 0.0 && confidence <= 1.0)
+                || confidence < props.llmConfidenceThreshold) return null;
+
+        JsonNode slotsRaw = raw.get("slots");
+        if (slotsRaw == null || !slotsRaw.isObject()) return null;
+
+        IntentResult result = new IntentResult();
+        result.intent = intent;
+        result.confidence = confidence;
+        result.source = "llm";
+        LocalDate monday = weekMonday(text);
+        result.start = monday.toString();
+        result.end = monday.plusDays(6).toString();
+
+        // 教师校验：仅接受动态词典内可匹配的教师名；编造名丢弃
+        String teacherName = textOf(slotsRaw.get("teacher_name"));
+        List<Map<String, String>> candidates = teacherName.isEmpty()
+                ? List.of() : extractTeachers(teacherName, dictionary);
+        if (!candidates.isEmpty()) {
+            result.candidates = candidates;
+            result.teacherName = candidates.get(0).get("name");
+            if (candidates.size() == 1) result.teacherId = candidates.get(0).get("teacher_id");
+        }
+
+        // 课程校验：仅接受动态词典内可匹配的课程名
+        String courseText = textOf(slotsRaw.get("course_name"));
+        result.courseName = courseText.isEmpty() ? null : extractCourse(courseText, dictionary);
+
+        String campus = textOf(slotsRaw.get("campus"));
+        result.campus = campus.isEmpty() ? null : campus;
+        String childName = textOf(slotsRaw.get("child_name"));
+        result.childName = childName.isEmpty() ? null : childName;
+
+        // 时间范围：模型给出合法 YYYY-MM-DD 日期才采用，否则用规则周范围
+        JsonNode tr = slotsRaw.get("time_range");
+        if (tr != null && tr.isObject()) {
+            String start = textOf(tr.get("start"));
+            String end = textOf(tr.get("end"));
+            if (validDate(start) && validDate(end)) {
+                result.start = start;
+                result.end = end;
+            }
+        }
+
+        // 意图—槽位一致性
+        if (intent.equals(TEACHER_SCHEDULE) && candidates.isEmpty()) return null;
+        if (intent.equals(COURSE_SCHEDULE) && result.courseName == null) return null;
+        return result;
+    }
+
+    private static LocalDate weekMonday(String text) {
+        LocalDate monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY);
+        return text != null && text.contains("下周") ? monday.plusWeeks(1) : monday;
+    }
+
+    private static boolean validDate(String value) {
+        if (value == null || !DATE_RE.matcher(value).matches()) return false;
+        try {
+            LocalDate.parse(value);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String textOf(JsonNode node) {
+        return node == null || node.isNull() ? "" : node.asText().trim();
     }
 
     public List<Map<String, String>> extractTeachers(String text, JsonNode dict) {

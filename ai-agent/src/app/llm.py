@@ -42,10 +42,14 @@ def is_enabled() -> bool:
 
 
 def mask_sensitive(text: str) -> str:
-    """送模型前脱敏：手机号等敏感数字串替换为占位符。"""
+    """送模型前脱敏：手机号等敏感数字串替换为占位符。
+
+    不使用 \\b：中文汉字在 Unicode 正则中属于单词字符，紧贴中文的手机号不会被 \\b 命中；
+    改用数字边界 (?<!\\d)...(?!\\d)，避免误伤长数字串同时覆盖中文紧贴场景。
+    """
     if not text:
         return ""
-    text = re.sub(r"\b1[3-9]\d{9}\b", "[手机号]", text)
+    text = re.sub(r"(?<!\d)1[3-9]\d{9}(?!\d)", "[手机号]", text)
     return text
 
 

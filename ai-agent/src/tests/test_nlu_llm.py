@@ -102,6 +102,8 @@ def test_llm_invalid_intent_falls_back(monkeypatch):
 
 def test_mask_phone():
     assert "[手机号]" in llm.mask_sensitive("我家长电话 13812345678")
+    assert llm.mask_sensitive("请联系13812345678处理") == "请联系[手机号]处理"
+    assert llm.mask_sensitive("订单 12345678901234 不脱敏") == "订单 12345678901234 不脱敏"
 
 
 def test_nlu_source_has_no_demo_constants():
