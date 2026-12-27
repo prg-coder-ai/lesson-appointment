@@ -29,6 +29,13 @@ public class AgentProperties {
     public long callbackIdempotencyTtl = 86400L;
     public int callbackRateLimitPerMinute = 60;
 
+    /** stream（默认，与 Python 版 Stream 契约一致）/ list（Redis 3.0 兼容回退）。 */
+    public String queueMode = "stream";
+    public String streamKey = "agent:inbox";
+    public String streamGroup = "agent-workers";
+    public String retryStreamKey = "agent:retry";
+    public String deadLetterStreamKey = "agent:dead_letter";
+
     public String inboxListKey = "agent:inbox:list";
     public String processingListKey = "agent:inbox:processing";
     public String retryListKey = "agent:retry:list";
@@ -103,6 +110,16 @@ public class AgentProperties {
     public void setCallbackIdempotencyTtl(long callbackIdempotencyTtl) { this.callbackIdempotencyTtl = callbackIdempotencyTtl; }
     public int getCallbackRateLimitPerMinute() { return callbackRateLimitPerMinute; }
     public void setCallbackRateLimitPerMinute(int callbackRateLimitPerMinute) { this.callbackRateLimitPerMinute = callbackRateLimitPerMinute; }
+    public String getQueueMode() { return queueMode; }
+    public void setQueueMode(String queueMode) { this.queueMode = queueMode; }
+    public String getStreamKey() { return streamKey; }
+    public void setStreamKey(String streamKey) { this.streamKey = streamKey; }
+    public String getStreamGroup() { return streamGroup; }
+    public void setStreamGroup(String streamGroup) { this.streamGroup = streamGroup; }
+    public String getRetryStreamKey() { return retryStreamKey; }
+    public void setRetryStreamKey(String retryStreamKey) { this.retryStreamKey = retryStreamKey; }
+    public String getDeadLetterStreamKey() { return deadLetterStreamKey; }
+    public void setDeadLetterStreamKey(String deadLetterStreamKey) { this.deadLetterStreamKey = deadLetterStreamKey; }
     public String getInboxListKey() { return inboxListKey; }
     public void setInboxListKey(String inboxListKey) { this.inboxListKey = inboxListKey; }
     public String getProcessingListKey() { return processingListKey; }

@@ -1,4 +1,4 @@
-# 智能客服 Agent Java 版（与 ai-agent/src/.env.example 契约对齐，Redis 3.0 兼容）
+# 智能客服 Agent Java 版（与 ai-agent/src/.env.example / Python Stream 契约对齐）
 server:
   port: ${APP_PORT:8093}
   servlet:
@@ -46,7 +46,14 @@ agent:
   callback-idempotency-ttl: ${CALLBACK_IDEMPOTENCY_TTL:86400}
   callback-rate-limit-per-minute: ${CALLBACK_RATE_LIMIT_PER_MINUTE:60}
 
-  # Redis 3.0 兼容队列（List + RPOPLPUSH 可靠投递，替代 Stream）
+  # 队列契约：stream 为默认，与 Python 版（Redis 7 Stream）键名/消费组/字段完全一致
+  # 仅本机 Redis <5.0 不支持 Stream 时，才用 AGENT_QUEUE_MODE=list 回退
+  queue-mode: ${AGENT_QUEUE_MODE:stream}
+  stream-key: ${STREAM_KEY:agent:inbox}
+  stream-group: ${STREAM_GROUP:agent-workers}
+  retry-stream-key: ${RETRY_STREAM_KEY:agent:retry}
+  dead-letter-stream-key: ${DEAD_LETTER_STREAM_KEY:agent:dead_letter}
+  # 以下 4 项仅在 queue-mode=list 时生效
   inbox-list-key: ${AGENT_INBOX_LIST_KEY:${AGENT_INBOXLISTKEY:agent:inbox:list}}
   processing-list-key: ${AGENT_PROCESSING_LIST_KEY:${AGENT_PROCESSINGLISTKEY:agent:inbox:processing}}
   retry-list-key: ${AGENT_RETRY_LIST_KEY:${AGENT_RETRYLISTKEY:agent:retry:list}}

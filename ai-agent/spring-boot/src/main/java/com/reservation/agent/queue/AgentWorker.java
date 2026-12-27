@@ -13,13 +13,16 @@ import org.springframework.stereotype.Component;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 /**
- * Redis 3.0 兼容异步 Worker：RPOPLPUSH 取任务 → 编排 → 出站 → ACK；
- * 失败按指数退避进重试队列，超限进死信；定时重投到期重试与执行 4D 清理。
+ * 异步 Worker：与 Python 版 worker.py 对齐。
+ *
+ * <p>Stream 模式启动时 XGROUP CREATE agent:inbox agent-workers 0-0 MKSTREAM；
+ * 每个消费者用 XREADGROUP COUNT 1 BLOCK 2000 读取，成功/重试/死信后一律 XACK 原记录；
+ * 失败按指数退避写入 agent:retry，超限写 agent:dead_letter；维护循环重投到期重试与执行 4D 清理。
  */
 @Component
 public class AgentWorker implements ApplicationRunner {
@@ -44,38 +47,60 @@ public class AgentWorker implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         if (!props.redisEnabled) {
-            log.error("Redis 不可用，Agent Worker 无法启动（幂等与队列强制依赖 Redis）");
-            return;
+            throw new IllegalStateException("Redis 不可用，Agent Worker 无法启动（幂等与队列强制依赖 Redis）");
         }
+        // fail-closed：Stream 消费组创建失败（例如 Redis <5.0 未切 list 模式）直接拒绝启动
+        queue.ensureReady();
         int consumers = Math.max(1, props.workerConsumers);
         for (int i = 0; i < consumers; i++) {
-            pool.submit(() -> consumeLoop("worker-" + Thread.currentThread().getId()));
+            final int index = i;
+            pool.submit(() -> consumeLoop(index));
         }
         pool.submit(this::maintenanceLoop);
-        log.info("Agent Worker 已启动：consumers={} inbox={} retry={} dead_letter={}",
-                consumers, props.inboxListKey, props.retryListKey, props.deadLetterListKey);
+        log.info("Agent Worker 已启动：mode={} consumers={} {}",
+                queue.mode(), consumers, queueDescription());
     }
 
-    private void consumeLoop(String name) {
+    private String queueDescription() {
+        if ("stream".equals(queue.mode())) {
+            return "stream=" + props.streamKey + " group=" + props.streamGroup
+                    + " retry=" + props.retryStreamKey + " dead_letter=" + props.deadLetterStreamKey;
+        }
+        return "inbox=" + props.inboxListKey + " processing=" + props.processingListKey
+                + " retry=" + props.retryListKey + " dead_letter=" + props.deadLetterListKey;
+    }
+
+    private void consumeLoop(int index) {
+        String consumer = "worker-" + index + "-"
+                + UUID.randomUUID().toString().replace("-", "").substring(0, 6);
         while (!Thread.currentThread().isInterrupted()) {
             try {
-                String raw = queue.take();
-                if (raw == null) {
+                QueueBackend.Entry entry = queue.take(consumer);
+                if (entry == null) {
                     sleep(300);
                     continue;
                 }
-                try {
-                    @SuppressWarnings("unchecked")
-                    Map<String, Object> payload = mapper.readValue(raw, LinkedHashMap.class);
-                    pipeline.process(payload);
-                    queue.ack(raw);
-                } catch (Exception e) {
-                    handleFailure(raw, e);
-                    queue.ack(raw);
-                }
+                handleEntry(entry);
             } catch (Exception e) {
-                log.warn("Agent Worker 读取队列失败: {}", e.getMessage());
+                log.warn("Agent Worker 读取/确认队列失败: {}", e.getMessage());
                 sleep(1000);
+            }
+        }
+    }
+
+    /** 处理单条队列记录；无论成功、重试还是死信，最后都 ACK 原记录。 */
+    public void handleEntry(QueueBackend.Entry entry) {
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> payload = mapper.readValue(entry.payload(), LinkedHashMap.class);
+            pipeline.process(payload);
+        } catch (Exception e) {
+            handleFailure(entry.payload(), e);
+        } finally {
+            try {
+                queue.ack(entry.id(), entry.payload());
+            } catch (Exception e) {
+                log.warn("ACK 失败: id={} err={}", entry.id(), e.getMessage());
             }
         }
     }
@@ -131,15 +156,15 @@ public class AgentWorker implements ApplicationRunner {
     public int drainRetries(int limit) {
         int moved = 0;
         double now = System.currentTimeMillis() / 1000.0;
-        List<String> entries = queue.peekRetries(limit);
-        for (String raw : entries) {
+        List<QueueBackend.Entry> entries = queue.peekRetries(limit);
+        for (QueueBackend.Entry entry : entries) {
             try {
                 @SuppressWarnings("unchecked")
-                Map<String, Object> payload = mapper.readValue(raw, LinkedHashMap.class);
+                Map<String, Object> payload = mapper.readValue(entry.payload(), LinkedHashMap.class);
                 double availableAt = parseDouble(payload.get("available_at"));
                 if (availableAt > now) continue;
-                queue.requeue(raw);
-                queue.removeRetry(raw);
+                queue.requeue(entry.payload());
+                queue.removeRetry(entry.id(), entry.payload());
                 moved++;
             } catch (Exception e) {
                 log.warn("重试消息重投失败: {}", e.getMessage());

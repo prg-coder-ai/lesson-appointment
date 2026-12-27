@@ -7,23 +7,36 @@ import org.springframework.stereotype.Service;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
-import java.util.Collections;
 import java.util.List;
 
 /**
- * Redis 3.0 兼容队列：LPUSH + RPOPLPUSH + LREM 实现 FIFO 与至少一次投递。
- * 对应 Python 版 Redis Stream（agent:inbox / agent:retry / agent:dead_letter），
- * 因本机 Redis 3.0.504 不支持 XGROUP/XADD，第一阶段用 List 契约替代；
- * 幂等键 agent:msg:<sha256(MsgId)> 与限频键 agent:rate:* 保持完全一致。
+ * 回调幂等、限频与队列门面。
+ *
+ * <p>幂等键 agent:msg:&lt;sha256(MsgId)&gt; 与限频键 agent:rate:* 与 Python 版完全一致；
+ * 队列默认使用 {@link RedisStreamQueue}（agent:inbox / agent:retry / agent:dead_letter，
+ * 消费组 agent-workers），仅当 AGENT_QUEUE_MODE=list 时回退 {@link RedisListQueue}。
  */
 @Service
 public class RedisQueueService {
+    private final QueueBackend backend;
     private final StringRedisTemplate redis;
     private final AgentProperties props;
 
     public RedisQueueService(StringRedisTemplate redis, AgentProperties props) {
         this.redis = redis;
         this.props = props;
+        String mode = props.queueMode == null || props.queueMode.isBlank()
+                ? "stream" : props.queueMode.trim().toLowerCase();
+        switch (mode) {
+            case "stream" -> this.backend = new RedisStreamQueue(redis, props);
+            case "list" -> this.backend = new RedisListQueue(redis, props);
+            default -> throw new IllegalArgumentException(
+                    "Unsupported AGENT_QUEUE_MODE: " + mode + " (expected stream|list)");
+        }
+    }
+
+    public String mode() {
+        return backend.mode();
     }
 
     public String msgKey(String msgId, String seed) {
@@ -55,40 +68,40 @@ public class RedisQueueService {
         }
     }
 
+    public void ensureReady() {
+        backend.ensureReady();
+    }
+
     public void enqueue(String payload) {
-        redis.opsForList().leftPush(props.inboxListKey, payload);
+        backend.enqueue(payload);
     }
 
-    /** 原子移入处理中列表；返回 null 表示队列为空。 */
-    public String take() {
-        return redis.opsForList().rightPopAndLeftPush(props.inboxListKey, props.processingListKey);
+    public QueueBackend.Entry take(String consumerName) {
+        return backend.take(consumerName);
     }
 
-    public void ack(String payload) {
-        redis.opsForList().remove(props.processingListKey, 1, payload);
+    public void ack(String deliveryId, String rawPayload) {
+        backend.ack(deliveryId, rawPayload);
     }
 
     public void enqueueRetry(String payload) {
-        redis.opsForList().leftPush(props.retryListKey, payload);
+        backend.enqueueRetry(payload);
     }
 
-    public List<String> peekRetries(int limit) {
-        List<String> items = redis.opsForList().range(props.retryListKey, 0, Math.max(0, limit - 1));
-        return items == null ? Collections.emptyList() : items;
+    public List<QueueBackend.Entry> peekRetries(int limit) {
+        return backend.peekRetries(limit);
     }
 
-    public void removeRetry(String payload) {
-        redis.opsForList().remove(props.retryListKey, 1, payload);
+    public void removeRetry(String retryId, String rawPayload) {
+        backend.removeRetry(retryId, rawPayload);
     }
 
     public void requeue(String rawPayload) {
-        redis.opsForList().leftPush(props.inboxListKey, rawPayload);
+        backend.requeue(rawPayload);
     }
 
     public void deadLetter(String payload, String error) {
-        String safeErr = error == null ? "" : error.substring(0, Math.min(500, error.length()));
-        String entry = "{\"payload\":" + quote(payload) + ",\"error\":" + quote(safeErr) + "}";
-        redis.opsForList().leftPush(props.deadLetterListKey, entry);
+        backend.deadLetter(payload, error);
     }
 
     private static String sha256(String text) {
@@ -100,18 +113,5 @@ public class RedisQueueService {
         } catch (Exception e) {
             throw new IllegalStateException("SHA-256 unavailable", e);
         }
-    }
-
-    private static String quote(String s) {
-        StringBuilder sb = new StringBuilder("\"");
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '\\' || c == '"') sb.append('\\').append(c);
-            else if (c == '\n') sb.append("\\n");
-            else if (c == '\r') sb.append("\\r");
-            else if (c < 0x20) sb.append(String.format("\\u%04x", (int) c));
-            else sb.append(c);
-        }
-        return sb.append('"').toString();
     }
 }
