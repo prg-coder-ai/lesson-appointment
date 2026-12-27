@@ -96,6 +96,16 @@ agent:
   agent-db-password: ${AGENT_DB_PASSWORD:}
   agent-db-charset: ${AGENT_DB_CHARSET:utf8mb4}
 
+  # 管理端运营 API（阶段3余下工作）：JWT 与现网同密钥，主库仅访问 sys_tenant_agent_config / audit_log
+  admin-jwt-secret: ${ADMIN_JWT_SECRET:}
+  main-db-enabled: ${AGENT_MAIN_DB_ENABLED:false}
+  main-db-host: ${AGENT_MAIN_DB_HOST:127.0.0.1}
+  main-db-port: ${AGENT_MAIN_DB_PORT:3306}
+  main-db-name: ${AGENT_MAIN_DB_NAME:lesson_appointment}
+  main-db-user: ${AGENT_MAIN_DB_USER:}
+  main-db-password: ${AGENT_MAIN_DB_PASSWORD:}
+  main-db-charset: ${AGENT_MAIN_DB_CHARSET:utf8mb4}
+
 logging:
   charset:
     console: UTF-8

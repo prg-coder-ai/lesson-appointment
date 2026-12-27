@@ -56,6 +56,7 @@ public class LlmClient {
     private final ObjectMapper mapper;
     private final Transport transport;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public LlmClient(AgentProperties props, ObjectMapper mapper) {
         this(props, mapper, new JdkTransport(props));
     }

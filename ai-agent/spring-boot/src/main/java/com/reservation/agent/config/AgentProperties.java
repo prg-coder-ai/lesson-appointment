@@ -75,6 +75,16 @@ public class AgentProperties {
     public String agentDbPassword = "";
     public String agentDbCharset = "utf8mb4";
 
+    /** 管理端运营 API：与现网 JWT 同密钥（仅环境变量注入），主库只读配置表连接。 */
+    public String adminJwtSecret = "";
+    public boolean mainDbEnabled = false;
+    public String mainDbHost = "127.0.0.1";
+    public int mainDbPort = 3306;
+    public String mainDbName = "lesson_appointment";
+    public String mainDbUser = "";
+    public String mainDbPassword = "";
+    public String mainDbCharset = "utf8mb4";
+
     public String getCorpId() { return corpId; }
     public void setCorpId(String corpId) { this.corpId = corpId; }
     public String getAgentId() { return agentId; }
@@ -193,4 +203,20 @@ public class AgentProperties {
     public void setAgentDbPassword(String agentDbPassword) { this.agentDbPassword = agentDbPassword; }
     public String getAgentDbCharset() { return agentDbCharset; }
     public void setAgentDbCharset(String agentDbCharset) { this.agentDbCharset = agentDbCharset; }
+    public String getAdminJwtSecret() { return adminJwtSecret; }
+    public void setAdminJwtSecret(String adminJwtSecret) { this.adminJwtSecret = adminJwtSecret; }
+    public boolean isMainDbEnabled() { return mainDbEnabled; }
+    public void setMainDbEnabled(boolean mainDbEnabled) { this.mainDbEnabled = mainDbEnabled; }
+    public String getMainDbHost() { return mainDbHost; }
+    public void setMainDbHost(String mainDbHost) { this.mainDbHost = mainDbHost; }
+    public int getMainDbPort() { return mainDbPort; }
+    public void setMainDbPort(int mainDbPort) { this.mainDbPort = mainDbPort; }
+    public String getMainDbName() { return mainDbName; }
+    public void setMainDbName(String mainDbName) { this.mainDbName = mainDbName; }
+    public String getMainDbUser() { return mainDbUser; }
+    public void setMainDbUser(String mainDbUser) { this.mainDbUser = mainDbUser; }
+    public String getMainDbPassword() { return mainDbPassword; }
+    public void setMainDbPassword(String mainDbPassword) { this.mainDbPassword = mainDbPassword; }
+    public String getMainDbCharset() { return mainDbCharset; }
+    public void setMainDbCharset(String mainDbCharset) { this.mainDbCharset = mainDbCharset; }
 }

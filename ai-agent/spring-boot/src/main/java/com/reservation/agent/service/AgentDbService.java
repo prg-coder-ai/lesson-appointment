@@ -43,6 +43,11 @@ public class AgentDbService {
         return jdbc;
     }
 
+    /** 供管理端运营服务共用同一 agent_center 连接池，避免重复建池。 */
+    public JdbcTemplate jdbc() {
+        return require();
+    }
+
     public String createTicket(long tenantId, String intent, String reason,
                                String contextJson, String externalUserid) {
         String ticketId = "T" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
