@@ -1,0 +1,183 @@
+package com.reservation.agent.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.reservation.agent.adapter.DictCacheService;
+import com.reservation.agent.adapter.JavaReadonlyClient;
+import com.reservation.agent.config.AgentProperties;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** 动态词典规则引擎（第一阶段不含 LLM；事实只来自 Java 只读 API 词典，降级转人工）。 */
+@Service
+public class NluService {
+    public static final String TEACHER_SCHEDULE = "teacher_schedule";
+    public static final String COURSE_SCHEDULE = "course_schedule";
+    public static final String MY_SCHEDULE = "my_schedule";
+    public static final String CHANGE_REQUEST = "change_request";
+    public static final String ENROLL_REQUEST = "enroll_request";
+    public static final String COMPLAINT = "complaint";
+    public static final String CHITCHAT = "chitchat";
+    public static final String UNKNOWN = "unknown";
+
+    public static class IntentResult {
+        public String intent = UNKNOWN;
+        public double confidence = 0.4;
+        public String teacherId;
+        public String teacherName;
+        public String courseName;
+        public String start;
+        public String end;
+        public List<Map<String, String>> candidates = List.of();
+        public String source = "rules";
+    }
+
+    private static final Pattern SURNAME_RE = Pattern.compile("([\\u4e00-\\u9fa5])老师");
+    private final DictCacheService dictCache;
+    private final JavaReadonlyClient client;
+    private final AgentProperties props;
+
+    public NluService(DictCacheService dictCache, JavaReadonlyClient client, AgentProperties props) {
+        this.dictCache = dictCache;
+        this.client = client;
+        this.props = props;
+    }
+
+    public IntentResult classify(String text, long tenantId) {
+        String t = text == null ? "" : text.trim();
+        JsonNode dictionary;
+        boolean degraded;
+        try {
+            dictionary = dictCache.getDict(tenantId);
+            degraded = false;
+        } catch (JavaReadonlyClient.JavaQueryError e) {
+            dictionary = client.parse("{\"teachers\":[],\"courses\":[],\"intents\":[]}");
+            degraded = true;
+        }
+        IntentResult result = classifyByRules(t, dictionary);
+        if (degraded && (result.intent.equals(TEACHER_SCHEDULE)
+                || result.intent.equals(COURSE_SCHEDULE) || result.intent.equals(MY_SCHEDULE))) {
+            result.intent = UNKNOWN;
+            result.confidence = 0.0;
+            result.source = "degraded";
+        }
+        return result;
+    }
+
+    public IntentResult classifyByRules(String text, JsonNode dictionary) {
+        String t = text == null ? "" : text.trim();
+        JsonNode dict = dictionary == null ? client.parse("{}") : dictionary;
+        IntentResult result = new IntentResult();
+        LocalDate monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY);
+        if (t.contains("下周")) monday = monday.plusWeeks(1);
+        result.start = monday.toString();
+        result.end = monday.plusDays(6).toString();
+
+        List<Map<String, String>> candidates = extractTeachers(t, dict);
+        result.candidates = candidates;
+        String course = extractCourse(t, dict);
+
+        if (containsAny(t, "拖堂", "投诉", "等太久", "太差", "生气", "不满")) {
+            result.intent = COMPLAINT;
+        } else if (containsAny(t, "请假", "调课", "换班", "停课", "休假")
+                || Pattern.compile("请.{0,3}假").matcher(t).find()) {
+            result.intent = CHANGE_REQUEST;
+        } else if (containsAny(t, "报名", "名额", "还能报", "试听")) {
+            result.intent = ENROLL_REQUEST;
+        } else if (containsAny(t, "我家孩子", "我家", "孩子课表", "我家娃")) {
+            result.intent = MY_SCHEDULE;
+        } else if (course != null) {
+            result.intent = COURSE_SCHEDULE;
+            result.courseName = course;
+        } else if (!candidates.isEmpty()) {
+            result.intent = TEACHER_SCHEDULE;
+        } else if (containsAny(t, "在吗", "谢谢", "你好", "您好")) {
+            result.intent = CHITCHAT;
+        } else {
+            result.intent = UNKNOWN;
+        }
+
+        if (result.intent.equals(TEACHER_SCHEDULE)) {
+            if (candidates.size() == 1) {
+                result.teacherId = candidates.get(0).get("teacher_id");
+                result.teacherName = candidates.get(0).get("name");
+            } else if (!candidates.isEmpty()) {
+                result.teacherName = candidates.get(0).get("name");
+            }
+        }
+        result.confidence = result.intent.equals(UNKNOWN) ? 0.4 : 0.8;
+        return result;
+    }
+
+    public List<Map<String, String>> extractTeachers(String text, JsonNode dict) {
+        List<Map<String, String>> candidates = new ArrayList<>();
+        List<Alias> aliases = new ArrayList<>();
+        JsonNode teachers = dict == null ? null : dict.path("teachers");
+        if (teachers != null && teachers.isArray()) {
+            for (JsonNode item : teachers) {
+                JsonNode aliasNode = item.path("aliases");
+                if (aliasNode.isArray()) {
+                    for (JsonNode a : aliasNode) {
+                        if (!a.asText("").isEmpty()) aliases.add(new Alias(a.asText(), item));
+                    }
+                }
+                if (!item.path("name").asText("").isEmpty()) {
+                    aliases.add(new Alias(item.path("name").asText(), item));
+                }
+            }
+        }
+        aliases.sort(Comparator.comparingInt((Alias a) -> a.alias.length()).reversed());
+        for (Alias a : aliases) {
+            if (text.contains(a.alias)) addCandidate(candidates, a.item);
+        }
+        Matcher m = SURNAME_RE.matcher(text);
+        if (m.find()) {
+            String surname = m.group(1);
+            for (Alias a : aliases) {
+                if (a.item.path("name").asText("").startsWith(surname)) addCandidate(candidates, a.item);
+            }
+        }
+        return candidates;
+    }
+
+    private void addCandidate(List<Map<String, String>> out, JsonNode item) {
+        String id = item.path("id").asText("");
+        if (id.isEmpty()) return;
+        for (Map<String, String> c : out) if (id.equals(c.get("teacher_id"))) return;
+        Map<String, String> map = new LinkedHashMap<>();
+        map.put("teacher_id", id);
+        map.put("name", item.path("name").asText(""));
+        map.put("subject", "");
+        map.put("campus", "");
+        out.add(map);
+    }
+
+    public String extractCourse(String text, JsonNode dict) {
+        if (dict == null || !dict.path("courses").isArray()) return null;
+        for (JsonNode c : dict.path("courses")) {
+            String name = c.path("name").asText("");
+            if (!name.isEmpty() && (text.contains(name) || name.contains(text) && !text.isEmpty())) {
+                return name;
+            }
+        }
+        return null;
+    }
+
+    private boolean containsAny(String text, String... words) {
+        for (String w : words) if (text.contains(w)) return true;
+        return false;
+    }
+
+    private static class Alias {
+        final String alias;
+        final JsonNode item;
+        Alias(String alias, JsonNode item) { this.alias = alias; this.item = item; }
+    }
+}

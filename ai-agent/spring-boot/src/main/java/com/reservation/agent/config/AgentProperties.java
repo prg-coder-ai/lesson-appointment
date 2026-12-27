@@ -1,0 +1,162 @@
+package com.reservation.agent.config;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/** 与 ai-agent/src/.env.example 对齐的全部运行期配置项；真实凭据一律外部注入。 */
+@ConfigurationProperties(prefix = "agent")
+public class AgentProperties {
+    public String corpId = "";
+    public String agentId = "";
+    public String secret = "";
+    public String token = "";
+    public String encodingAesKey = "";
+    public String callbackChannels = "";
+    public String appHost = "0.0.0.0";
+    public int appPort = 8093;
+    public boolean redisEnabled = true;
+
+    public String agentApiHmacKey = "";
+    public String javaApiBaseUrl = "http://127.0.0.1:8081";
+    public String javaApiKeyId = "agent-core";
+    public double javaApiTimeout = 5.0;
+    public long defaultTenantId = 0;
+    public String timeZone = "Asia/Shanghai";
+    public int dictCacheTtl = 300;
+    public int clarifyLimit = 2;
+
+    public long callbackBodyMaxBytes = 1048576L;
+    public int callbackTimestampTtl = 300;
+    public long callbackIdempotencyTtl = 86400L;
+    public int callbackRateLimitPerMinute = 60;
+
+    public String inboxListKey = "agent:inbox:list";
+    public String processingListKey = "agent:inbox:processing";
+    public String retryListKey = "agent:retry:list";
+    public String deadLetterListKey = "agent:dead_letter:list";
+    public int workerConsumers = 2;
+    public int workerBlockSeconds = 2;
+    public int workerMaxRetries = 3;
+    public double workerRetryBaseSeconds = 5.0;
+    public long workerCleanupIntervalSeconds = 3600L;
+
+    public String wecomApiBaseUrl = "https://qyapi.weixin.qq.com";
+    public String wecomSendMode = "app";
+    public int wecomTokenCacheTtl = 7000;
+    public String wecomAgentUserids = "";
+    public String wecomAgentUseridsByTenant = "";
+    public String messageCenterBaseUrl = "http://127.0.0.1:8090";
+    public String messageCenterJwtSecret = "";
+    public int messageCenterJwtTtl = 3600;
+    public String messageCenterInboxUserids = "";
+
+    public String agentContentEncryptKey = "";
+    public int retentionFallbackDays = 90;
+
+    public boolean agentDbEnabled = false;
+    public String agentDbType = "mysql";
+    public String agentDbHost = "127.0.0.1";
+    public int agentDbPort = 3306;
+    public String agentDbName = "agent_center";
+    public String agentDbUser = "";
+    public String agentDbPassword = "";
+    public String agentDbCharset = "utf8mb4";
+
+    public String getCorpId() { return corpId; }
+    public void setCorpId(String corpId) { this.corpId = corpId; }
+    public String getAgentId() { return agentId; }
+    public void setAgentId(String agentId) { this.agentId = agentId; }
+    public String getSecret() { return secret; }
+    public void setSecret(String secret) { this.secret = secret; }
+    public String getToken() { return token; }
+    public void setToken(String token) { this.token = token; }
+    public String getEncodingAesKey() { return encodingAesKey; }
+    public void setEncodingAesKey(String encodingAesKey) { this.encodingAesKey = encodingAesKey; }
+    public String getCallbackChannels() { return callbackChannels; }
+    public void setCallbackChannels(String callbackChannels) { this.callbackChannels = callbackChannels; }
+    public String getAppHost() { return appHost; }
+    public void setAppHost(String appHost) { this.appHost = appHost; }
+    public int getAppPort() { return appPort; }
+    public void setAppPort(int appPort) { this.appPort = appPort; }
+    public boolean isRedisEnabled() { return redisEnabled; }
+    public void setRedisEnabled(boolean redisEnabled) { this.redisEnabled = redisEnabled; }
+    public String getAgentApiHmacKey() { return agentApiHmacKey; }
+    public void setAgentApiHmacKey(String agentApiHmacKey) { this.agentApiHmacKey = agentApiHmacKey; }
+    public String getJavaApiBaseUrl() { return javaApiBaseUrl; }
+    public void setJavaApiBaseUrl(String javaApiBaseUrl) { this.javaApiBaseUrl = javaApiBaseUrl; }
+    public String getJavaApiKeyId() { return javaApiKeyId; }
+    public void setJavaApiKeyId(String javaApiKeyId) { this.javaApiKeyId = javaApiKeyId; }
+    public double getJavaApiTimeout() { return javaApiTimeout; }
+    public void setJavaApiTimeout(double javaApiTimeout) { this.javaApiTimeout = javaApiTimeout; }
+    public long getDefaultTenantId() { return defaultTenantId; }
+    public void setDefaultTenantId(long defaultTenantId) { this.defaultTenantId = defaultTenantId; }
+    public String getTimeZone() { return timeZone; }
+    public void setTimeZone(String timeZone) { this.timeZone = timeZone; }
+    public int getDictCacheTtl() { return dictCacheTtl; }
+    public void setDictCacheTtl(int dictCacheTtl) { this.dictCacheTtl = dictCacheTtl; }
+    public int getClarifyLimit() { return clarifyLimit; }
+    public void setClarifyLimit(int clarifyLimit) { this.clarifyLimit = clarifyLimit; }
+    public long getCallbackBodyMaxBytes() { return callbackBodyMaxBytes; }
+    public void setCallbackBodyMaxBytes(long callbackBodyMaxBytes) { this.callbackBodyMaxBytes = callbackBodyMaxBytes; }
+    public int getCallbackTimestampTtl() { return callbackTimestampTtl; }
+    public void setCallbackTimestampTtl(int callbackTimestampTtl) { this.callbackTimestampTtl = callbackTimestampTtl; }
+    public long getCallbackIdempotencyTtl() { return callbackIdempotencyTtl; }
+    public void setCallbackIdempotencyTtl(long callbackIdempotencyTtl) { this.callbackIdempotencyTtl = callbackIdempotencyTtl; }
+    public int getCallbackRateLimitPerMinute() { return callbackRateLimitPerMinute; }
+    public void setCallbackRateLimitPerMinute(int callbackRateLimitPerMinute) { this.callbackRateLimitPerMinute = callbackRateLimitPerMinute; }
+    public String getInboxListKey() { return inboxListKey; }
+    public void setInboxListKey(String inboxListKey) { this.inboxListKey = inboxListKey; }
+    public String getProcessingListKey() { return processingListKey; }
+    public void setProcessingListKey(String processingListKey) { this.processingListKey = processingListKey; }
+    public String getRetryListKey() { return retryListKey; }
+    public void setRetryListKey(String retryListKey) { this.retryListKey = retryListKey; }
+    public String getDeadLetterListKey() { return deadLetterListKey; }
+    public void setDeadLetterListKey(String deadLetterListKey) { this.deadLetterListKey = deadLetterListKey; }
+    public int getWorkerConsumers() { return workerConsumers; }
+    public void setWorkerConsumers(int workerConsumers) { this.workerConsumers = workerConsumers; }
+    public int getWorkerBlockSeconds() { return workerBlockSeconds; }
+    public void setWorkerBlockSeconds(int workerBlockSeconds) { this.workerBlockSeconds = workerBlockSeconds; }
+    public int getWorkerMaxRetries() { return workerMaxRetries; }
+    public void setWorkerMaxRetries(int workerMaxRetries) { this.workerMaxRetries = workerMaxRetries; }
+    public double getWorkerRetryBaseSeconds() { return workerRetryBaseSeconds; }
+    public void setWorkerRetryBaseSeconds(double workerRetryBaseSeconds) { this.workerRetryBaseSeconds = workerRetryBaseSeconds; }
+    public long getWorkerCleanupIntervalSeconds() { return workerCleanupIntervalSeconds; }
+    public void setWorkerCleanupIntervalSeconds(long workerCleanupIntervalSeconds) { this.workerCleanupIntervalSeconds = workerCleanupIntervalSeconds; }
+    public String getWecomApiBaseUrl() { return wecomApiBaseUrl; }
+    public void setWecomApiBaseUrl(String wecomApiBaseUrl) { this.wecomApiBaseUrl = wecomApiBaseUrl; }
+    public String getWecomSendMode() { return wecomSendMode; }
+    public void setWecomSendMode(String wecomSendMode) { this.wecomSendMode = wecomSendMode; }
+    public int getWecomTokenCacheTtl() { return wecomTokenCacheTtl; }
+    public void setWecomTokenCacheTtl(int wecomTokenCacheTtl) { this.wecomTokenCacheTtl = wecomTokenCacheTtl; }
+    public String getWecomAgentUserids() { return wecomAgentUserids; }
+    public void setWecomAgentUserids(String wecomAgentUserids) { this.wecomAgentUserids = wecomAgentUserids; }
+    public String getWecomAgentUseridsByTenant() { return wecomAgentUseridsByTenant; }
+    public void setWecomAgentUseridsByTenant(String wecomAgentUseridsByTenant) { this.wecomAgentUseridsByTenant = wecomAgentUseridsByTenant; }
+    public String getMessageCenterBaseUrl() { return messageCenterBaseUrl; }
+    public void setMessageCenterBaseUrl(String messageCenterBaseUrl) { this.messageCenterBaseUrl = messageCenterBaseUrl; }
+    public String getMessageCenterJwtSecret() { return messageCenterJwtSecret; }
+    public void setMessageCenterJwtSecret(String messageCenterJwtSecret) { this.messageCenterJwtSecret = messageCenterJwtSecret; }
+    public int getMessageCenterJwtTtl() { return messageCenterJwtTtl; }
+    public void setMessageCenterJwtTtl(int messageCenterJwtTtl) { this.messageCenterJwtTtl = messageCenterJwtTtl; }
+    public String getMessageCenterInboxUserids() { return messageCenterInboxUserids; }
+    public void setMessageCenterInboxUserids(String messageCenterInboxUserids) { this.messageCenterInboxUserids = messageCenterInboxUserids; }
+    public String getAgentContentEncryptKey() { return agentContentEncryptKey; }
+    public void setAgentContentEncryptKey(String agentContentEncryptKey) { this.agentContentEncryptKey = agentContentEncryptKey; }
+    public int getRetentionFallbackDays() { return retentionFallbackDays; }
+    public void setRetentionFallbackDays(int retentionFallbackDays) { this.retentionFallbackDays = retentionFallbackDays; }
+    public boolean isAgentDbEnabled() { return agentDbEnabled; }
+    public void setAgentDbEnabled(boolean agentDbEnabled) { this.agentDbEnabled = agentDbEnabled; }
+    public String getAgentDbType() { return agentDbType; }
+    public void setAgentDbType(String agentDbType) { this.agentDbType = agentDbType; }
+    public String getAgentDbHost() { return agentDbHost; }
+    public void setAgentDbHost(String agentDbHost) { this.agentDbHost = agentDbHost; }
+    public int getAgentDbPort() { return agentDbPort; }
+    public void setAgentDbPort(int agentDbPort) { this.agentDbPort = agentDbPort; }
+    public String getAgentDbName() { return agentDbName; }
+    public void setAgentDbName(String agentDbName) { this.agentDbName = agentDbName; }
+    public String getAgentDbUser() { return agentDbUser; }
+    public void setAgentDbUser(String agentDbUser) { this.agentDbUser = agentDbUser; }
+    public String getAgentDbPassword() { return agentDbPassword; }
+    public void setAgentDbPassword(String agentDbPassword) { this.agentDbPassword = agentDbPassword; }
+    public String getAgentDbCharset() { return agentDbCharset; }
+    public void setAgentDbCharset(String agentDbCharset) { this.agentDbCharset = agentDbCharset; }
+}
