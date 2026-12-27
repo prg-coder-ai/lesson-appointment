@@ -282,7 +282,9 @@ def test_wp7_08_agent_config_controls_menu_visibility():
 
     assert '@RequestMapping("/api/v1/agent")' in config_ctrl
     assert '@GetMapping("/config")' in config_ctrl
-    assert "AGENT_CONFIG" in api_paths and "'/api/v1/agent/config'" in api_paths
+    # 2026-12-28：管理端前端已切到 Java 版（8093），路径加 /agent 前缀（nginx location ^~ /agent/ 直达）
+    assert "AGENT_CONFIG" in api_paths and "'/agent/api/v1/agent/config'" in api_paths
+    assert "'/api/v1/agent/config'" not in api_paths
     assert 'data-module="agent"' in admin
     assert "AGENT_CONFIG" in flags and "applyAgentMenuVisibility" in flags
     assert "agentConfigVerified" in flags

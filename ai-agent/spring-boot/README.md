@@ -1,10 +1,10 @@
-# 智能客服 Agent · Java 版（Spring Boot，阶段 3 完成：LLM 意图增强 + 管理端运营 API）
+# 智能客服 Agent · Java 版（Spring Boot，阶段 3 完成 + 3B 渠道热生效与代理/前端收口）
 
 > 与 `ai-agent/src`（Python 版）并行存在，实现同一套回调、Stream、LLM 意图与业务契约；
 > **队列默认 Redis 7 Stream**（`agent:inbox` / `agent-workers` / `agent:retry` / `agent:dead_letter`），
 > 仅本机 Redis <5.0 时可用 `AGENT_QUEUE_MODE=list` 临时回退。
 > 业务事实唯一出口仍是现网 Java 只读问答 API（8081）；会话/绑定/工单仅连自有库 `agent_center`。
-> 管理端运营 API 按需启用主库 `lesson_appointment` 私有连接池（默认 `AGENT_MAIN_DB_ENABLED=false`，不启动主库连接）。
+> 管理端运营 API 按需启用主库 `lesson_appointment` 私有连接池（默认 `AGENT_MAIN_DB_ENABLED=false`，不启用则管理端点返回 503，回调与 Worker 不受影响）。
 >
 > 代码说明见 [`../docs/Java版Agent阶段1核心闭环代码说明-20261228-0210-小伴.md`](../docs/Java版Agent阶段1核心闭环代码说明-20261228-0210-小伴.md)、[`../docs/Java版Agent阶段2-Redis7Stream迁移代码说明-20261228-0307-小伴.md`](../docs/Java版Agent阶段2-Redis7Stream迁移代码说明-20261228-0307-小伴.md)、[`../docs/Java版Agent阶段3-LLM意图增强代码说明-20261228-0420-小伴.md`](../docs/Java版Agent阶段3-LLM意图增强代码说明-20261228-0420-小伴.md) 与 [`../docs/Java版Agent阶段3余下工作-管理端运营API代码说明-20261228-0540-小伴.md`](../docs/Java版Agent阶段3余下工作-管理端运营API代码说明-20261228-0540-小伴.md)。
 
@@ -15,6 +15,7 @@
 | `main.py` | `controller/AgentCallbackController.java`（`/agent/wecom/callback`、`/callback`、`/health`） |
 | `crypto.py` | `crypto/WecomCryptoService.java`（SHA1 验签、AES-256-CBC、32 字节 PKCS7） |
 | `config.py` | `config/AgentProperties.java` + `resources/application.yml` |
+| `main.py` 渠道解析 / `CALLBACK_CHANNELS` | `service/ChannelRegistryService.java`（主库热生效 + Redis 密文缓存 + 环境变量回退） |
 | `redis_client.py` / `worker.py` | `queue/QueueBackend.java` + `RedisStreamQueue.java`（默认）/ `RedisListQueue.java`（回退）+ `RedisQueueService.java` + `AgentWorker.java` |
 | `adapter/java_query.py` / `dict_cache.py` | `adapter/JavaReadonlyClient.java`（7 HMAC 端点）+ `adapter/DictCacheService.java` |
 | `llm.py` / `nlu.py` / `handler.py` / `tools.py` | `adapter/LlmClient.java` + `service/NluService.java` + `service/AgentPipelineService.java` |
@@ -43,6 +44,21 @@
 | GET/POST | `/agent/api/v1/agent/bindings`、`/bindings/audit` | 管理员 | 2C 绑定列表与审核（approve/rebind 强制 `verifyGuardian` 手机号核对，不匹配自动驳回） |
 
 2C 家长提交绑定由 `BindingSubmissionService.submit()` 实现（与 Python `binding.py:submit_binding` 同契约）：`verified=0`、`bind_source='pending_audit'`、拒绝明文手机号、同学生其他微信身份冲突报 409、写 `binding_audit` 留痕。
+
+### 3B 渠道热生效（`ChannelRegistryService`）
+
+回调渠道解析按以下顺序 fail-closed 执行，**管理端保存渠道后无需重启即时生效**：
+
+1. **主库 `sys_tenant_agent_config`**（`status='active'`，严格按 `(corp_id, agent_id)` 匹配；`agent_id` 为空时取该 corp 首条）——`/channels/save` 写入后立即 `evict` `agent:channel:<corp_id>:<agent_id>`（含改 `corp_id/agent_id` 的旧键），Redis 缓存只存密文（TTL `CHANNEL_CACHE_TTL`，默认 300s）；
+2. **`CALLBACK_CHANNELS`** 环境变量（离线联调/无主库；也是多应用 `secret` 的来源，因为表内不存 secret）；
+3. **全局单应用** `CORP_ID / AGENT_ID / TOKEN / ENCODING_AES_KEY / SECRET`。
+
+降级边界：主库未启用（`AGENT_MAIN_DB_ENABLED=false`）或查询异常 → 记录告警并回退环境变量；**主库命中但凭据 AES-GCM 解密失败 → 返回空让回调 403**，绝不回退到其它租户配置（防串租户）。出站 `secret` 与 1C 通知所属应用同样按 `(corp_id, agent_id)` 取渠道值，缺省再回退全局 `SECRET`。
+
+### 管理端前端与代理（已切换）
+
+- `shared/apiPaths.js` 的 11 个 `AGENT_*` 已改为 `/agent/api/v1/agent/*`（管理端 `agent-ops.html` 经 nginx `location ^~ /agent/` 直达 8093），已走四步同步与前端构建；
+- 6 份 `deploy/nginx/booking*.conf` 已有 `/agent/` 反代；本轮补齐 `deploy/docker/default.conf.template`（`AGENT_UPSTREAM`，默认 `http://127.0.0.1:8093`，`00-preflight.sh` / `resolver-entrypoint.sh` 同步渲染四上游、`verify.sh` 增 `/agent/api/v1/agent/config` 探针）与 `doc-develop/90-tools/dev-proxy.js`（`AGENT_PORT`，默认 8093，`0` 关闭；三个启动脚本已传参，`/agent-ops.html` 静态页不误入代理）。
 
 鉴权与双库约束：
 - `ADMIN_JWT_SECRET`：与现网 `JWT_SECRET` 同值（至少 64 字节，仅环境变量注入）；零依赖 HS512 验签，拒绝 `none`/HS256、过期与 refresh token；租户管理员锁定本租户，平台管理员可跨租户。
@@ -98,6 +114,7 @@ export AGENT_MAIN_DB_NAME=lesson_appointment
 export AGENT_MAIN_DB_USER=...
 export AGENT_MAIN_DB_PASSWORD=...
 export AGENT_CONTENT_ENCRYPT_KEY=...  # 与现网 AES_KEY 同值，32 字节 Base64
+export CHANNEL_CACHE_TTL=300          # 3B 渠道缓存秒数；管理端保存后主动失效
 export AGENT_DB_ENABLED=true          # agent_center 绑定/工单/留痕
 ```
 
@@ -117,10 +134,13 @@ java -Dfile.encoding=UTF-8 -jar ai-agent/spring-boot/target/agent-spring-boot-0.
 
 ```bash
 curl http://127.0.0.1:8093/health          # {"status":"ok"}
+# 启动探针（离线、仅 curl；覆盖健康、未授权 fail-closed、回调 403、可选主库接通）
+bash ai-agent/spring-boot/scripts/probe.sh http://127.0.0.1:8093
+ADMIN_TOKEN=<管理员 JWT> bash ai-agent/spring-boot/scripts/probe.sh http://127.0.0.1:8093
 # 回调验证：GET /agent/wecom/callback（企微后台或自造加密 echostr）
 # 幂等、限频、403/413/503 与 Python 版契约一致
 ```
 
-`mvn test` 覆盖 41 项离线用例：企微加解密、HMAC 只读客户端、OpenAI 兼容 LLM 客户端（脱敏/报文/重试/JDK HttpClient）、LLM 意图校验与规则兜底、规则 NLU、Stream 命令与字段契约（Mockito 精确断言）、Worker 重试/死信/ACK/重投语义、Java↔Python 跨语言配置与系统提示词对齐，以及管理端 HS512 JWT、凭据 AES-GCM 兼容、租户隔离、2C 审核自动驳回/pending_audit 提交、11 端点与现网 WP3 契约对齐。
+`mvn test` 覆盖 49 项离线用例：企微加解密、HMAC 只读客户端、OpenAI 兼容 LLM 客户端（脱敏/报文/重试/JDK HttpClient）、LLM 意图校验与规则兜底、规则 NLU、Stream 命令与字段契约（Mockito 精确断言）、Worker 重试/死信/ACK/重投语义、Java↔Python 跨语言配置与系统提示词对齐，管理端 HS512 JWT、凭据 AES-GCM 兼容、租户隔离、2C 审核自动驳回/pending_audit 提交、11 端点与现网 WP3 契约对齐，以及 3B 渠道热生效（主库解密+密文缓存、Redis 命中不查库、解密失败 fail-closed 不回退、主库异常回退环境变量、secret 合并、全局单应用兜底、evict 失效）。
 
 真机探针（8094，`AGENT_QUEUE_MODE=list`）：未配置 `ADMIN_JWT_SECRET` 时 `/agent/api/v1/agent/config`、`/tickets`、`/bindings/audit` 均返回 `code=401` fail-closed；注入密钥后无 token 返回 401、student 角色访问管理员端点返回 403、主库未启用时返回 503。

@@ -78,6 +78,8 @@ agent:
   # 4D 原文加密与留存
   agent-content-encrypt-key: ${AGENT_CONTENT_ENCRYPT_KEY:}
   retention-fallback-days: ${RETENTION_FALLBACK_DAYS:90}
+  # 3B 渠道配置缓存（管理端 /channels/save 主动失效；主库未启用时回退 CALLBACK_CHANNELS）
+  channel-cache-ttl: ${CHANNEL_CACHE_TTL:300}
 
   # 大模型意图增强（OpenAI 兼容协议；留空则仅规则引擎，任何异常回退规则，不中断会话）
   llm-base-url: ${LLM_BASE_URL:}

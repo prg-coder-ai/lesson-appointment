@@ -50,19 +50,22 @@ public class AgentConsoleService {
     private final AgentCredentialCrypto crypto;
     private final JavaReadonlyClient readonlyClient;
     private final StringRedisTemplate redisTemplate;
+    private final ChannelRegistryService channelRegistry;
 
     public AgentConsoleService(AgentProperties props,
                                @Qualifier("agentMainJdbcTemplate") JdbcTemplate mainJdbc,
                                AgentDbService agentDb,
                                AgentCredentialCrypto crypto,
                                JavaReadonlyClient readonlyClient,
-                               StringRedisTemplate redisTemplate) {
+                               StringRedisTemplate redisTemplate,
+                               ChannelRegistryService channelRegistry) {
         this.props = props;
         this.mainJdbc = mainJdbc;
         this.agentDb = agentDb;
         this.crypto = crypto;
         this.readonlyClient = readonlyClient;
         this.redisTemplate = redisTemplate;
+        this.channelRegistry = channelRegistry;
     }
 
     /** 管理端点业务异常，由 Controller 映射为 AdminResult.fail(code, message)。 */
@@ -147,6 +150,19 @@ public class AgentConsoleService {
         } catch (IllegalStateException e) {
             throw new AgentAdminException(500, "凭据加密密钥未配置或非法（AGENT_CONTENT_ENCRYPT_KEY）");
         }
+        // 记录变更前的 (corp_id, agent_id)，保存后同时失效新旧渠道缓存
+        String oldCorp = null;
+        String oldAgent = null;
+        if (req.configId() != null && req.configId() > 0) {
+            List<String[]> old = mainJdbc.query(
+                    "SELECT corp_id, agent_id FROM sys_tenant_agent_config WHERE config_id = ? AND tenant_id = ?",
+                    (rs, i) -> new String[]{rs.getString(1), rs.getString(2)},
+                    req.configId(), tenantId);
+            if (!old.isEmpty()) {
+                oldCorp = old.get(0)[0];
+                oldAgent = old.get(0)[1];
+            }
+        }
         try {
             if (req.configId() != null && req.configId() > 0) {
                 int rows = mainJdbc.update(
@@ -170,6 +186,9 @@ public class AgentConsoleService {
             throw new AgentAdminException(409, "同一 (corp_id, agent_id) 已存在渠道配置");
         }
         evictDictCache(tenantId);
+        // 3B 热生效：管理端保存渠道后立即失效回调侧缓存，无需重启
+        channelRegistry.evict(req.corpId().trim(), req.agentId().trim());
+        if (oldCorp != null) channelRegistry.evict(oldCorp, oldAgent);
         writeAudit(principal, "AGENT_CHANNEL_SAVE", "sys_tenant_agent_config",
                 req.configId() == null ? null : String.valueOf(req.configId()), "POST /agent/api/v1/agent/channels/save");
         return true;

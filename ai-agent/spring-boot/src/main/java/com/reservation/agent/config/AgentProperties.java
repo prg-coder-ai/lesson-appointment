@@ -59,6 +59,9 @@ public class AgentProperties {
     public String agentContentEncryptKey = "";
     public int retentionFallbackDays = 90;
 
+    /** 3B 渠道配置缓存：管理端 /channels/save 后主动失效，TTL 兜底。 */
+    public int channelCacheTtl = 300;
+
     /** 大模型（OpenAI 兼容协议）；三项均非空才启用，否则仅规则引擎。 */
     public String llmBaseUrl = "";
     public String llmApiKey = "";
@@ -177,6 +180,8 @@ public class AgentProperties {
     public void setAgentContentEncryptKey(String agentContentEncryptKey) { this.agentContentEncryptKey = agentContentEncryptKey; }
     public int getRetentionFallbackDays() { return retentionFallbackDays; }
     public void setRetentionFallbackDays(int retentionFallbackDays) { this.retentionFallbackDays = retentionFallbackDays; }
+    public int getChannelCacheTtl() { return channelCacheTtl; }
+    public void setChannelCacheTtl(int channelCacheTtl) { this.channelCacheTtl = channelCacheTtl; }
     public String getLlmBaseUrl() { return llmBaseUrl; }
     public void setLlmBaseUrl(String llmBaseUrl) { this.llmBaseUrl = llmBaseUrl; }
     public String getLlmApiKey() { return llmApiKey; }

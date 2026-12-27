@@ -8,6 +8,7 @@ import com.reservation.agent.service.AgentConsoleService;
 import com.reservation.agent.service.AgentConsoleService.AgentAdminException;
 import com.reservation.agent.service.AgentDbService;
 import com.reservation.agent.service.BindingSubmissionService;
+import com.reservation.agent.service.ChannelRegistryService;
 import com.reservation.agent.util.AgentCredentialCrypto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,7 @@ class AgentAdminServiceBehaviorTest {
     private AgentCredentialCrypto crypto;
     private JavaReadonlyClient readonlyClient;
     private StringRedisTemplate redis;
+    private ChannelRegistryService channelRegistry;
     private AgentConsoleService console;
 
     @BeforeEach
@@ -54,7 +56,8 @@ class AgentAdminServiceBehaviorTest {
         crypto = new AgentCredentialCrypto(props);
         readonlyClient = mock(JavaReadonlyClient.class);
         redis = mock(StringRedisTemplate.class);
-        console = new AgentConsoleService(props, mainJdbc, agentDb, crypto, readonlyClient, redis);
+        channelRegistry = mock(ChannelRegistryService.class);
+        console = new AgentConsoleService(props, mainJdbc, agentDb, crypto, readonlyClient, redis, channelRegistry);
     }
 
     private AdminPrincipal platform() {
@@ -82,6 +85,8 @@ class AgentAdminServiceBehaviorTest {
         assertEquals("plain-token", crypto.decrypt(encToken));
         assertEquals("plain-aes-key", crypto.decrypt(encAesKey));
         verify(redis).delete("agent:dict:5");
+        // 3B 热生效：保存渠道后必须失效回调侧渠道缓存
+        verify(channelRegistry).evict("ww123", "1000002");
     }
 
     @Test

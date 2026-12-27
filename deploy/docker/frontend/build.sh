@@ -148,6 +148,7 @@ CID=$(docker run -d --network none \
         -e BOOKING_UPSTREAM=http://127.0.0.1:8081 \
         -e MSG_UPSTREAM=http://127.0.0.1:8090 \
         -e CLASSROOM_UPSTREAM=http://127.0.0.1:8092 \
+        -e AGENT_UPSTREAM=http://127.0.0.1:8093 \
         "$FULL")
 sleep 5
 docker logs "$CID" >/tmp/fe-boot.log 2>&1 || true
@@ -171,6 +172,7 @@ echo "        docker run -d --name fe --network host \\"
 echo "          -e BOOKING_UPSTREAM=http://127.0.0.1:8081 \\"
 echo "          -e MSG_UPSTREAM=http://127.0.0.1:8090 \\"
 echo "          -e CLASSROOM_UPSTREAM=http://127.0.0.1:8092 \\"
+echo "          -e AGENT_UPSTREAM=http://127.0.0.1:8093 \\"
 echo "          -v /var/www/app-config:/app-config:ro \\"
 echo "          $FULL"
 echo "        bash deploy/docker/frontend/verify.sh http://127.0.0.1:8080"

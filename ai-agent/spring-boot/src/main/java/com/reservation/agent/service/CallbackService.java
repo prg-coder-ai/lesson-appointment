@@ -1,6 +1,5 @@
 package com.reservation.agent.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.reservation.agent.config.AgentProperties;
 import com.reservation.agent.crypto.WecomCryptoService;
@@ -40,62 +39,21 @@ public class CallbackService {
     private final WecomCryptoService crypto;
     private final RedisQueueService queue;
     private final ObjectMapper mapper;
+    private final ChannelRegistryService channels;
 
     public CallbackService(AgentProperties props, WecomCryptoService crypto,
-                           RedisQueueService queue, ObjectMapper mapper) {
+                           RedisQueueService queue, ObjectMapper mapper,
+                           ChannelRegistryService channels) {
         this.props = props;
         this.crypto = crypto;
         this.queue = queue;
         this.mapper = mapper;
+        this.channels = channels;
     }
 
+    /** 3B 渠道解析委托给 {@link ChannelRegistryService}：主库（管理端热生效）→ CALLBACK_CHANNELS → 全局单应用。 */
     public ChannelConfig resolveChannel(String corpId, String agentId) {
-        String cid = safe(corpId);
-        String aid = safe(agentId);
-        if (props.callbackChannels != null && !props.callbackChannels.trim().isEmpty()) {
-            try {
-                JsonNode root = mapper.readTree(props.callbackChannels);
-                if (root != null && root.isObject()) {
-                    var fields = root.fields();
-                    while (fields.hasNext()) {
-                        var entry = fields.next();
-                        String[] parts = entry.getKey().split(":", 2);
-                        String keyCorp = parts[0];
-                        String keyAgent = parts.length > 1 ? parts[1] : "";
-                        if (keyCorp.equals(cid) && (keyAgent.isEmpty() || keyAgent.equals(aid))) {
-                            JsonNode cfg = entry.getValue();
-                            ChannelConfig ch = new ChannelConfig();
-                            ch.corpId = keyCorp;
-                            ch.agentId = keyAgent;
-                            ch.tenantId = cfg.path("tenant_id").asLong(props.defaultTenantId);
-                            ch.token = cfg.path("token").asText("");
-                            ch.encodingAesKey = cfg.path("encoding_aes_key").asText("");
-                            ch.secret = cfg.path("secret").asText("");
-                            ch.channelType = cfg.path("channel_type").asText("wecom_group");
-                            return ch;
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                // CALLBACK_CHANNELS 非法时退回全局单应用配置
-            }
-        }
-        if (!props.corpId.isEmpty() && !props.token.isEmpty() && !props.encodingAesKey.isEmpty()) {
-            if (cid.isEmpty() || cid.equals(props.corpId)) {
-                if (aid.isEmpty() || aid.equals(props.agentId)) {
-                    ChannelConfig ch = new ChannelConfig();
-                    ch.corpId = props.corpId;
-                    ch.agentId = safe(props.agentId);
-                    ch.tenantId = props.defaultTenantId;
-                    ch.token = props.token;
-                    ch.encodingAesKey = props.encodingAesKey;
-                    ch.secret = safe(props.secret);
-                    ch.channelType = "wecom_group";
-                    return ch;
-                }
-            }
-        }
-        return null;
+        return channels.resolve(corpId, agentId);
     }
 
     public String verifyEchostr(String corpId, String agentId, String msgSignature,

@@ -41,11 +41,12 @@
       - no-new-privileges:true
 
     environment:
-      # 三个上游都写在这里，不写进镜像。换端口/换机器只改这里，不重建镜像。
+      # 四个上游都写在这里，不写进镜像。换端口/换机器只改这里，不重建镜像。
       # 服务默认只监听回环，所以必须是 127.0.0.1，不要写 0.0.0.0 或容器名。
       BOOKING_UPSTREAM: ${BOOKING_UPSTREAM:-http://127.0.0.1:8081}
       MSG_UPSTREAM: ${MSG_UPSTREAM:-http://127.0.0.1:8090}
       CLASSROOM_UPSTREAM: ${CLASSROOM_UPSTREAM:-http://127.0.0.1:8092}
+      AGENT_UPSTREAM: ${AGENT_UPSTREAM:-http://127.0.0.1:8093}
       TZ: Asia/Shanghai
 
     volumes:

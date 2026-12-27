@@ -49,12 +49,14 @@ public class AgentPipelineService {
     private final WecomOutboundService wecom;
     private final StringRedisTemplate redis;
     private final com.fasterxml.jackson.databind.ObjectMapper mapper;
+    private final ChannelRegistryService channels;
 
     public AgentPipelineService(AgentProperties props, JavaReadonlyClient client, NluService nlu,
                                 IdentityService identity, AgentDbService db,
                                 ContentStoreService contentStore, WecomOutboundService wecom,
                                 StringRedisTemplate redis,
-                                com.fasterxml.jackson.databind.ObjectMapper mapper) {
+                                com.fasterxml.jackson.databind.ObjectMapper mapper,
+                                ChannelRegistryService channels) {
         this.props = props;
         this.client = client;
         this.nlu = nlu;
@@ -64,6 +66,7 @@ public class AgentPipelineService {
         this.wecom = wecom;
         this.redis = redis;
         this.mapper = mapper;
+        this.channels = channels;
     }
 
     public Map<String, Object> process(Map<String, Object> payload) {
@@ -75,7 +78,17 @@ public class AgentPipelineService {
         String channel = str(payload.get("channel"), "wecom_group");
         String corpId = str(payload.get("corp_id"));
         String agentId = str(payload.get("agent_id"));
-        String secret = ""; // 渠道 secret 不落队列，出站时由配置解析
+        String secret = ""; // 渠道 secret 不落队列；出站时按 (corp_id, agent_id) 解析（3B）
+        try {
+            CallbackService.ChannelConfig ch = channels.resolve(corpId, agentId);
+            if (ch != null) {
+                secret = ch.secret == null ? "" : ch.secret;
+                if (corpId.isEmpty()) corpId = ch.corpId == null ? "" : ch.corpId;
+                if (agentId.isEmpty()) agentId = ch.agentId == null ? "" : ch.agentId;
+            }
+        } catch (Exception ignore) {
+            // 渠道解析异常时退回全局 SECRET/CORP_ID，出站仍由 WecomOutboundService 校验
+        }
 
         recordLogSafe(tid, msgId, "inbound", text, channel, fromUser, "", "", null);
 
@@ -109,7 +122,8 @@ public class AgentPipelineService {
         Map<String, String> notify = null;
         if (reply.handoff && reply.ticketId != null && !reply.ticketId.isEmpty()) {
             notify = wecom.notifyHandoffTicket(tid, reply.ticketId,
-                    reply.handoffReason.isEmpty() ? "人工接入" : reply.handoffReason, fromUser);
+                    reply.handoffReason.isEmpty() ? "人工接入" : reply.handoffReason, fromUser,
+                    corpId, agentId, secret);
             try {
                 db.updateTicketNotifyStatus(tid, reply.ticketId, notify.get("wecom"), notify.get("inbox"));
             } catch (Exception ignored) { }

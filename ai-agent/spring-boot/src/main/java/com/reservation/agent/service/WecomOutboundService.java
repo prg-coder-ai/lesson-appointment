@@ -105,6 +105,13 @@ public class WecomOutboundService {
 
     public Map<String, String> notifyHandoffTicket(long tenantId, String ticketId, String reason,
                                                    String externalUserid) {
+        return notifyHandoffTicket(tenantId, ticketId, reason, externalUserid, null, null, null);
+    }
+
+    /** 3B 多应用：通知优先用回调所属渠道的 (corp_id, agent_id, secret)，缺省回退全局配置。 */
+    public Map<String, String> notifyHandoffTicket(long tenantId, String ticketId, String reason,
+                                                   String externalUserid, String corpId,
+                                                   String agentId, String secret) {
         Map<String, String> result = new LinkedHashMap<>();
         List<String> agents = wecomAgentUserids(tenantId);
         String wecomStatus;
@@ -112,7 +119,8 @@ public class WecomOutboundService {
             String content = "【智能客服转人工】工单号：" + ticketId + "\n原因：" + safe(reason)
                     + "\n来源：" + safe(externalUserid) + "\n请登录管理端「智能客服」坐席台接管。";
             wecomStatus = sendAppMessage(String.join(",", agents), content,
-                    props.corpId, props.agentId, props.secret);
+                    nonEmpty(corpId, props.corpId), nonEmpty(agentId, props.agentId),
+                    nonEmpty(secret, props.secret));
         } else {
             wecomStatus = "skipped_config";
         }

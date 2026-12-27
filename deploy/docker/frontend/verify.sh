@@ -106,7 +106,7 @@ C=$(code /no-such-page-verify-xyz)
                  || bad "不存在的页面返回 $C —— location / 里有 /index.html 或 /login.html 回退，必须改成 =404"
 
 # ==============================================================================
-head_ "4. 三服务分流"
+head_ "4. 四服务分流"
 # ==============================================================================
 # 4.1 主服务 8081：system/info 是免登录接口
 C=$(code /api/v1/system/info)
@@ -125,6 +125,21 @@ fi
 C=$(code /msg-health)
 [ "$C" = "200" ] && ok "/msg-health 200（→ 8090 消息服务通）" \
                  || bad "/msg-health 返回 $C —— 8090 上游连不上，或 MSG_UPSTREAM 写错"
+
+# 4.2b 智能客服 Agent 8093（/agent/ 前缀）：管理端点无 token 时返回 HTTP 200 +
+#      业务 code=401（AdminResult 统一封装），只要不是 HTML 且不是 502/504 即已到达 Agent；
+#      若是 HTML/404 说明 /agent/ 反代没生效、落到了静态 location
+C=$(code /agent/api/v1/agent/config); CT=$(ctype /agent/api/v1/agent/config)
+if [ "$CT" = "text/html" ]; then
+    bad "/agent/api/v1/agent/config 返回 HTML（$C）—— /agent/ 没进反代，落到了静态 location
+        修法：确认 location ^~ /agent/ 存在且写在 /api/v1 与静态正则 location 之前"
+elif [ "$C" = "502" ] || [ "$C" = "504" ]; then
+    bad "/agent/api/v1/agent/config $C —— 8093 上游连不上：Agent 未启动，或 AGENT_UPSTREAM 写错"
+elif [ "$C" = "200" ]; then
+    ok "/agent/api/v1/agent/config 200（→ 8093 Agent 通；未带 token 时业务 code=401）"
+else
+    warn "/agent/api/v1/agent/config 返回 $C（$CT）—— 已进入反代但非预期状态"
+fi
 
 # 4.3 ★ mp4 必须走课堂服务，不能被静态正则抢走
 #     被抢走的表现：404 + text/html（静态根下找文件失败）

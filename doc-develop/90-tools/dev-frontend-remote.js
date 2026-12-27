@@ -192,6 +192,39 @@ const CLASSROOM_SHARED_ENTRY = CLASSROOM_PORT > 0
   && CLASSROOM_PORT === BOOKING_PORT
   && CLASSROOM_PROTOCOL === API_PROTOCOL;
 
+// ── 智能客服 Agent（/agent/ 前缀：回调 + 管理端运营 API）─────────────────────
+//   AGENT_URL      完整 URL（云托管/独立部署），协议/端口/Host 头从它推导
+//   AGENT_HOST / AGENT_PORT / AGENT_PROTOCOL / AGENT_HOST_HEADER（裸 IP 部署）
+//   AGENT_PORT=0   显式关闭；单入口（未给 API_URL）默认跟随 booking，由远程 nginx 分流
+const AGENT_DISABLED = process.env.AGENT_PORT === '0';
+const agentFromUrl = AGENT_DISABLED ? null : parseApiUrl(process.env.AGENT_URL, 'AGENT_URL');
+let AGENT_HOST = '';
+let AGENT_PORT = 0;
+let AGENT_PROTOCOL = API_PROTOCOL;
+let AGENT_HOST_HEADER = '';
+if (AGENT_DISABLED) {
+  // 显式关闭：不传 agentPort，dev-proxy 不挂 /agent/ 路由
+} else if (agentFromUrl) {
+  AGENT_HOST = agentFromUrl.host;
+  AGENT_PORT = agentFromUrl.port;
+  AGENT_PROTOCOL = agentFromUrl.protocol;
+  AGENT_HOST_HEADER = agentFromUrl.hostHeader;
+} else if (process.env.AGENT_PORT) {
+  AGENT_HOST = process.env.AGENT_HOST || API_HOST;
+  AGENT_PORT = parseInt(process.env.AGENT_PORT, 10);
+  AGENT_PROTOCOL = process.env.AGENT_PROTOCOL || API_PROTOCOL;
+  AGENT_HOST_HEADER = process.env.AGENT_HOST_HEADER || API_HOST_HEADER;
+} else if (!process.env.API_URL) {
+  // 单入口：与 booking 同 host:port，/agent/ 由远程 nginx 分流到 8093
+  AGENT_HOST = API_HOST;
+  AGENT_PORT = BOOKING_PORT;
+  AGENT_PROTOCOL = API_PROTOCOL;
+  AGENT_HOST_HEADER = API_HOST_HEADER;
+}
+if (!AGENT_DISABLED && !agentFromUrl && !process.env.AGENT_PORT && process.env.API_URL) {
+  console.warn('[agent] 已给 API_URL 但未给 AGENT_URL / AGENT_PORT → /agent/ 路由关闭（管理端智能客服与企微回调将 404）');
+}
+
 // 云托管「两个独立服务」守卫（2026-10-25）：
 //   云托管里 api 与 message-service 各自一个域名。只给 API_URL 时 MSG_URL 会跟随它，
 //   于是 /api/v1/{message,sse,users/} 被打到 booking 域名 → 云托管返回 404 / INVALID_HOST，
@@ -272,6 +305,11 @@ startProxy({
   classroomPort: CLASSROOM_PORT ? CLASSROOM_PORT : undefined,
   classroomProtocol: CLASSROOM_PROTOCOL,
   classroomHostHeader: CLASSROOM_PORT ? CLASSROOM_HOST_HEADER : undefined,
+  // Agent 路由同理：不传 agentPort 时完全不挂 /agent/
+  agentHost: AGENT_PORT ? AGENT_HOST : undefined,
+  agentPort: AGENT_PORT ? AGENT_PORT : undefined,
+  agentProtocol: AGENT_PROTOCOL,
+  agentHostHeader: AGENT_PORT ? AGENT_HOST_HEADER : undefined,
   probe: process.env.NO_PROBE !== '1',
   onProbe({ okBooking, okMsg, okClassroom }) {
     if (!okBooking) {

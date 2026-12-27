@@ -37,6 +37,8 @@ say() { echo "[frontend-boot] $*"; }
 BOOKING_UPSTREAM="${BOOKING_UPSTREAM:-}"
 MSG_UPSTREAM="${MSG_UPSTREAM:-}"
 CLASSROOM_UPSTREAM="${CLASSROOM_UPSTREAM:-}"
+# 可选：未配置时默认本机 8093（/agent/ 前缀才 502，不影响其余站点）
+AGENT_UPSTREAM="${AGENT_UPSTREAM:-http://127.0.0.1:8093}"
 
 [ -f "$TPL" ] || die "模板不存在：$TPL（镜像构建有问题，重新 build）"
 [ -f "$PROXY_PARAMS" ] || die "proxy_params 不存在：$PROXY_PARAMS（镜像构建有问题）"
@@ -56,6 +58,7 @@ CLASSROOM_UPSTREAM="${CLASSROOM_UPSTREAM:-}"
 BOOKING_UPSTREAM="${BOOKING_UPSTREAM%/}"
 MSG_UPSTREAM="${MSG_UPSTREAM%/}"
 CLASSROOM_UPSTREAM="${CLASSROOM_UPSTREAM%/}"
+AGENT_UPSTREAM="${AGENT_UPSTREAM%/}"
 
 # 协议与主机名基本格式（防止填成 127.0.0.1:8081 少了 http:// 这种，
 # 那种写法 nginx -t 会过，运行期报 "invalid URL prefix"）
@@ -71,10 +74,14 @@ case "$CLASSROOM_UPSTREAM" in
     http://*|https://*) ;;
     *) die "CLASSROOM_UPSTREAM 必须以 http:// 或 https:// 开头，当前：$CLASSROOM_UPSTREAM" ;;
 esac
+case "$AGENT_UPSTREAM" in
+    http://*|https://*) ;;
+    *) die "AGENT_UPSTREAM 必须以 http:// 或 https:// 开头，当前：$AGENT_UPSTREAM" ;;
+esac
 
 # 已被实测证伪的写法：微信云托管没有 K8s 服务发现，这个域名恒 NXDOMAIN。
 # 自建 CVM 上没人会这么写，但同一份 compose 常被两处复用，拦一下省事。
-case "$BOOKING_UPSTREAM$MSG_UPSTREAM$CLASSROOM_UPSTREAM" in
+case "$BOOKING_UPSTREAM$MSG_UPSTREAM$CLASSROOM_UPSTREAM$AGENT_UPSTREAM" in
     *svc.cluster.local*) die "上游用了 svc.cluster.local —— 该名字无 DNS 记录，必 502" ;;
 esac
 
@@ -91,7 +98,7 @@ case "$CLASSROOM_UPSTREAM" in
     *) say "WARN: CLASSROOM_UPSTREAM 看起来不像课堂服务：$CLASSROOM_UPSTREAM" ;;
 esac
 
-export BOOKING_UPSTREAM MSG_UPSTREAM CLASSROOM_UPSTREAM
+export BOOKING_UPSTREAM MSG_UPSTREAM CLASSROOM_UPSTREAM AGENT_UPSTREAM
 
 # ------------------------------------------------------------------------------
 # ② 白名单渲染
@@ -108,7 +115,7 @@ export BOOKING_UPSTREAM MSG_UPSTREAM CLASSROOM_UPSTREAM
 command -v envsubst >/dev/null 2>&1 \
     || die "envsubst 不存在（来自 gettext）。nginx 官方 alpine 镜像自带；换了 base 镜像请 apk add gettext"
 
-envsubst '${BOOKING_UPSTREAM} ${MSG_UPSTREAM} ${CLASSROOM_UPSTREAM}' < "$TPL" > "$OUT" \
+envsubst '${BOOKING_UPSTREAM} ${MSG_UPSTREAM} ${CLASSROOM_UPSTREAM} ${AGENT_UPSTREAM}' < "$TPL" > "$OUT" \
     || die "envsubst 渲染失败"
 
 # ------------------------------------------------------------------------------
@@ -125,9 +132,11 @@ fi
 N_BOOKING=$(grep -c "proxy_pass ${BOOKING_UPSTREAM}" "$OUT" || true)
 N_MSG=$(grep -c "proxy_pass ${MSG_UPSTREAM}" "$OUT" || true)
 N_CLASSROOM=$(grep -c "proxy_pass ${CLASSROOM_UPSTREAM}" "$OUT" || true)
+N_AGENT=$(grep -c "proxy_pass ${AGENT_UPSTREAM}" "$OUT" || true)
 [ "${N_BOOKING:-0}" -ge 1 ]   || die "渲染结果里没有指向 BOOKING_UPSTREAM 的 proxy_pass"
 [ "${N_MSG:-0}" -ge 1 ]       || die "渲染结果里没有指向 MSG_UPSTREAM 的 proxy_pass"
 [ "${N_CLASSROOM:-0}" -ge 1 ] || die "渲染结果里没有指向 CLASSROOM_UPSTREAM 的 proxy_pass"
+[ "${N_AGENT:-0}" -ge 1 ]     || die "渲染结果里没有指向 AGENT_UPSTREAM 的 proxy_pass"
 
 # 静态资源必须真的在（dist 没拷进来 / COPY 路径写错时，nginx 会回 403，
 # 排查时很像权限问题）
@@ -154,6 +163,7 @@ fi
 say "BOOKING_UPSTREAM   = ${BOOKING_UPSTREAM}  (${N_BOOKING} 段)"
 say "MSG_UPSTREAM       = ${MSG_UPSTREAM}  (${N_MSG} 段)"
 say "CLASSROOM_UPSTREAM = ${CLASSROOM_UPSTREAM}  (${N_CLASSROOM} 段)"
+say "AGENT_UPSTREAM     = ${AGENT_UPSTREAM}  (${N_AGENT} 段)"
 
 say "生效的分流规则："
 grep -nE '^\s*location|proxy_pass' "$OUT" | sed 's/^/[frontend-boot]   /'
