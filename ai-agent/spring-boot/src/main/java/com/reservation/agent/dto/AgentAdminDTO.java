@@ -21,13 +21,15 @@ public final class AgentAdminDTO {
     public record ChannelSaveRequest(Long configId, Long tenantId, String channelType,
                                      String corpId, String agentId, String token,
                                      String encodingAesKey, String timeZone,
-                                     String status, Boolean enabled, Integer messageRetentionDays) {
+                                     String status, Boolean enabled, Integer messageRetentionDays,
+                                     String secret) {
     }
 
     public record ChannelView(Long configId, Long tenantId, String channelType,
                               String corpId, String agentId, String timeZone,
                               String status, boolean enabled, Integer messageRetentionDays,
-                              boolean hasCredentials, LocalDateTime createdAt) {
+                              boolean hasCredentials, LocalDateTime createdAt,
+                              boolean hasSecret) {
     }
 
     public record ConfigUpdateRequest(Long tenantId, Boolean enabled, String timeZone,

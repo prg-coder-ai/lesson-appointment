@@ -289,9 +289,9 @@
     var tb = document.getElementById('ao-channel-table');
     if (!tb) return;
     var head = '<thead><tr><th>configId</th><th>租户</th><th>类型</th><th>corpId / agentId</th>'
-      + '<th>时区</th><th>状态</th><th>开关</th><th>留存天数</th><th>凭据</th><th>操作</th></tr></thead>';
+      + '<th>时区</th><th>状态</th><th>开关</th><th>留存天数</th><th>回调凭据</th><th>应用Secret</th><th>操作</th></tr></thead>';
     if (!rows || !rows.length) {
-      tb.innerHTML = head + '<tbody>' + emptyRow(10, '尚未配置企微渠道（请在上方表单新增）') + '</tbody>';
+      tb.innerHTML = head + '<tbody>' + emptyRow(11, '尚未配置企微渠道（请在上方表单新增）') + '</tbody>';
       return;
     }
     var body = rows.map(function (r) {
@@ -306,6 +306,7 @@
         + '<td>' + tagOf(r.enabled ? '启用' : '停用', r.enabled ? 'ok' : 'mute') + '</td>'
         + '<td>' + (r.messageRetentionDays ? esc(r.messageRetentionDays) + ' 天' : '跟随平台') + '</td>'
         + '<td>' + tagOf(r.hasCredentials ? '已配置' : '未配置', r.hasCredentials ? 'ok' : 'warn') + '</td>'
+        + '<td>' + tagOf(r.hasSecret ? '已配置' : '回退环境变量', r.hasSecret ? 'ok' : 'mute') + '</td>'
         + '<td><button class="btn small" onclick="window.agentOpsFillChannelForm(' + id + ')">填入表单</button></td>'
         + '</tr>';
     }).join('');
@@ -323,6 +324,8 @@
     // 凭据加密存储不回显：编辑时必须重新填写 token / encodingAesKey
     setVal('ao-ch-token', '');
     setVal('ao-ch-aeskey', '');
+    // secret 可选且加密存储不回显：留空表示保持原值
+    setVal('ao-ch-secret', '');
     setVal('ao-ch-tz', hit.timeZone || 'Asia/Shanghai');
     setVal('ao-ch-status', hit.status || 'active');
     setVal('ao-ch-enabled', hit.enabled ? '1' : '0');
@@ -330,7 +333,7 @@
     toast('已填入渠道 ' + id + '（凭据需重新填写）');
   }
   function resetChannelForm() {
-    ['ao-ch-id', 'ao-ch-tenant', 'ao-ch-corp', 'ao-ch-agent', 'ao-ch-token', 'ao-ch-aeskey', 'ao-ch-retention']
+    ['ao-ch-id', 'ao-ch-tenant', 'ao-ch-corp', 'ao-ch-agent', 'ao-ch-token', 'ao-ch-aeskey', 'ao-ch-secret', 'ao-ch-retention']
       .forEach(function (id) { setVal(id, ''); });
     setVal('ao-ch-type', 'wecom_group');
     setVal('ao-ch-tz', 'Asia/Shanghai');
@@ -354,6 +357,7 @@
       agentId: val('ao-ch-agent'),
       token: val('ao-ch-token'),
       encodingAesKey: val('ao-ch-aeskey'),
+      secret: val('ao-ch-secret') || null,
       timeZone: val('ao-ch-tz') || 'Asia/Shanghai',
       status: val('ao-ch-status') || 'active',
       enabled: val('ao-ch-enabled') === '1',

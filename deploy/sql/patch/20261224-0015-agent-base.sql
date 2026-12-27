@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS `sys_tenant_agent_config` (
   `agent_id`               varchar(64)  NOT NULL COMMENT '应用 AgentID / 微信客服账号 ID',
   `token`                  varchar(128) NOT NULL COMMENT '回调 Token（加密存储，密钥按租户隔离）',
   `encoding_aes_key`       varchar(128) NOT NULL COMMENT '回调 EncodingAESKey（加密存储）',
+  `secret`                 varchar(256) DEFAULT NULL COMMENT '应用 Secret（加密存储，出站/转人工通知；NULL=回退 CALLBACK_CHANNELS/SECRET）',
   `time_zone`              varchar(64)  NOT NULL DEFAULT 'Asia/Shanghai' COMMENT '租户时区，用于 NLU 时间与排期展示',
   `status`                 varchar(16)  NOT NULL DEFAULT 'active' COMMENT 'active / disabled',
   `enabled`                tinyint      NOT NULL DEFAULT '0' COMMENT '智能客服总开关，与 /api/v1/agent/config 同源',

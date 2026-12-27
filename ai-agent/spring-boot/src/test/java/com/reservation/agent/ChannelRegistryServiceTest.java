@@ -58,6 +58,11 @@ class ChannelRegistryServiceTest {
 
     private Map<String, Object> dbRow(String corpId, String agentId, long tenantId,
                                       String plainToken, String plainAes) {
+        return dbRow(corpId, agentId, tenantId, plainToken, plainAes, null);
+    }
+
+    private Map<String, Object> dbRow(String corpId, String agentId, long tenantId,
+                                      String plainToken, String plainAes, String plainSecret) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("tenant_id", tenantId);
         row.put("channel_type", "wecom_group");
@@ -65,6 +70,7 @@ class ChannelRegistryServiceTest {
         row.put("agent_id", agentId);
         row.put("token", crypto.encrypt(plainToken));
         row.put("encoding_aes_key", crypto.encrypt(plainAes));
+        row.put("secret", plainSecret == null ? null : crypto.encrypt(plainSecret));
         return row;
     }
 
@@ -143,6 +149,31 @@ class ChannelRegistryServiceTest {
         assertEquals("env-token", ch.token);
         assertEquals("env-secret", ch.secret);
         assertEquals("wecom_kf", ch.channelType);
+    }
+
+    @Test
+    void dbSecretDecryptsAndTakesPriorityOverEnvAndGlobal() {
+        props.secret = "global-secret";
+        props.callbackChannels = "{\"wwA:1001\":{\"secret\":\"env-secret\"}}";
+        stubDbQuery("wwA", "1001", List.of(dbRow("wwA", "1001", 5L, "db-token", "db-aes", "db-secret")));
+        when(ops.get(CACHE_KEY)).thenReturn(null);
+
+        ChannelConfig ch = registry.resolve("wwA", "1001");
+        assertNotNull(ch);
+        assertEquals("db-secret", ch.secret);
+        // 缓存仍是密文：不落明文 secret
+        verify(ops).set(eq(CACHE_KEY), anyString(), any(Duration.class));
+        verify(ops, never()).set(eq(CACHE_KEY), contains("db-secret"), any(Duration.class));
+    }
+
+    @Test
+    void dbSecretDecryptFailureIsFailClosed() {
+        Map<String, Object> broken = dbRow("wwA", "1001", 5L, "db-token", "db-aes", null);
+        broken.put("secret", Base64.getEncoder().encodeToString(new byte[40]));
+        stubDbQuery("wwA", "1001", List.of(broken));
+        when(ops.get(CACHE_KEY)).thenReturn(null);
+
+        assertNull(registry.resolve("wwA", "1001"));
     }
 
     @Test

@@ -90,10 +90,21 @@ class AgentAdminContractAlignmentTest {
         m = record.matcher(read(JAVA_DTO));
         while (m.find()) java.put(m.group(1), normalizeComponents(m.group(2)));
         for (var entry : legacy.entrySet()) {
-            assertEquals(entry.getValue(), java.get(entry.getKey()),
-                    "DTO 字段白名单不一致：" + entry.getKey());
+            String actual = java.get(entry.getKey());
+            assertNotNull(actual, "缺少对齐 DTO：" + entry.getKey());
+            // Java 版在现网契约之上的「只增不改」扩展字段（管理端维护 secret 加密列）
+            String expected = entry.getValue() + EXTRAS.getOrDefault(entry.getKey(), "");
+            assertEquals(expected, actual, "DTO 字段白名单不一致：" + entry.getKey());
         }
+        // 扩展字段必须落在白名单里：ChannelSaveRequest 可写 secret，ChannelView 只回 hasSecret 布尔
+        assertTrue(EXTRAS.get("ChannelSaveRequest").contains("String secret;"));
+        assertTrue(EXTRAS.get("ChannelView").contains("boolean hasSecret;"));
     }
+
+    /** 相对现网 DTO 的新增字段（按 record 名追加在末尾，保持现网既有字段顺序不变）。 */
+    private static final java.util.Map<String, String> EXTRAS = java.util.Map.of(
+            "ChannelSaveRequest", "String secret;",
+            "ChannelView", "boolean hasSecret;");
 
     private static String normalizeComponents(String raw) {
         StringBuilder sb = new StringBuilder();

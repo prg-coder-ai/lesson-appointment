@@ -72,7 +72,7 @@ class AgentAdminServiceBehaviorTest {
     void saveChannelEncryptsCredentialsAndInvalidatesDictCache() {
         when(mainJdbc.update(anyString(), any(Object[].class))).thenReturn(1);
         ChannelSaveRequest req = new ChannelSaveRequest(null, 5L, "wecom_group", "ww123", "1000002",
-                "plain-token", "plain-aes-key", "Asia/Shanghai", "active", true, 30);
+                "plain-token", "plain-aes-key", "Asia/Shanghai", "active", true, 30, "plain-secret");
         assertTrue(console.saveChannel(req, platform()));
 
         ArgumentCaptor<Object[]> captor = ArgumentCaptor.forClass(Object[].class);
@@ -80,13 +80,34 @@ class AgentAdminServiceBehaviorTest {
         Object[] args = captor.getValue();
         String encToken = (String) args[4];
         String encAesKey = (String) args[5];
+        String encSecret = (String) args[6];
         assertNotEquals("plain-token", encToken);
         assertNotEquals("plain-aes-key", encAesKey);
         assertEquals("plain-token", crypto.decrypt(encToken));
         assertEquals("plain-aes-key", crypto.decrypt(encAesKey));
+        // secret 与 token/aes 同样加密落库，不落明文
+        assertNotNull(encSecret);
+        assertNotEquals("plain-secret", encSecret);
+        assertEquals("plain-secret", crypto.decrypt(encSecret));
         verify(redis).delete("agent:dict:5");
         // 3B 热生效：保存渠道后必须失效回调侧渠道缓存
         verify(channelRegistry).evict("ww123", "1000002");
+    }
+
+    @Test
+    void saveChannelKeepsExistingSecretWhenBlankOnUpdate() {
+        when(mainJdbc.query(contains("SELECT corp_id, agent_id FROM sys_tenant_agent_config"),
+                any(RowMapper.class), eq(7L), eq(5L)))
+                .thenReturn(java.util.Collections.<String[]>singletonList(new String[]{"ww123", "1000002"}));
+        when(mainJdbc.update(contains("UPDATE sys_tenant_agent_config"), any(Object[].class))).thenReturn(1);
+        ChannelSaveRequest req = new ChannelSaveRequest(7L, 5L, "wecom_group", "ww123", "1000002",
+                "plain-token", "plain-aes-key", "Asia/Shanghai", "active", true, null, "  ");
+        assertTrue(console.saveChannel(req, platform()));
+
+        ArgumentCaptor<Object[]> captor = ArgumentCaptor.forClass(Object[].class);
+        verify(mainJdbc).update(contains("UPDATE sys_tenant_agent_config"), captor.capture());
+        // secret 留空传 null，SQL 用 COALESCE(?, secret) 保留库中原密文
+        assertNull(captor.getValue()[5]);
     }
 
     @Test

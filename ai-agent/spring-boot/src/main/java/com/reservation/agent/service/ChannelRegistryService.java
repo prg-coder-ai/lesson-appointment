@@ -24,7 +24,7 @@ import java.util.Map;
  *   <li>主库 {@code sys_tenant_agent_config}（{@code status='active'}）：{@code /channels/save}
  *       落库后无需重启即生效；Redis 缓存 {@code agent:channel:<corp_id>:<agent_id>}
  *       （TTL 见 {@code CHANNEL_CACHE_TTL}，默认 300s），缓存只存密文，不落明文凭据；</li>
- *   <li>环境变量 {@code CALLBACK_CHANNELS}（离线联调 / 多应用 secret 来源，最多应用无 secret 列）；</li>
+ *   <li>环境变量 {@code CALLBACK_CHANNELS}（离线联调；或主库未维护 secret 时的兜底来源）；</li>
  *   <li>全局单应用 {@code CORP_ID / AGENT_ID / TOKEN / ENCODING_AES_KEY / SECRET}。</li>
  * </ol>
  *
@@ -67,7 +67,10 @@ public class ChannelRegistryService {
         if (lookup.blocked) return null;
         if (lookup.config != null) {
             CallbackService.ChannelConfig ch = lookup.config;
-            ch.secret = env != null && !safe(env.secret).isEmpty() ? env.secret : safe(props.secret);
+            // 主库已存加密 secret 时以表内为准；为空才回退 CALLBACK_CHANNELS 同名项 → 全局 SECRET
+            if (safe(ch.secret).isEmpty()) {
+                ch.secret = env != null && !safe(env.secret).isEmpty() ? env.secret : safe(props.secret);
+            }
             return ch;
         }
         if (env != null) return env;
@@ -105,7 +108,7 @@ public class ChannelRegistryService {
         try {
             if (aid.isEmpty()) {
                 rows = mainJdbc.query(
-                        "SELECT tenant_id, channel_type, corp_id, agent_id, token, encoding_aes_key " +
+                        "SELECT tenant_id, channel_type, corp_id, agent_id, token, encoding_aes_key, secret " +
                                 "FROM sys_tenant_agent_config WHERE status = 'active' AND corp_id = ? " +
                                 "ORDER BY config_id ASC LIMIT 1",
                         (rs, i) -> {
@@ -116,11 +119,12 @@ public class ChannelRegistryService {
                             row.put("agent_id", rs.getString("agent_id"));
                             row.put("token", rs.getString("token"));
                             row.put("encoding_aes_key", rs.getString("encoding_aes_key"));
+                            row.put("secret", rs.getString("secret"));
                             return row;
                         }, cid);
             } else {
                 rows = mainJdbc.query(
-                        "SELECT tenant_id, channel_type, corp_id, agent_id, token, encoding_aes_key " +
+                        "SELECT tenant_id, channel_type, corp_id, agent_id, token, encoding_aes_key, secret " +
                                 "FROM sys_tenant_agent_config WHERE status = 'active' AND corp_id = ? AND agent_id = ? LIMIT 1",
                         (rs, i) -> {
                             Map<String, Object> row = new LinkedHashMap<>();
@@ -130,6 +134,7 @@ public class ChannelRegistryService {
                             row.put("agent_id", rs.getString("agent_id"));
                             row.put("token", rs.getString("token"));
                             row.put("encoding_aes_key", rs.getString("encoding_aes_key"));
+                            row.put("secret", rs.getString("secret"));
                             return row;
                         }, cid, aid);
             }
@@ -155,6 +160,7 @@ public class ChannelRegistryService {
         if (row == null || row.isNull() || !row.isObject()) return DbLookup.miss();
         String encToken = row.path("token").asText("");
         String encAes = row.path("encoding_aes_key").asText("");
+        String encSecret = row.path("secret").asText("");
         CallbackService.ChannelConfig ch = new CallbackService.ChannelConfig();
         ch.tenantId = row.path("tenant_id").asLong(props.defaultTenantId);
         ch.corpId = row.path("corp_id").asText("");
@@ -163,6 +169,8 @@ public class ChannelRegistryService {
         try {
             ch.token = crypto.decrypt(encToken);
             ch.encodingAesKey = crypto.decrypt(encAes);
+            // secret 可选（历史行 / 未配置为 NULL）；有值则同样 fail-closed 解密，失败不接受该渠道
+            ch.secret = encSecret == null || encSecret.isEmpty() ? "" : crypto.decrypt(encSecret);
         } catch (IllegalStateException e) {
             log.error("渠道凭据解密失败（AGENT_CONTENT_ENCRYPT_KEY 与写入端不一致？）corp={} agent={}: {}",
                     ch.corpId, ch.agentId, e.getMessage());

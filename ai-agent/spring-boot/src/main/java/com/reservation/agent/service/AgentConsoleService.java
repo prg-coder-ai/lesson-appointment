@@ -113,7 +113,7 @@ public class AgentConsoleService {
         requireMainDb();
         Long scope = resolveScope(tokenTenantId, platformAdmin, filterTenantId);
         String sql = "SELECT config_id, tenant_id, channel_type, corp_id, agent_id, time_zone, " +
-                "status, enabled, message_retention_days, token, encoding_aes_key, created_at " +
+                "status, enabled, message_retention_days, token, encoding_aes_key, secret, created_at " +
                 "FROM sys_tenant_agent_config WHERE " + scopeWhere(scope, "tenant_id") +
                 " ORDER BY tenant_id, config_id LIMIT 200";
         List<Object> args = scopeArgs(scope);
@@ -123,7 +123,8 @@ public class AgentConsoleService {
                 rs.getString("status"), rs.getInt("enabled") == 1,
                 nullableInt(rs, "message_retention_days"),
                 notBlank(rs.getString("token")) && notBlank(rs.getString("encoding_aes_key")),
-                toLocalDateTime(rs.getTimestamp("created_at"))), args.toArray());
+                toLocalDateTime(rs.getTimestamp("created_at")),
+                notBlank(rs.getString("secret"))), args.toArray());
     }
 
     public boolean saveChannel(ChannelSaveRequest req, AdminPrincipal principal) {
@@ -144,9 +145,12 @@ public class AgentConsoleService {
         String zone = notBlank(req.timeZone()) ? req.timeZone().trim() : "Asia/Shanghai";
         String encToken;
         String encAesKey;
+        String encSecret = null;
         try {
             encToken = crypto.encrypt(req.token().trim());
             encAesKey = crypto.encrypt(req.encodingAesKey().trim());
+            // secret 可选：留空表示「不修改」（编辑）或「未配置」（新增），解析时回退 CALLBACK_CHANNELS / SECRET
+            if (notBlank(req.secret())) encSecret = crypto.encrypt(req.secret().trim());
         } catch (IllegalStateException e) {
             throw new AgentAdminException(500, "凭据加密密钥未配置或非法（AGENT_CONTENT_ENCRYPT_KEY）");
         }
@@ -167,20 +171,21 @@ public class AgentConsoleService {
             if (req.configId() != null && req.configId() > 0) {
                 int rows = mainJdbc.update(
                         "UPDATE sys_tenant_agent_config SET channel_type = ?, corp_id = ?, agent_id = ?, " +
-                                "token = ?, encoding_aes_key = ?, time_zone = ?, status = ?, enabled = ?, " +
-                                "message_retention_days = ? WHERE config_id = ? AND tenant_id = ?",
+                                "token = ?, encoding_aes_key = ?, secret = COALESCE(?, secret), time_zone = ?, " +
+                                "status = ?, enabled = ?, message_retention_days = ? " +
+                                "WHERE config_id = ? AND tenant_id = ?",
                         req.channelType().trim(), req.corpId().trim(), req.agentId().trim(),
-                        encToken, encAesKey, zone, status, enabled, req.messageRetentionDays(),
+                        encToken, encAesKey, encSecret, zone, status, enabled, req.messageRetentionDays(),
                         req.configId(), tenantId);
                 if (rows == 0) throw new AgentAdminException(404, "渠道配置不存在或不属于当前租户");
             } else {
                 mainJdbc.update(
                         "INSERT INTO sys_tenant_agent_config " +
-                                "(tenant_id, channel_type, corp_id, agent_id, token, encoding_aes_key, " +
+                                "(tenant_id, channel_type, corp_id, agent_id, token, encoding_aes_key, secret, " +
                                 "time_zone, status, enabled, message_retention_days) " +
-                                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         tenantId, req.channelType().trim(), req.corpId().trim(), req.agentId().trim(),
-                        encToken, encAesKey, zone, status, enabled, req.messageRetentionDays());
+                        encToken, encAesKey, encSecret, zone, status, enabled, req.messageRetentionDays());
             }
         } catch (DataIntegrityViolationException e) {
             throw new AgentAdminException(409, "同一 (corp_id, agent_id) 已存在渠道配置");

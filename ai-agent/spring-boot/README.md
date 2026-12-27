@@ -50,10 +50,12 @@
 回调渠道解析按以下顺序 fail-closed 执行，**管理端保存渠道后无需重启即时生效**：
 
 1. **主库 `sys_tenant_agent_config`**（`status='active'`，严格按 `(corp_id, agent_id)` 匹配；`agent_id` 为空时取该 corp 首条）——`/channels/save` 写入后立即 `evict` `agent:channel:<corp_id>:<agent_id>`（含改 `corp_id/agent_id` 的旧键），Redis 缓存只存密文（TTL `CHANNEL_CACHE_TTL`，默认 300s）；
-2. **`CALLBACK_CHANNELS`** 环境变量（离线联调/无主库；也是多应用 `secret` 的来源，因为表内不存 secret）；
+2. **`CALLBACK_CHANNELS`** 环境变量（离线联调/无主库；主库 `secret` 列为空时也回退到这里）；
 3. **全局单应用** `CORP_ID / AGENT_ID / TOKEN / ENCODING_AES_KEY / SECRET`。
 
 降级边界：主库未启用（`AGENT_MAIN_DB_ENABLED=false`）或查询异常 → 记录告警并回退环境变量；**主库命中但凭据 AES-GCM 解密失败 → 返回空让回调 403**，绝不回退到其它租户配置（防串租户）。出站 `secret` 与 1C 通知所属应用同样按 `(corp_id, agent_id)` 取渠道值，缺省再回退全局 `SECRET`。
+
+**secret 加密列**（`deploy/sql/patch/20261228-0730-agent-channel-secret.sql`）：`sys_tenant_agent_config.secret` 与 `token/encoding_aes_key` 同法加密落库，管理端 `/channels/save` 可选填写（留空时新增为 `NULL`、编辑由 `COALESCE(?, secret)` 保留原密文），出参只回 `hasSecret` 布尔。解析优先级：主库 `secret` 密文非空且解密成功 → 使用它；为空才回退 `CALLBACK_CHANNELS` 同名项 → 全局 `SECRET`；**密文非空但解密失败与 token 一样 fail-closed（回调 403）**。
 
 ### 管理端前端与代理（已切换）
 
@@ -141,6 +143,6 @@ ADMIN_TOKEN=<管理员 JWT> bash ai-agent/spring-boot/scripts/probe.sh http://12
 # 幂等、限频、403/413/503 与 Python 版契约一致
 ```
 
-`mvn test` 覆盖 49 项离线用例：企微加解密、HMAC 只读客户端、OpenAI 兼容 LLM 客户端（脱敏/报文/重试/JDK HttpClient）、LLM 意图校验与规则兜底、规则 NLU、Stream 命令与字段契约（Mockito 精确断言）、Worker 重试/死信/ACK/重投语义、Java↔Python 跨语言配置与系统提示词对齐，管理端 HS512 JWT、凭据 AES-GCM 兼容、租户隔离、2C 审核自动驳回/pending_audit 提交、11 端点与现网 WP3 契约对齐，以及 3B 渠道热生效（主库解密+密文缓存、Redis 命中不查库、解密失败 fail-closed 不回退、主库异常回退环境变量、secret 合并、全局单应用兜底、evict 失效）。
+`mvn test` 覆盖 52 项离线用例：企微加解密、HMAC 只读客户端、OpenAI 兼容 LLM 客户端（脱敏/报文/重试/JDK HttpClient）、LLM 意图校验与规则兜底、规则 NLU、Stream 命令与字段契约（Mockito 精确断言）、Worker 重试/死信/ACK/重投语义、Java↔Python 跨语言配置与系统提示词对齐，管理端 HS512 JWT、凭据 AES-GCM 兼容、租户隔离、2C 审核自动驳回/pending_audit 提交、11 端点与现网 WP3 契约对齐，以及 3B 渠道热生效（主库解密+密文缓存、Redis 命中不查库、解密失败 fail-closed 不回退、主库异常回退环境变量、secret 合并、全局单应用兜底、evict 失效，以及渠道 `secret` 加密列（写入加密/留空保留原值/fail-closed 解密/优先级）。
 
 真机探针（8094，`AGENT_QUEUE_MODE=list`）：未配置 `ADMIN_JWT_SECRET` 时 `/agent/api/v1/agent/config`、`/tickets`、`/bindings/audit` 均返回 `code=401` fail-closed；注入密钥后无 token 返回 401、student 角色访问管理员端点返回 403、主库未启用时返回 503。
