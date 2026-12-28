@@ -25,6 +25,8 @@
 #   AGENT_QUEUE_MODE=auto  auto=探测 Redis 版本：<5.0 用 list，>=5.0 用 stream；也可显式指定
 #   AGENT_MAIN_DB_ENABLED  默认 true（本地 MySQL），管理端渠道热生效与坐席名单依赖主库
 #   BACKEND_ONLY=1 / FRONTEND_ONLY=1   只起后端 / 只起前端
+#   DB_USERNAME=lesson                 四服务统一数据库账号（本地默认 lesson，与 00-create-databases.sql 口径一致）
+#   DB_PASSWORD=<本地开发密码>          可用环境变量覆盖，避免改脚本；本地默认见文件内 DB_PASSWORD
 #   JWT_SECRET / AES_KEY / AGENT_API_HMAC_KEY / ADMIN_JWT_SECRET  显式覆盖本地凭据
 #
 # 本地密钥对齐（不写死任何生产凭据，仅从 api/src/main/resources/application.properties
@@ -189,6 +191,10 @@ prepare_env() {
   local_jwt="$(prop_default 'jwt\.secret' "$API_PROPS")"
   local_aes="$(prop_default 'crypto\.aes-key' "$API_PROPS")"
 
+  # 四服务统一使用 lesson 账号（api / message-service 从环境变量读取；Agent 通过下方 AGENT_* 透传）
+  export DB_USERNAME="${DB_USERNAME:-lesson}"
+  export DB_PASSWORD="${DB_PASSWORD:-txLesson@001}"
+
   export JWT_SECRET="${JWT_SECRET:-$local_jwt}"
   export AGENT_CONTENT_ENCRYPT_KEY="${AGENT_CONTENT_ENCRYPT_KEY:-$local_aes}"
   export ADMIN_JWT_SECRET="${ADMIN_JWT_SECRET:-$JWT_SECRET}"
@@ -206,14 +212,14 @@ prepare_env() {
   # 本地 MySQL 默认值与 api/application.properties 对齐
   export AGENT_MAIN_DB_ENABLED="${AGENT_MAIN_DB_ENABLED:-true}"
   export AGENT_MAIN_DB_HOST="${AGENT_MAIN_DB_HOST:-${MYSQL_HOST:-127.0.0.1}}"
-  export AGENT_MAIN_DB_USER="${AGENT_MAIN_DB_USER:-${DB_USERNAME:-root}}"
-  export AGENT_MAIN_DB_PASSWORD="${AGENT_MAIN_DB_PASSWORD:-${DB_PASSWORD:-123456}}"
+  export AGENT_MAIN_DB_USER="${AGENT_MAIN_DB_USER:-$DB_USERNAME}"
+  export AGENT_MAIN_DB_PASSWORD="${AGENT_MAIN_DB_PASSWORD:-$DB_PASSWORD}"
   export AGENT_MAIN_DB_NAME="${AGENT_MAIN_DB_NAME:-lesson_appointment}"
 
   export AGENT_DB_ENABLED="${AGENT_DB_ENABLED:-true}"
   export AGENT_DB_HOST="${AGENT_DB_HOST:-${MYSQL_HOST:-127.0.0.1}}"
-  export AGENT_DB_USER="${AGENT_DB_USER:-${DB_USERNAME:-root}}"
-  export AGENT_DB_PASSWORD="${AGENT_DB_PASSWORD:-${DB_PASSWORD:-123456}}"
+  export AGENT_DB_USER="${AGENT_DB_USER:-$DB_USERNAME}"
+  export AGENT_DB_PASSWORD="${AGENT_DB_PASSWORD:-$DB_PASSWORD}"
   export AGENT_DB_NAME="${AGENT_DB_NAME:-agent_center}"
 
   export JAVA_API_BASE_URL="${JAVA_API_BASE_URL:-http://127.0.0.1:$API_PORT}"
