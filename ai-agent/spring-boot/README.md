@@ -137,13 +137,24 @@ export AGENT_DB_ENABLED=true          # agent_center 绑定/工单/留痕
 
 ## 六、构建与启动
 
+**四服务本地联调（推荐）**：一条命令拉起 frontend 8080 + api 8081 + message-service 8090 + 本 Agent 8093，自动对齐密钥、按 Redis 版本选队列并跑启动探针：
+
+```bash
+BUILD=1 bash deploy/local/run-stack.sh       # 缺 jar 自动打包；Windows Cmd: set BUILD=1 && deploy\local\run-stack.cmd
+bash deploy/local/run-stack.sh status | stop
+```
+
+详见[本地开发启动指南](../../doc-develop/04-部署与运维/000%20本地开发启动指南-三服务与前端.md)与[代码说明](../docs/本地四服务一键启动脚本代码说明-20261228-0939-小伴.md)。
+
+**单独启动本模块**：
+
 ```bash
 mvn -f ai-agent/spring-boot/pom.xml test
-mvn -f ai-agent/spring-boot/pom.xml package
+mvn -f ai-agent/spring-boot/pom.xml package    # Windows 下先停 8093，避免 jar 被锁
 java -Dfile.encoding=UTF-8 -jar ai-agent/spring-boot/target/agent-spring-boot-0.1.0-SNAPSHOT.jar
 ```
 
-默认监听 8093（与 Python 版同端口，二选一启动）；nginx `location ^~ /agent/` 无需改动。启动后可用 `redis-cli -n 0 XINFO GROUPS agent:inbox` 验证消费组已建立。
+默认监听 8093（与 Python 版同端口，二选一启动）；nginx `location ^~ /agent/` 无需改动。启动后可用 `redis-cli -n 0 XINFO GROUPS agent:inbox` 验证消费组已建立（本机 Redis 3.x 用 `AGENT_QUEUE_MODE=list` 回退时无 Stream 消费组）。
 
 ## 七、验证
 

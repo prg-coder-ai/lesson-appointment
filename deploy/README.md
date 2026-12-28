@@ -174,7 +174,31 @@ set BUILD=never && deploy\run-all.bat
 退出码约定：`0` 全部就绪 / `1` 有模块构建失败但产物目录里仍有旧包可用（警告后继续）/
 `2` 无法继续（没有可用 jar 或收口失败），`run-all.bat` 据此中止启动。
 
-### 5.1 课堂 App 产物（`deploy/docker/classroom/`）
+### 5.1 四服务本地一键启动：`deploy/local/run-stack.{sh,cmd}`（2026-12-28）
+
+需要本地联调**智能客服 Agent**时，用四服务启动器一次拉起 `frontend 8080 + api 8081 + message-service 8090 + ai-agent(Java) 8093`（不含课堂 8092，前端默认关课堂路由）：
+
+```bash
+BUILD=1 bash deploy/local/run-stack.sh        # 缺 jar 时自动打包；已构建过可去掉 BUILD=1
+bash deploy/local/run-stack.sh status         # 4 个端口 + HTTP 探活 + Redis 版本
+bash deploy/local/run-stack.sh stop           # 按 PID 文件 + 端口 PID 停止全部
+# Windows Cmd：set BUILD=1 && deploy\local\run-stack.cmd
+```
+
+与 `run-all.bat` 的差异：
+
+| 项 | `run-stack.*`（四服务） | `run-all.bat`（三后端 + 课堂） |
+|---|---|---|
+| 服务 | frontend + api + message + **ai-agent 8093** | frontend + api + message + classroom 8092 |
+| 前端协议 | 默认 `DEV_TLS=0` HTTP | 默认自签 HTTPS |
+| 构建 | `BUILD=1` 缺包才打（含 Agent） | `BUILD=auto\|always\|never` 按时间戳判断 |
+| 密钥 | 自动从 `api/application.properties` 读本地默认 `JWT_SECRET`/`AES_KEY`，对齐 `ADMIN_JWT_SECRET`/`AGENT_CONTENT_ENCRYPT_KEY`，并生成一次性 `AGENT_API_HMAC_KEY` 给 api 与 Agent 共用 | 只依赖三服务 `jwt.secret` 同源 |
+| Redis | 强依赖：按版本自动选 `stream`（≥5.0）/ `list`（3.x） | 仅课堂需要（db2） |
+| 状态/日志 | `.local-run/logs/*.log` + `status`/`stop` | 按窗口查看；`kill-all.bat /y` 释放端口 |
+
+完整端口拓扑、环境变量、验证与排障见 [`doc-develop/04-部署与运维/000 本地开发启动指南-三服务与前端.md`](../doc-develop/04-部署与运维/000%20本地开发启动指南-三服务与前端.md)，脚本实现与实测见 [`ai-agent/docs/本地四服务一键启动脚本代码说明-20261228-0939-小伴.md`](../ai-agent/docs/本地四服务一键启动脚本代码说明-20261228-0939-小伴.md)。
+
+### 5.2 课堂 App 产物（`deploy/docker/classroom/`）
 
 课堂多端壳（`classroom-app`）的产物同样只认一个落点，由 `classroom-app/scripts/collect-deploy.js` 自动收集：
 
