@@ -275,6 +275,7 @@ def audit_binding(
     action: str,
     reviewer: str,
     reason: str = "",
+    student_id: Optional[str] = None,
 ) -> BindingRecord:
     """审核绑定：approve / reject / unbind / rebind。
 
@@ -297,6 +298,7 @@ def audit_binding(
     if not rows:
         raise BindingError("未找到该租户下的绑定记录")
     rec = _record(rows[0])
+    target_student = _validate_student_id(student_id) if student_id else rec.student_id
 
     phone_match: Optional[bool] = None
     if action in ("approve", "rebind"):
@@ -304,7 +306,10 @@ def audit_binding(
         if not phone_hmac or not rec.guardian_phone:
             phone_match = False
         else:
-            phone_match = java_query.verify_guardian(tid, rec.student_id, phone_hmac=phone_hmac)
+            try:
+                phone_match = java_query.verify_guardian(tid, target_student, phone_hmac=phone_hmac)
+            except java_query.JavaQueryError as exc:
+                raise BindingError("手机号归属核对服务不可用，已拒绝审核") from exc
         if not phone_match:
             action = "reject"
             reason = (reason + "；" if reason else "") + "手机号归属核对不通过，自动驳回"
@@ -313,43 +318,52 @@ def audit_binding(
         db.agent_execute(
             """
             UPDATE parent_binding
-               SET verified = %(verified)s, bind_source = %(source)s, status = %(status)s
+               SET student_id = %(student_id)s, verified = %(verified)s,
+                   bind_source = %(source)s, status = %(status)s
              WHERE binding_id = %(binding_id)s AND tenant_id = %(tenant_id)s
             """,
-            {"verified": VERIFIED, "source": VERIFIED_BY_ADMIN,
-             "status": ACTIVE, "binding_id": binding_id, "tenant_id": tid},
+            {"student_id": target_student, "verified": VERIFIED,
+             "source": VERIFIED_BY_ADMIN, "status": ACTIVE,
+             "binding_id": binding_id, "tenant_id": tid},
         )
+        rec.student_id = target_student
         rec.verified = VERIFIED
         rec.bind_source = VERIFIED_BY_ADMIN
     elif action in ("reject", "unbind"):
         db.agent_execute(
             """
-            UPDATE parent_binding SET status = %(status)s
+            UPDATE parent_binding SET verified = %(verified)s, status = %(status)s
              WHERE binding_id = %(binding_id)s AND tenant_id = %(tenant_id)s
             """,
-            {"status": UNBOUND, "binding_id": binding_id, "tenant_id": tid},
+            {"verified": UNVERIFIED, "status": UNBOUND,
+             "binding_id": binding_id, "tenant_id": tid},
         )
+        rec.verified = UNVERIFIED
         rec.status = UNBOUND
     elif action == "rebind":
-        # 核对通过且属于改绑：先解绑同学生其他身份，再置本条已核对
-        db.agent_execute(
-            """
-            UPDATE parent_binding SET status = %(unbound)s
-             WHERE tenant_id = %(tenant_id)s AND student_id = %(student_id)s
-               AND binding_id <> %(binding_id)s AND status = %(active)s
-            """,
-            {"unbound": UNBOUND, "tenant_id": tid, "student_id": rec.student_id,
-             "binding_id": binding_id, "active": ACTIVE},
-        )
+        # 与 Java auditBinding 对齐：排他解绑新旧学生下的其他已核对绑定，再置本条已核对
+        for sid in dict.fromkeys([target_student, rec.student_id]):
+            db.agent_execute(
+                """
+                UPDATE parent_binding SET verified = %(verified)s, status = %(unbound)s
+                 WHERE tenant_id = %(tenant_id)s AND student_id = %(student_id)s
+                   AND binding_id <> %(binding_id)s AND status = %(active)s
+                """,
+                {"verified": UNVERIFIED, "unbound": UNBOUND, "tenant_id": tid,
+                 "student_id": sid, "binding_id": binding_id, "active": ACTIVE},
+            )
         db.agent_execute(
             """
             UPDATE parent_binding
-               SET verified = %(verified)s, bind_source = %(source)s, status = %(status)s
+               SET student_id = %(student_id)s, verified = %(verified)s,
+                   bind_source = %(source)s, status = %(status)s
              WHERE binding_id = %(binding_id)s AND tenant_id = %(tenant_id)s
             """,
-            {"verified": VERIFIED, "source": VERIFIED_BY_ADMIN,
-             "status": ACTIVE, "binding_id": binding_id, "tenant_id": tid},
+            {"student_id": target_student, "verified": VERIFIED,
+             "source": VERIFIED_BY_ADMIN, "status": ACTIVE,
+             "binding_id": binding_id, "tenant_id": tid},
         )
+        rec.student_id = target_student
         rec.verified = VERIFIED
         rec.bind_source = VERIFIED_BY_ADMIN
 

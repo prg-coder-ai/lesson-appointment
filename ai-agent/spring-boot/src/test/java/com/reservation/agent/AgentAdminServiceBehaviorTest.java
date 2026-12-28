@@ -15,11 +15,14 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.PreparedStatementCreator;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.KeyHolder;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -66,6 +69,14 @@ class AgentAdminServiceBehaviorTest {
 
     private AdminPrincipal tenantAdmin() {
         return new AdminPrincipal("t-ops", "admin", 5L);
+    }
+
+    private void stubInsertBinding(long bindingId) {
+        when(agentJdbc.update(any(PreparedStatementCreator.class), any(KeyHolder.class)))
+                .thenAnswer(inv -> {
+                    ((KeyHolder) inv.getArgument(1)).getKeyList().add(Map.of("binding_id", bindingId));
+                    return 1;
+                });
     }
 
     @Test
@@ -164,15 +175,54 @@ class AgentAdminServiceBehaviorTest {
 
         when(agentJdbc.query(contains("FROM parent_binding"), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(List.of());
-        when(agentJdbc.queryForObject(contains("INSERT INTO parent_binding"), eq(Number.class), any(Object[].class)))
-                .thenReturn(101L);
+        stubInsertBinding(101L);
         BindingView view = submit.submit(new BindingSubmitRequest(5L, "ext-1", "open-1", "union-1",
                 STUDENT_UUID, "小明", PHONE_COMPOSITE));
         assertFalse(view.verified());
         assertEquals("pending_audit", view.bindSource());
         assertEquals(101L, view.bindingId());
-        verify(agentJdbc).queryForObject(contains("verified, bind_source, status) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'pending_audit', 'active')"),
-                eq(Number.class), any(Object[].class));
+        verify(agentJdbc).update(any(PreparedStatementCreator.class), any(KeyHolder.class));
         verify(agentJdbc).update(contains("INSERT INTO binding_audit"), any(Object[].class));
+    }
+
+    @Test
+    void submitBindingEnforcesTenantScopeAndStartsPendingAudit() {
+        BindingSubmitRequest cross = new BindingSubmitRequest(7L, "ext-1", null, null,
+                STUDENT_UUID, "小明", PHONE_COMPOSITE);
+        assertEquals(403, assertThrows(AgentAdminException.class,
+                () -> console.submitBinding(cross, tenantAdmin())).getCode());
+
+        when(agentJdbc.query(contains("FROM parent_binding"), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of());
+        stubInsertBinding(202L);
+        BindingView view = console.submitBinding(new BindingSubmitRequest(null, "ext-1", null, null,
+                STUDENT_UUID, "小明", PHONE_COMPOSITE), tenantAdmin());
+        assertEquals(202L, view.bindingId());
+        assertEquals(5L, view.tenantId());
+        assertFalse(view.verified());
+        assertEquals("pending_audit", view.bindSource());
+        verify(mainJdbc).update(contains("INSERT INTO audit_log"), any(Object[].class));
+    }
+
+    @Test
+    void rebindExclusivelyUnbindsOtherActiveBindings() {
+        stubBindingRow();
+        when(readonlyClient.verifyGuardian(5L, STUDENT_UUID, "a".repeat(64))).thenReturn(true);
+        when(agentJdbc.update(anyString(), any(Object[].class))).thenReturn(1);
+        BindingAuditResult result = console.auditBinding(
+                new BindingAuditRequest(99L, "rebind", null, STUDENT_UUID, ""), tenantAdmin());
+        assertTrue(result.approved());
+        verify(agentJdbc).update(contains("SET status = 'unbound', verified = 0"), any(Object[].class));
+    }
+
+    @Test
+    void approvalFailsClosedWhenGuardianVerificationUnavailable() {
+        stubBindingRow();
+        when(readonlyClient.verifyGuardian(5L, STUDENT_UUID, "a".repeat(64)))
+                .thenThrow(new RuntimeException("upstream down"));
+        AgentAdminException ex = assertThrows(AgentAdminException.class, () -> console.auditBinding(
+                new BindingAuditRequest(99L, "approve", null, null, ""), tenantAdmin()));
+        assertEquals(503, ex.getCode());
+        verify(agentJdbc, never()).update(contains("verified = 1"), any(Object[].class));
     }
 }

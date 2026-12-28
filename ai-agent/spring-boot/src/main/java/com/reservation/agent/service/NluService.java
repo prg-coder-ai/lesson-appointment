@@ -29,12 +29,13 @@ public class NluService {
     public static final String CHANGE_REQUEST = "change_request";
     public static final String ENROLL_REQUEST = "enroll_request";
     public static final String COMPLAINT = "complaint";
+    public static final String BIND_GUARDIAN = "bind_guardian";
     public static final String CHITCHAT = "chitchat";
     public static final String UNKNOWN = "unknown";
 
     public static final Set<String> VALID_INTENTS = Set.of(
             TEACHER_SCHEDULE, COURSE_SCHEDULE, MY_SCHEDULE, CHANGE_REQUEST,
-            ENROLL_REQUEST, COMPLAINT, CHITCHAT, UNKNOWN);
+            ENROLL_REQUEST, COMPLAINT, BIND_GUARDIAN, CHITCHAT, UNKNOWN);
     private static final Pattern SURNAME_RE = Pattern.compile("([\\u4e00-\\u9fa5])老师");
     private static final Pattern DATE_RE = Pattern.compile("^\\d{4}-\\d{2}-\\d{2}$");
 
@@ -114,6 +115,9 @@ public class NluService {
             result.intent = CHANGE_REQUEST;
         } else if (containsAny(t, "报名", "名额", "还能报", "试听")) {
             result.intent = ENROLL_REQUEST;
+        } else if (containsAny(t, "绑定孩子", "绑定子女", "绑定学生", "绑孩子", "关联孩子", "添加孩子")
+                || Pattern.compile("绑定.{0,4}(孩子|子女|学生|娃)").matcher(t).find()) {
+            result.intent = BIND_GUARDIAN;
         } else if (containsAny(t, "我家孩子", "我家", "孩子课表", "我家娃")) {
             result.intent = MY_SCHEDULE;
         } else if (course != null) {

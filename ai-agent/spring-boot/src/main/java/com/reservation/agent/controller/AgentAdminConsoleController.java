@@ -114,6 +114,14 @@ public class AgentAdminConsoleController {
                 p.tenantId(), p.isPlatformAdmin(), tenantId, status));
     }
 
+    /** 2C 阶段 0 绑定申请登记（教务基于已验签企微身份录入，恒 pending_audit）。 */
+    @PostMapping("/bindings/submit")
+    public AdminResult<BindingView> submitBinding(
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @RequestBody BindingSubmitRequest req) {
+        return execute(token, p -> service.submitBinding(req, p));
+    }
+
     @PostMapping("/bindings/audit")
     public AdminResult<BindingAuditResult> auditBinding(
             @RequestHeader(value = "Authorization", required = false) String token,

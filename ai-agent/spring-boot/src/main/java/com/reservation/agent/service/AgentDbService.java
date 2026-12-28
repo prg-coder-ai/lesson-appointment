@@ -86,21 +86,51 @@ public class AgentDbService {
                 clip(inboxStatus == null ? "failed" : inboxStatus, 16), ticketId, tenantId);
     }
 
+    /** 兼容旧调用：仅按 external_userid 解析已核对生效的子女。 */
     public List<Map<String, String>> listActiveChildren(long tenantId, String externalUserid) {
-        if (!isEnabled() || externalUserid == null || externalUserid.isEmpty()) return List.of();
+        return listActiveChildren(tenantId, externalUserid, null, null);
+    }
+
+    /**
+     * 2C 三字段身份匹配（与 Python binding.list_active_children 对齐）：
+     * external_userid / wx_unionid / wx_openid 任一命中即可，严格限定租户 + verified=1 + active。
+     */
+    public List<Map<String, String>> listActiveChildren(long tenantId, String externalUserid,
+                                                        String unionid, String openid) {
+        if (!isEnabled()) return List.of();
+        List<String> clauses = new ArrayList<>();
+        List<Object> args = new ArrayList<>();
+        args.add(tenantId);
+        if (hasText(externalUserid)) {
+            clauses.add("external_userid = ?");
+            args.add(externalUserid.trim());
+        }
+        if (hasText(unionid)) {
+            clauses.add("wx_unionid = ?");
+            args.add(unionid.trim());
+        }
+        if (hasText(openid)) {
+            clauses.add("wx_openid = ?");
+            args.add(openid.trim());
+        }
+        if (clauses.isEmpty()) return List.of();
+        String sql = "SELECT student_id, student_name FROM parent_binding "
+                + "WHERE tenant_id=? AND verified=1 AND status='active' AND ("
+                + String.join(" OR ", clauses) + ") ORDER BY created_at";
         try {
-            return require().query(
-                    "SELECT student_id, student_name FROM parent_binding "
-                            + "WHERE tenant_id=? AND external_userid=? AND verified=1 AND status='active'",
-                    (rs, rowNum) -> {
-                        Map<String, String> item = new LinkedHashMap<>();
-                        item.put("student_id", rs.getString("student_id"));
-                        item.put("name", rs.getString("student_name"));
-                        return item;
-                    }, tenantId, externalUserid);
+            return require().query(sql, (rs, rowNum) -> {
+                Map<String, String> item = new LinkedHashMap<>();
+                item.put("student_id", rs.getString("student_id"));
+                item.put("name", rs.getString("student_name"));
+                return item;
+            }, args.toArray());
         } catch (Exception e) {
             return List.of();
         }
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     public void insertMessageContent(long tenantId, long logId, String contentCipher) {

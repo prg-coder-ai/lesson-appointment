@@ -150,9 +150,29 @@
       <div class="panel">
         <div class="panel-head">家长—子女绑定审核 <span class="spacer"></span>
           <span class="muted">手机号归属由服务端经只读核验接口核对，页面不展示手机号密文</span>
+          <button class="btn" onclick="window.agentOpsOpenBindingSubmit()">登记绑定申请</button>
           <button class="btn primary" onclick="window.agentOpsLoadBindings()">刷新</button>
         </div>
         <div class="table-wrap"><table id="ao-binding-table"></table></div>
+      </div>
+      <div class="panel" id="ao-binding-submit-panel" style="display:none">
+        <div class="panel-head">登记家长—子女绑定申请（2C 阶段 0）</div>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div><label>租户 ID（平台管理员必填；租户管理员留空）</label><input type="text" id="ao-binding-submit-tenant" placeholder="tenantId"></div>
+            <div><label>企微外部联系人 ID（来自已验签渠道，必填）</label><input type="text" id="ao-binding-submit-external" placeholder="external_userid"></div>
+            <div><label>学生 UUID（业务库 user.user_id，必填）</label><input type="text" id="ao-binding-submit-student" placeholder="36 位 UUID"></div>
+            <div><label>unionid（可选）</label><input type="text" id="ao-binding-submit-unionid" placeholder="wx_unionid"></div>
+            <div><label>openid（可选）</label><input type="text" id="ao-binding-submit-openid" placeholder="wx_openid"></div>
+            <div><label>学生姓名（可选）</label><input type="text" id="ao-binding-submit-name" placeholder="仅用于展示"></div>
+            <div><label>监护人手机号密文（必填，&lt;hmac&gt;:&lt;aes&gt; 格式）</label><input type="text" id="ao-binding-submit-phone" placeholder="禁止填入明文手机号"></div>
+          </div>
+          <div class="muted" style="margin-top:8px">提交后恒为待审核（pending_audit）；服务端在审核时经只读核验接口核对手机号归属，绝不自动置为已核对。</div>
+          <div style="margin-top:10px">
+            <button class="btn primary" onclick="window.agentOpsSubmitBindingRequest()">提交申请</button>
+            <button class="btn" onclick="window.agentOpsCloseBindingSubmit()">取消</button>
+          </div>
+        </div>
       </div>
       <div class="panel" id="ao-binding-action-panel" style="display:none">
         <div class="panel-head" id="ao-binding-action-title">审核操作</div>

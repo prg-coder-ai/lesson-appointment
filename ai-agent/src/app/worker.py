@@ -63,7 +63,9 @@ def process_message(payload: Dict[str, Any],
 
     cached = payload.get("_cached_reply")
     reply = handler.Reply(**cached) if isinstance(cached, dict) else handler.handle(
-        from_user, text, tenant_id=tid, channel=channel, msg_id=msg_id)
+        from_user, text, tenant_id=tid, channel=channel, msg_id=msg_id,
+        unionid=payload.get("unionid"), openid=payload.get("openid"),
+        student_id=payload.get("student_id"), guardian_phone=payload.get("guardian_phone"))
     reply_status = "handoff" if reply.handoff else "auto"
 
     outbound = send_reply(tid, from_user, reply.text, channel=channel,

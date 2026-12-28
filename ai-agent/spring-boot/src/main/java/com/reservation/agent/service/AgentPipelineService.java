@@ -50,13 +50,15 @@ public class AgentPipelineService {
     private final StringRedisTemplate redis;
     private final com.fasterxml.jackson.databind.ObjectMapper mapper;
     private final ChannelRegistryService channels;
+    private final BindingSubmissionService bindingSubmission;
 
     public AgentPipelineService(AgentProperties props, JavaReadonlyClient client, NluService nlu,
                                 IdentityService identity, AgentDbService db,
                                 ContentStoreService contentStore, WecomOutboundService wecom,
                                 StringRedisTemplate redis,
                                 com.fasterxml.jackson.databind.ObjectMapper mapper,
-                                ChannelRegistryService channels) {
+                                ChannelRegistryService channels,
+                                BindingSubmissionService bindingSubmission) {
         this.props = props;
         this.client = client;
         this.nlu = nlu;
@@ -67,6 +69,7 @@ public class AgentPipelineService {
         this.redis = redis;
         this.mapper = mapper;
         this.channels = channels;
+        this.bindingSubmission = bindingSubmission;
     }
 
     public Map<String, Object> process(Map<String, Object> payload) {
@@ -101,7 +104,10 @@ public class AgentPipelineService {
             reply.ticketId = str(map.get("ticket_id"));
             reply.handoffReason = str(map.get("handoff_reason"));
         } else {
-            reply = handle(fromUser, text, tid);
+            // 平台下发字段仅来自已验签回调构造的 payload，绝不从消息文本解析
+            reply = handle(fromUser, text, tid,
+                    str(payload.get("unionid")), str(payload.get("openid")),
+                    str(payload.get("student_id")), str(payload.get("guardian_phone")));
         }
         String replyStatus = reply.handoff ? "handoff" : "auto";
 
@@ -136,6 +142,15 @@ public class AgentPipelineService {
     }
 
     public Reply handle(String externalUserid, String text, long tenantId) {
+        return handle(externalUserid, text, tenantId, null, null, null, null);
+    }
+
+    /**
+     * 2C 会话流：bind_guardian 仅接受已验签回调携带的平台下发手机号授权密文与学生 UUID；
+     * 缺平台授权时引导教务登记并转人工，绝不从聊天文本收集明文手机号或伪造身份。
+     */
+    public Reply handle(String externalUserid, String text, long tenantId,
+                        String unionid, String openid, String studentId, String guardianPhone) {
         long tid;
         try {
             tid = client.resolveTenantId(tenantId);
@@ -173,6 +188,31 @@ public class AgentPipelineService {
         }
         clearClarify(tid, externalUserid);
 
+        if (result.intent.equals(NluService.BIND_GUARDIAN)) {
+            boolean hasIdentity = !str(externalUserid).isEmpty()
+                    || !str(unionid).isEmpty() || !str(openid).isEmpty();
+            if (hasIdentity && !str(studentId).isEmpty() && !str(guardianPhone).isEmpty()) {
+                try {
+                    bindingSubmission.submit(
+                            new com.reservation.agent.dto.AgentAdminDTO.BindingSubmitRequest(
+                                    tid, emptyToNull(externalUserid), emptyToNull(openid),
+                                    emptyToNull(unionid), studentId, "", guardianPhone));
+                    Reply r = new Reply();
+                    r.text = "绑定申请已提交，请等待教务老师核对手机号归属后生效；审核通过前暂不能查询个人安排。";
+                    return r;
+                } catch (AgentConsoleService.AgentAdminException e) {
+                    if (e.getCode() == 409) {
+                        Reply r = new Reply();
+                        r.text = e.getMessage();
+                        return r;
+                    }
+                    return handoff(tid, externalUserid, "绑定申请提交失败", Map.of("intent", result.intent));
+                }
+            }
+            return handoff(tid, externalUserid, "绑定孩子",
+                    Map.of("intent", result.intent, "guide", "请联系教务登记绑定，审核通过后即可查询孩子安排"));
+        }
+
         if (result.intent.equals(NluService.CHANGE_REQUEST)
                 || result.intent.equals(NluService.COMPLAINT)
                 || result.intent.equals(NluService.ENROLL_REQUEST)) {
@@ -182,7 +222,7 @@ public class AgentPipelineService {
         }
 
         if (result.intent.equals(NluService.MY_SCHEDULE)) {
-            List<Map<String, String>> children = identity.resolveChildren(tid, externalUserid);
+            List<Map<String, String>> children = identity.resolveChildren(tid, externalUserid, unionid, openid);
             if (children.isEmpty()) {
                 Reply r = new Reply();
                 r.text = "为保护孩子信息，请先完成手机号绑定并等待教务审核后再查询个人安排。";
@@ -379,5 +419,6 @@ public class AgentPipelineService {
         String s = str(value);
         return s.isEmpty() ? fallback : s;
     }
+    private static String emptyToNull(String s) { return s == null || s.isEmpty() ? null : s; }
     private static String safe(String s) { return s == null ? "" : s; }
 }

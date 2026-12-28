@@ -22,12 +22,13 @@ MY_SCHEDULE = "my_schedule"
 CHANGE_REQUEST = "change_request"
 ENROLL_REQUEST = "enroll_request"
 COMPLAINT = "complaint"
+BIND_GUARDIAN = "bind_guardian"
 CHITCHAT = "chitchat"
 UNKNOWN = "unknown"
 
 VALID_INTENTS = {
     TEACHER_SCHEDULE, COURSE_SCHEDULE, MY_SCHEDULE, CHANGE_REQUEST,
-    ENROLL_REQUEST, COMPLAINT, CHITCHAT, UNKNOWN,
+    ENROLL_REQUEST, COMPLAINT, BIND_GUARDIAN, CHITCHAT, UNKNOWN,
 }
 
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -69,6 +70,9 @@ def classify_by_rules(text: str, dictionary: Optional[Dict[str, Any]] = None) ->
         intent = CHANGE_REQUEST
     elif any(k in t for k in ["报名", "名额", "还能报", "试听"]):
         intent = ENROLL_REQUEST
+    elif any(k in t for k in ["绑定孩子", "绑定子女", "绑定学生", "绑孩子", "关联孩子", "添加孩子"]) \
+            or re.search(r"绑定.{0,4}(孩子|子女|学生|娃)", t):
+        intent = BIND_GUARDIAN
     elif any(k in t for k in ["我家孩子", "我家", "孩子课表", "我家娃"]):
         intent = MY_SCHEDULE
     elif course_name:

@@ -417,6 +417,36 @@
       return m;
     });
   }
+  function openBindingSubmit() {
+    ['ao-binding-submit-tenant', 'ao-binding-submit-external', 'ao-binding-submit-student',
+     'ao-binding-submit-unionid', 'ao-binding-submit-openid',
+     'ao-binding-submit-name', 'ao-binding-submit-phone'].forEach(function (id) { setVal(id, ''); });
+    var panel = document.getElementById('ao-binding-submit-panel');
+    if (panel) panel.style.display = '';
+  }
+  function closeBindingSubmit() {
+    var panel = document.getElementById('ao-binding-submit-panel');
+    if (panel) panel.style.display = 'none';
+  }
+  function submitBindingRequest() {
+    var body = {
+      tenantId: numOrNull(val('ao-binding-submit-tenant')),
+      externalUserid: val('ao-binding-submit-external'),
+      studentId: val('ao-binding-submit-student'),
+      studentName: val('ao-binding-submit-name'),
+      guardianPhone: val('ao-binding-submit-phone')
+    };
+    var unionid = val('ao-binding-submit-unionid');
+    var openid = val('ao-binding-submit-openid');
+    if (unionid) body.unionid = unionid;
+    if (openid) body.openid = openid;
+    apiCall('post', EP.AGENT_BINDINGS_SUBMIT, body).then(function (res) {
+      toast((res && res.message) ? res.message : '绑定申请已提交，待教务审核');
+      closeBindingSubmit();
+      loadBindings();
+    }).catch(function (e) { toast('提交绑定申请失败：' + (e && e.message ? e.message : '未知错误')); });
+  }
+
   function refreshAll() {
     switchTab('conversations');
     loadTickets();
@@ -437,6 +467,9 @@
   window.agentOpsCloseBindingAction = closeBindingAction;
   window.agentOpsRunBindingAudit = runBindingAudit;
   window.agentOpsSubmitBindingAudit = submitBindingAudit;
+  window.agentOpsOpenBindingSubmit = openBindingSubmit;
+  window.agentOpsCloseBindingSubmit = closeBindingSubmit;
+  window.agentOpsSubmitBindingRequest = submitBindingRequest;
   window.agentOpsLoadChannels = loadChannels;
   window.agentOpsFillChannelForm = fillChannelForm;
   window.agentOpsResetChannelForm = resetChannelForm;

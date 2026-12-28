@@ -3,8 +3,12 @@ package com.reservation.agent.service;
 import com.reservation.agent.dto.AgentAdminDTO.BindingSubmitRequest;
 import com.reservation.agent.dto.AgentAdminDTO.BindingView;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Service;
 
+import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -80,13 +84,25 @@ public class BindingSubmissionService {
             }
         }
 
-        Number key = jdbc.queryForObject(
-                "INSERT INTO parent_binding (tenant_id, external_userid, wx_openid, wx_unionid, " +
-                        "student_id, student_name, guardian_phone, verified, bind_source, status) " +
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'pending_audit', 'active')",
-                Number.class, req.tenantId(), req.externalUserid(), req.openid(), req.unionid(),
-                studentId, req.studentName() == null ? "" : req.studentName(), phone);
-        long bindingId = key == null ? 0L : key.longValue();
+        // MySQL INSERT 必须用 executeUpdate；GeneratedKeyHolder 原子取 last_insert_id
+        KeyHolder key = new GeneratedKeyHolder();
+        jdbc.update(con -> {
+            PreparedStatement ps = con.prepareStatement(
+                    "INSERT INTO parent_binding (tenant_id, external_userid, wx_openid, wx_unionid, " +
+                            "student_id, student_name, guardian_phone, verified, bind_source, status) " +
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'pending_audit', 'active')",
+                    Statement.RETURN_GENERATED_KEYS);
+            ps.setObject(1, req.tenantId());
+            ps.setObject(2, trimToNull(req.externalUserid()));
+            ps.setObject(3, trimToNull(req.openid()));
+            ps.setObject(4, trimToNull(req.unionid()));
+            ps.setString(5, studentId);
+            ps.setString(6, req.studentName() == null ? "" : req.studentName());
+            ps.setString(7, phone);
+            return ps;
+        }, key);
+        Number generated = key.getKey();
+        long bindingId = generated == null ? 0L : generated.longValue();
         jdbc.update("INSERT INTO binding_audit (tenant_id, binding_id, student_id, external_userid, " +
                         "action, reviewer, phone_match, reason) VALUES (?, ?, ?, ?, 'submit', 'wecom_callback', NULL, ?)",
                 req.tenantId(), bindingId, studentId, req.externalUserid(),
@@ -119,6 +135,12 @@ public class BindingSubmissionService {
 
     private static boolean notBlank(String s) {
         return s != null && !s.isBlank();
+    }
+
+    private static String trimToNull(String s) {
+        if (s == null) return null;
+        String t = s.trim();
+        return t.isEmpty() ? null : t;
     }
 
     private static boolean eq(String a, String b) {

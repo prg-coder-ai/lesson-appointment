@@ -83,6 +83,10 @@ def handle(
     tenant_id: Optional[int] = None,
     channel: str = "wecom_group",
     msg_id: str = "",
+    unionid: Optional[str] = None,
+    openid: Optional[str] = None,
+    student_id: Optional[str] = None,
+    guardian_phone: Optional[str] = None,
 ) -> Reply:
     """处理一条家长消息，返回组装好的回复。"""
     try:
@@ -120,9 +124,29 @@ def handle(
         return _handoff(tid, external_userid, reason,
                         {"intent": result.intent, "time_range": str(result.slots.time_range)})
 
+    # 2.5 绑定孩子（2C）：仅接受已验签回调携带的平台下发手机号授权密文与学生 UUID
+    if result.intent == nlu.BIND_GUARDIAN:
+        identity_payload = {
+            "external_userid": external_userid,
+            "unionid": unionid,
+            "openid": openid,
+        }
+        if any(identity_payload.values()) and student_id and guardian_phone:
+            try:
+                from . import binding
+                binding.submit_binding(tid, identity_payload, student_id, guardian_phone)
+                return Reply(text="绑定申请已提交，请等待教务老师核对手机号归属后生效；审核通过前暂不能查询个人安排。")
+            except binding.BindingConflict as exc:
+                return Reply(text=str(exc))
+            except (binding.BindingError, java_query.JavaQueryError):
+                return _handoff(tid, external_userid, "绑定申请提交失败", {"intent": result.intent})
+        return _handoff(tid, external_userid, "绑定孩子",
+                        {"intent": result.intent, "guide": "请联系教务登记绑定，审核通过后即可查询孩子安排"})
+
     # 3. 个人安排：先校验已核对绑定（未审核/未绑定只给公共信息）
     if result.intent == nlu.MY_SCHEDULE:
-        children = identity.resolve_children(external_userid, tenant_id=tid)
+        children = identity.resolve_children(external_userid, tenant_id=tid,
+                                             unionid=unionid, openid=openid)
         if not children:
             return Reply(text="为保护孩子信息，请先完成手机号绑定并等待教务审核后再查询个人安排。")
         try:

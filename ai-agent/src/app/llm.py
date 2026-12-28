@@ -20,7 +20,7 @@ logger = logging.getLogger("agent.llm")
 
 _SYSTEM_PROMPT = """你是教培机构答疑助手的意图识别模块。从家长消息中提取意图和槽位，只输出 JSON，不要解释。
 
-可选意图：teacher_schedule / course_schedule / my_schedule / change_request / enroll_request / complaint / chitchat / unknown。
+可选意图：teacher_schedule / course_schedule / my_schedule / change_request / enroll_request / complaint / bind_guardian / chitchat / unknown。
 槽位字段：teacher_name, course_name, campus, child_name, time_range{start, end}。
 
 规则：

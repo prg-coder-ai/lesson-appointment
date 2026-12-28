@@ -554,6 +554,7 @@ const ENDPOINTS = {
   AGENT_TICKET_REPLY: (id) => `/agent/api/v1/agent/tickets/${encodeURIComponent(id || '')}/reply`,
   AGENT_TICKET_CLOSE: (id) => `/agent/api/v1/agent/tickets/${encodeURIComponent(id || '')}/close`,
   AGENT_BINDINGS: '/agent/api/v1/agent/bindings',
+  AGENT_BINDINGS_SUBMIT: '/agent/api/v1/agent/bindings/submit',
   AGENT_BINDINGS_AUDIT: '/agent/api/v1/agent/bindings/audit'
 };
 

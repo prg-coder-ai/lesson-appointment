@@ -52,6 +52,10 @@ class AgentAdminContractAlignmentTest {
         return out;
     }
 
+    /** Java 版在现网 11 个运营端点之上的「只增不改」白名单增量（2C 阶段 0 绑定申请登记）。 */
+    private static final Set<String> EXTRA_JAVA_ENDPOINTS = Set.of(
+            "POST /agent/api/v1/agent/bindings/submit");
+
     @Test
     void allElevenAdminEndpointsMatchLegacyPathsWithAgentPrefix() throws Exception {
         Set<String> legacy = endpoints(read(LEGACY_CONSOLE), "");
@@ -60,13 +64,13 @@ class AgentAdminContractAlignmentTest {
 
         Set<String> java = endpoints(read(JAVA_CONSOLE), "");
         java.addAll(endpoints(read(JAVA_CONFIG), ""));
-        assertEquals(11, java.size(), "Java 版管理端运营端点应恰为 11 个");
-
+        Set<String> expected = new LinkedHashSet<>();
         for (String item : legacy) {
             String[] parts = item.split(" ", 2);
-            assertTrue(java.contains(parts[0] + " /agent" + parts[1]),
-                    "缺少对齐端点：" + parts[0] + " /agent" + parts[1]);
+            expected.add(parts[0] + " /agent" + parts[1]);
         }
+        expected.addAll(EXTRA_JAVA_ENDPOINTS);
+        assertEquals(expected, java, "Java 版管理端端点必须与现网 11 个 + 白名单增量逐条一致");
     }
 
     @Test

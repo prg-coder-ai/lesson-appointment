@@ -117,3 +117,54 @@ def test_public_main_has_no_binding_write_endpoints():
     assert '@app.post("/api/v1/binding")' not in src
     assert '@app.delete("/api/v1/binding")' not in src
     assert "admin: bool" not in src
+
+
+def test_audit_rebind_exclusively_unbinds_other_active_students(monkeypatch):
+    executed = []
+    monkeypatch.setattr(db, "agent_query", lambda sql, params=None: [_row()])
+    monkeypatch.setattr(db, "agent_execute", lambda sql, params=None: executed.append((sql, params)) or 1)
+    monkeypatch.setattr(java_query, "verify_guardian", lambda tid, sid, phone_hmac=None: True)
+
+    new_sid = "99999999-8888-7777-6666-555555555555"
+    rec = binding.audit_binding(7, 1, "rebind", "admin_1", "", student_id=new_sid)
+    assert rec.student_id == new_sid
+    exclusives = [p for sql, p in executed if "binding_id <> %(binding_id)s" in sql]
+    assert len(exclusives) == 2
+    assert {p["student_id"] for p in exclusives} == {new_sid, SID}
+    assert all(p["verified"] == 0 and p["unbound"] == "unbound" for p in exclusives)
+
+
+def test_audit_fails_closed_when_guardian_service_unavailable(monkeypatch):
+    executed = []
+    monkeypatch.setattr(db, "agent_query", lambda sql, params=None: [_row()])
+    monkeypatch.setattr(db, "agent_execute", lambda sql, params=None: executed.append((sql, params)) or 1)
+    monkeypatch.setattr(java_query, "verify_guardian",
+                        lambda tid, sid, phone_hmac=None: (_ for _ in ()).throw(
+                            java_query.JavaQueryError("API down")))
+    with pytest.raises(binding.BindingError, match="核对服务不可用"):
+        binding.audit_binding(7, 1, "approve", "admin_1")
+    assert not any("verified" in p and p["verified"] == 1 for _, p in executed)
+
+
+def test_bind_guardian_intent_and_handler_guard(monkeypatch):
+    from app import handler, nlu, tools
+    from app.adapter import dict_cache
+
+    assert nlu.classify_by_rules("我要绑定我家孩子", {}).intent == nlu.BIND_GUARDIAN
+    monkeypatch.setattr(java_query, "resolve_tenant_id", lambda tid: 7)
+    monkeypatch.setattr(dict_cache, "get_dict", lambda tid: {"teachers": [], "courses": [], "intents": []})
+    monkeypatch.setattr(tools, "create_ticket",
+                        lambda tid, intent, reason, ctx, external_userid=None: "T-1")
+
+    reply = handler.handle("ext-123", "我要绑定孩子", tenant_id=7)
+    assert reply.handoff is True
+    assert "教务" in reply.text
+
+    submitted = []
+    monkeypatch.setattr(binding, "submit_binding",
+                        lambda tid, identity, sid, phone, name="": submitted.append((tid, sid, phone)) or _row())
+    ok = handler.handle("ext-123", "我要绑定孩子", tenant_id=7,
+                        student_id=SID, guardian_phone=PHONE)
+    assert ok.handoff is False
+    assert "等待教务老师核对" in ok.text
+    assert submitted == [(7, SID, PHONE)]

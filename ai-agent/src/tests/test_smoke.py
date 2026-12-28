@@ -87,9 +87,10 @@ def test_two_round_clarification_handoff(monkeypatch):
 
 def test_bound_my_schedule_returns_student_rows(monkeypatch):
     monkeypatch.setattr(dict_cache, "get_dict", lambda tid: DICT)
-    monkeypatch.setattr(handler.identity, "resolve_children", lambda uid, tenant_id=None: [
-        {"student_id": SID, "name": "小明"}
-    ])
+    monkeypatch.setattr(handler.identity, "resolve_children",
+                        lambda uid, tenant_id=None, unionid=None, openid=None: [
+                            {"student_id": SID, "name": "小明"}
+                        ])
     monkeypatch.setattr(java_query, "query_student_schedule", lambda tid, ids, **kwargs: [{
         "child_name": "小明",
         "rows": [handler.ScheduleRow("2026-12-26 10:00", "2026-12-26 11:30",

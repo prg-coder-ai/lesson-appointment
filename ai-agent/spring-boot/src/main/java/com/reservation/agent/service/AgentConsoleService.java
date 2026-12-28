@@ -51,6 +51,7 @@ public class AgentConsoleService {
     private final JavaReadonlyClient readonlyClient;
     private final StringRedisTemplate redisTemplate;
     private final ChannelRegistryService channelRegistry;
+    private final BindingSubmissionService bindingSubmission;
 
     public AgentConsoleService(AgentProperties props,
                                @Qualifier("agentMainJdbcTemplate") JdbcTemplate mainJdbc,
@@ -59,6 +60,19 @@ public class AgentConsoleService {
                                JavaReadonlyClient readonlyClient,
                                StringRedisTemplate redisTemplate,
                                ChannelRegistryService channelRegistry) {
+        this(props, mainJdbc, agentDb, crypto, readonlyClient, redisTemplate,
+                channelRegistry, new BindingSubmissionService(agentDb));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AgentConsoleService(AgentProperties props,
+                               @Qualifier("agentMainJdbcTemplate") JdbcTemplate mainJdbc,
+                               AgentDbService agentDb,
+                               AgentCredentialCrypto crypto,
+                               JavaReadonlyClient readonlyClient,
+                               StringRedisTemplate redisTemplate,
+                               ChannelRegistryService channelRegistry,
+                               BindingSubmissionService bindingSubmission) {
         this.props = props;
         this.mainJdbc = mainJdbc;
         this.agentDb = agentDb;
@@ -66,6 +80,7 @@ public class AgentConsoleService {
         this.readonlyClient = readonlyClient;
         this.redisTemplate = redisTemplate;
         this.channelRegistry = channelRegistry;
+        this.bindingSubmission = bindingSubmission;
     }
 
     /** 管理端点业务异常，由 Controller 映射为 AdminResult.fail(code, message)。 */
@@ -340,6 +355,25 @@ public class AgentConsoleService {
 
     // ================================================================== 绑定审核（2C）
 
+    /**
+     * 2C 阶段 0 绑定申请登记入口（管理端 JWT，替代公网可伪造身份的写接口）。
+     * 身份由教务基于已验签企微渠道核对后录入；恒以 pending_audit 落库，
+     * verified=1 只能由 auditBinding 在 verifyGuardian 通过后置位。
+     */
+    public BindingView submitBinding(BindingSubmitRequest req, AdminPrincipal principal) {
+        requireAgentDb();
+        if (req == null) throw new AgentAdminException(400, "请求体不能为空");
+        Long tenantId = resolveWriteTenant(req.tenantId(), principal);
+        if (tenantId == null || tenantId <= 0) throw new AgentAdminException(400, "tenant_id 必须为正整数");
+        BindingSubmitRequest scoped = new BindingSubmitRequest(
+                tenantId, req.externalUserid(), req.openid(), req.unionid(),
+                req.studentId(), req.studentName(), req.guardianPhone());
+        BindingView view = bindingSubmission.submit(scoped);
+        writeAudit(principal, "AGENT_BINDING_SUBMIT", "parent_binding",
+                String.valueOf(view.bindingId()), "POST /agent/api/v1/agent/bindings/submit");
+        return view;
+    }
+
     public List<BindingView> listBindings(Long tokenTenantId, boolean platformAdmin,
                                           Long filterTenantId, String status) {
         requireAgentDb();
@@ -408,6 +442,14 @@ public class AgentConsoleService {
 
         int rows;
         if ("approve".equals(action) || "rebind".equals(action)) {
+            if ("rebind".equals(action)) {
+                // 与 Python audit_binding 对齐：改绑时排他解绑新旧学生下的其他已核对绑定
+                agentDb.jdbc().update(
+                        "UPDATE parent_binding SET status = 'unbound', verified = 0 " +
+                                "WHERE tenant_id = ? AND status = 'active' AND binding_id <> ? " +
+                                "AND (student_id = ? OR student_id = ?)",
+                        row.tenantId(), row.bindingId(), targetStudent, row.studentId());
+            }
             rows = agentDb.jdbc().update(
                     "UPDATE parent_binding SET student_id = ?, verified = 1, bind_source = 'admin_audit', " +
                             "status = 'active' WHERE binding_id = ? AND tenant_id = ?",

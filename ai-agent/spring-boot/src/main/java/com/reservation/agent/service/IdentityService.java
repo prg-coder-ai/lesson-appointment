@@ -15,6 +15,12 @@ public class IdentityService {
     }
 
     public List<Map<String, String>> resolveChildren(long tenantId, String externalUserid) {
-        return db.listActiveChildren(tenantId, externalUserid);
+        return resolveChildren(tenantId, externalUserid, null, null);
+    }
+
+    /** 与 Python identity.resolve_children 对齐：支持三字段身份 OR 匹配。 */
+    public List<Map<String, String>> resolveChildren(long tenantId, String externalUserid,
+                                                     String unionid, String openid) {
+        return db.listActiveChildren(tenantId, externalUserid, unionid, openid);
     }
 }
