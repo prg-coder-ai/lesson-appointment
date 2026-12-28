@@ -15,8 +15,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * {@code AGENT_MAIN_DB_ENABLED=true} 且实际访问主库时才建立连接，
  * 不影响 Agent 回调与 Worker 的正常启动。
  *
- * <p>主库仅访问 {@code sys_tenant_agent_config} 与 {@code audit_log}；
- * 租户/绑定/工单/消息留痕仍全部落在独立的 {@code agent_center}。
+ * <p>主库仅访问 {@code sys_tenant_agent_config}、{@code audit_log}，以及只读
+ * {@code user}（缺省坐席名单 = 本租户全部管理员）；租户/绑定/工单/消息留痕仍全部落在独立的 {@code agent_center}。
  */
 @Configuration
 public class AgentAdminDbConfig {

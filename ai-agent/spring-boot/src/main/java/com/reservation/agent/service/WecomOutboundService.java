@@ -3,6 +3,8 @@ package com.reservation.agent.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.reservation.agent.adapter.JavaReadonlyClient;
 import com.reservation.agent.config.AgentProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -26,15 +28,20 @@ import java.util.UUID;
 /** 企微家长答复出站 + 1C 双通道教务提醒（企微应用消息 + 8090 站内留痕）。 */
 @Service
 public class WecomOutboundService {
+    private static final Logger log = LoggerFactory.getLogger(WecomOutboundService.class);
+
     private final AgentProperties props;
     private final StringRedisTemplate redis;
     private final JavaReadonlyClient client;
+    private final SeatDirectoryService seats;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
 
-    public WecomOutboundService(AgentProperties props, StringRedisTemplate redis, JavaReadonlyClient client) {
+    public WecomOutboundService(AgentProperties props, StringRedisTemplate redis, JavaReadonlyClient client,
+                                SeatDirectoryService seats) {
         this.props = props;
         this.redis = redis;
         this.client = client;
+        this.seats = seats;
     }
 
     public String getAccessToken(String corpId, String secret, String agentId) {
@@ -113,7 +120,7 @@ public class WecomOutboundService {
                                                    String externalUserid, String corpId,
                                                    String agentId, String secret) {
         Map<String, String> result = new LinkedHashMap<>();
-        List<String> agents = wecomAgentUserids(tenantId);
+        List<String> agents = resolveWecomSeatUserids(tenantId);
         String wecomStatus;
         if (!agents.isEmpty()) {
             String content = "【智能客服转人工】工单号：" + ticketId + "\n原因：" + safe(reason)
@@ -136,7 +143,7 @@ public class WecomOutboundService {
     }
 
     public String notifyInbox(long tenantId, String ticketId, String reason) {
-        List<String> users = split(props.messageCenterInboxUserids);
+        List<String> users = resolveInboxSeatUserids(tenantId);
         if (users.isEmpty() || props.messageCenterJwtSecret == null || props.messageCenterJwtSecret.isEmpty()) {
             return "skipped_config";
         }
@@ -183,7 +190,12 @@ public class WecomOutboundService {
         }
     }
 
-    private List<String> wecomAgentUserids(long tenantId) {
+    /**
+     * 企微应用消息坐席名单（1C 通道 A）：
+     * 租户级显式配置 {@code WECOM_AGENT_USERIDS_BY_TENANT[tenantId]}（空值视为显式停用）
+     * &gt; 全局显式配置 {@code WECOM_AGENT_USERIDS} &gt; **缺省：本租户全部管理员**（{@code account} 约定为企微 userid）。
+     */
+    public List<String> resolveWecomSeatUserids(long tenantId) {
         if (props.wecomAgentUseridsByTenant != null && !props.wecomAgentUseridsByTenant.trim().isEmpty()) {
             try {
                 JsonNode map = client.parse(props.wecomAgentUseridsByTenant);
@@ -192,7 +204,23 @@ public class WecomOutboundService {
                 }
             } catch (Exception ignored) { }
         }
-        return split(props.wecomAgentUserids);
+        List<String> explicit = split(props.wecomAgentUserids);
+        if (!explicit.isEmpty()) return explicit;
+        List<String> admins = seats == null ? List.of() : seats.tenantAdminAccounts(tenantId);
+        if (admins.isEmpty()) {
+            log.warn("企微坐席提醒无接收人：未配置 WECOM_AGENT_USERIDS(_BY_TENANT) 且本租户无可用管理员 tenant={}", tenantId);
+        }
+        return admins;
+    }
+
+    /**
+     * 站内留痕收件人（1C 通道 B）：显式配置 {@code MESSAGE_CENTER_INBOX_USERIDS} 优先；
+     * 缺省为本租户全部管理员的 {@code user_id}。
+     */
+    public List<String> resolveInboxSeatUserids(long tenantId) {
+        List<String> explicit = split(props.messageCenterInboxUserids);
+        if (!explicit.isEmpty()) return explicit;
+        return seats == null ? List.of() : seats.tenantAdminUserIds(tenantId);
     }
 
     public String signSystemJwt(long tenantId, String secret, int ttl) {

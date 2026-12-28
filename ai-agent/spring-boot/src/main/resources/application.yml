@@ -68,6 +68,8 @@ agent:
   wecom-api-base-url: ${WECOM_API_BASE_URL:https://qyapi.weixin.qq.com}
   wecom-send-mode: ${WECOM_SEND_MODE:app}
   wecom-token-cache-ttl: ${WECOM_TOKEN_CACHE_TTL:7000}
+  # 坐席名单缺省：本租户全部管理员（user.tenant_id=? AND role='admin' AND status='active'）
+  # 企微收件人取管理员 account（约定=企微 userid），站内留痕取管理员 user_id；显式配置优先
   wecom-agent-userids: ${WECOM_AGENT_USERIDS:}
   wecom-agent-userids-by-tenant: ${WECOM_AGENT_USERIDS_BY_TENANT:}
   message-center-base-url: ${MESSAGE_CENTER_BASE_URL:http://127.0.0.1:8090}

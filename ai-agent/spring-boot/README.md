@@ -57,6 +57,19 @@
 
 **secret 加密列**（`deploy/sql/patch/20261228-0730-agent-channel-secret.sql`）：`sys_tenant_agent_config.secret` 与 `token/encoding_aes_key` 同法加密落库，管理端 `/channels/save` 可选填写（留空时新增为 `NULL`、编辑由 `COALESCE(?, secret)` 保留原密文），出参只回 `hasSecret` 布尔。解析优先级：主库 `secret` 密文非空且解密成功 → 使用它；为空才回退 `CALLBACK_CHANNELS` 同名项 → 全局 `SECRET`；**密文非空但解密失败与 token 一样 fail-closed（回调 403）**。
 
+### 1C 坐席名单缺省：本租户全部管理员（`SeatDirectoryService`）
+
+显式配置缺省时，1C 双通道提醒的坐席名单直接取**本租户全部管理员**：主库 `user` 表
+`tenant_id = ? AND role = 'admin' AND status = 'active'`，按 `create_time, user_id` 排序，最多 200 人
+（需 `AGENT_MAIN_DB_ENABLED=true`；冻结/待审核账号与平台管理员不计入）：
+
+| 通道 | 显式配置（优先） | 缺省（显式均未配时） |
+| --- | --- | --- |
+| A 企微应用消息 | `WECOM_AGENT_USERIDS_BY_TENANT[tenantId]`（空串=显式停用）→ `WECOM_AGENT_USERIDS` | 本租户管理员的 `account`（约定与企微 userid 对齐；不一致时用显式配置覆盖） |
+| B 8090 站内留痕 | `MESSAGE_CENTER_INBOX_USERIDS` | 本租户管理员的 `user_id` |
+
+主库未启用、查询异常或本租户无可用管理员 → 名单为空 → 对应通道 `skipped_config`，不阻断建单与另一通道。
+
 ### 管理端前端与代理（已切换）
 
 - `shared/apiPaths.js` 的 11 个 `AGENT_*` 已改为 `/agent/api/v1/agent/*`（管理端 `agent-ops.html` 经 nginx `location ^~ /agent/` 直达 8093），已走四步同步与前端构建；
@@ -143,6 +156,6 @@ ADMIN_TOKEN=<管理员 JWT> bash ai-agent/spring-boot/scripts/probe.sh http://12
 # 幂等、限频、403/413/503 与 Python 版契约一致
 ```
 
-`mvn test` 覆盖 52 项离线用例：企微加解密、HMAC 只读客户端、OpenAI 兼容 LLM 客户端（脱敏/报文/重试/JDK HttpClient）、LLM 意图校验与规则兜底、规则 NLU、Stream 命令与字段契约（Mockito 精确断言）、Worker 重试/死信/ACK/重投语义、Java↔Python 跨语言配置与系统提示词对齐，管理端 HS512 JWT、凭据 AES-GCM 兼容、租户隔离、2C 审核自动驳回/pending_audit 提交、11 端点与现网 WP3 契约对齐，以及 3B 渠道热生效（主库解密+密文缓存、Redis 命中不查库、解密失败 fail-closed 不回退、主库异常回退环境变量、secret 合并、全局单应用兜底、evict 失效，以及渠道 `secret` 加密列（写入加密/留空保留原值/fail-closed 解密/优先级）。
+`mvn test` 覆盖 61 项离线用例：企微加解密、HMAC 只读客户端、OpenAI 兼容 LLM 客户端（脱敏/报文/重试/JDK HttpClient）、LLM 意图校验与规则兜底、规则 NLU、Stream 命令与字段契约（Mockito 精确断言）、Worker 重试/死信/ACK/重投语义、Java↔Python 跨语言配置与系统提示词对齐，管理端 HS512 JWT、凭据 AES-GCM 兼容、租户隔离、2C 审核自动驳回/pending_audit 提交、11 端点与现网 WP3 契约对齐，以及 3B 渠道热生效（主库解密+密文缓存、Redis 命中不查库、解密失败 fail-closed 不回退、主库异常回退环境变量、secret 合并、全局单应用兜底、evict 失效，以及渠道 `secret` 加密列（写入加密/留空保留原值/fail-closed 解密/优先级）。以及缺省坐席名单（本租户全部管理员映射 user_id/account、显式配置优先级与租户级空串停用）。
 
 真机探针（8094，`AGENT_QUEUE_MODE=list`）：未配置 `ADMIN_JWT_SECRET` 时 `/agent/api/v1/agent/config`、`/tickets`、`/bindings/audit` 均返回 `code=401` fail-closed；注入密钥后无 token 返回 401、student 角色访问管理员端点返回 403、主库未启用时返回 503。
