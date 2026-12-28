@@ -258,8 +258,9 @@ start_java() {
     return 0
   fi
   nohup java -Dfile.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Dsun.stderr.encoding=UTF-8 \
-    -jar "$jar" --server.port="$port" > "$log" 2>&1 &
+    -jar "$jar" --server.port="$port" </dev/null > "$log" 2>&1 &
   echo "$!" > "$pidfile"
+  disown 2>/dev/null || true
   echo "  + $name :$port 后台启动 → $log"
 }
 
@@ -346,10 +347,25 @@ do_start() {
     echo "  ~ frontend :$dev_port 已在运行（PID $(pid_on_port "$dev_port")），跳过"
     return 0
   fi
-  env "${env_args[@]}" nohup node "$front_js" > "$LOG_DIR/frontend.log" 2>&1 &
-  echo "$!" > "$PID_DIR/frontend.pid"
+  (
+    export "${env_args[@]}"
+    nohup node "$front_js" </dev/null > "$LOG_DIR/frontend.log" 2>&1 &
+    echo "$!" > "$PID_DIR/frontend.pid"
+    disown 2>/dev/null || true
+  )
   echo "  + frontend :$dev_port 后台启动 → $LOG_DIR/frontend.log"
-  wait_http "$dev_port" "frontend" "/login.html" 30 || true
+
+  if ! wait_http "$dev_port" "frontend" "/login.html" 30; then
+    echo
+    echo "[X] 前端 :$dev_port 未就绪，浏览器会打不开 —— 请查看 $LOG_DIR/frontend.log"
+    echo "    常见原因：8080 被占用后自动顺延（看上方实际端口）、node 异常退出、"
+    echo "    DEV_TLS=1 却缺 certs/dev.crt（可设 DEV_TLS=0 走 HTTP）。"
+    return 1
+  fi
+  # Windows/Git Bash 下 $! 可能是 MSYS 层 PID，就绪后用实际监听 PID 校正
+  local real_pid
+  real_pid="$(pid_on_port "$dev_port")"
+  [ -n "$real_pid" ] && printf '%s' "$real_pid" > "$PID_DIR/frontend.pid"
 
   echo
   echo "============================================================"
