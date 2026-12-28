@@ -23,9 +23,13 @@ public class AgentAdminDbConfig {
 
     @Bean(name = "agentMainJdbcTemplate")
     public JdbcTemplate agentMainJdbcTemplate(AgentProperties props) {
+        // characterEncoding 是 Java 字符集名（UTF-8），不是 MySQL 字符集名（utf8mb4）；
+        // mysql-connector-j 9.x 传 utf8mb4 会抛 UnsupportedEncodingException。
+        String javaCharset = "utf8mb4".equalsIgnoreCase(props.mainDbCharset)
+                || "utf8".equalsIgnoreCase(props.mainDbCharset) ? "UTF-8" : props.mainDbCharset;
         HikariConfig cfg = new HikariConfig();
         cfg.setJdbcUrl("jdbc:mysql://" + props.mainDbHost + ":" + props.mainDbPort + "/" + props.mainDbName
-                + "?useUnicode=true&characterEncoding=" + props.mainDbCharset
+                + "?useUnicode=true&characterEncoding=" + javaCharset
                 + "&useSSL=false&allowPublicKeyRetrieval=true");
         cfg.setUsername(props.mainDbUser);
         cfg.setPassword(props.mainDbPassword);

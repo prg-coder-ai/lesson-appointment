@@ -200,3 +200,6 @@ doc-develop/11-培训推广/网页录制/成品
 doc-develop/10-营销规划/-toYU
 /doc-develop/12-ai bot/parent-bot-demo
 ai-agent/spring-boot/target/
+
+# 本地四服务启动器（deploy/local/run-stack.sh）的运行日志与 PID
+.local-run/

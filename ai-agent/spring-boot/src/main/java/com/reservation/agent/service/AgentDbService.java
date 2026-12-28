@@ -25,8 +25,11 @@ public class AgentDbService {
     public AgentDbService(AgentProperties props) {
         this.props = props;
         if (props.agentDbEnabled) {
+            // characterEncoding 需要 Java 字符集名（UTF-8），传 MySQL 名 utf8mb4 会被驱动拒绝
+            String javaCharset = "utf8mb4".equalsIgnoreCase(props.agentDbCharset)
+                    || "utf8".equalsIgnoreCase(props.agentDbCharset) ? "UTF-8" : props.agentDbCharset;
             String url = "jdbc:mysql://" + props.agentDbHost + ":" + props.agentDbPort + "/" + props.agentDbName
-                    + "?useUnicode=true&characterEncoding=" + props.agentDbCharset
+                    + "?useUnicode=true&characterEncoding=" + javaCharset
                     + "&useSSL=false&allowPublicKeyRetrieval=true";
             DriverManagerDataSource ds = new DriverManagerDataSource(url, props.agentDbUser, props.agentDbPassword);
             ds.setDriverClassName("com.mysql.cj.jdbc.Driver");
