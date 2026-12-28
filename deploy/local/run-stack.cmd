@@ -16,7 +16,8 @@ REM
 REM  Env overrides (optional):
 REM    DEV_PORT=8080  DEV_TLS=0  API_PORT=8081  MSG_PORT=8090  AGENT_PORT=8093
 REM    AGENT_QUEUE_MODE=auto|stream|list  BUILD=0|1
-REM    DB_USERNAME=lesson / DB_PASSWORD=<local dev password>  (shared by all 4 services)
+REM    DB_USERNAME=lesson / DB_PASSWORD=<local dev password>  (business DBs + Agent main DB)
+REM    AGENT_DB_USER=agent_app / AGENT_DB_PASSWORD=<local dev password>  (agent_center only)
 REM    JWT_SECRET / AES_KEY / AGENT_API_HMAC_KEY / ADMIN_JWT_SECRET
 REM
 REM  Note: use run-stack.sh (Git Bash) for log files, PID tracking,
@@ -110,9 +111,11 @@ if not defined AGENT_API_HMAC_KEY (
   for /f "usebackq delims=" %%K in (`powershell -NoProfile -Command "[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))"`) do set "AGENT_API_HMAC_KEY=%%K"
 )
 
-REM  Shared DB account for all four services (matches deploy/sql/00-create-databases.sql)
+REM  Business DBs + Agent main DB use lesson; agent_center uses dedicated agent_app (DML only)
 if not defined DB_USERNAME set "DB_USERNAME=lesson"
 if not defined DB_PASSWORD set "DB_PASSWORD=txLesson@001"
+if not defined AGENT_DB_USER set "AGENT_DB_USER=agent_app"
+if not defined AGENT_DB_PASSWORD set "AGENT_DB_PASSWORD=ai_tx_agent@001"
 if not defined AGENT_MAIN_DB_ENABLED set "AGENT_MAIN_DB_ENABLED=true"
 if not defined AGENT_MAIN_DB_HOST set "AGENT_MAIN_DB_HOST=%MYSQL_HOST%"
 if not defined AGENT_MAIN_DB_HOST set "AGENT_MAIN_DB_HOST=127.0.0.1"
@@ -121,8 +124,6 @@ if not defined AGENT_MAIN_DB_PASSWORD set "AGENT_MAIN_DB_PASSWORD=%DB_PASSWORD%"
 if not defined AGENT_MAIN_DB_NAME set "AGENT_MAIN_DB_NAME=lesson_appointment"
 if not defined AGENT_DB_ENABLED set "AGENT_DB_ENABLED=true"
 if not defined AGENT_DB_HOST set "AGENT_DB_HOST=%AGENT_MAIN_DB_HOST%"
-if not defined AGENT_DB_USER set "AGENT_DB_USER=%AGENT_MAIN_DB_USER%"
-if not defined AGENT_DB_PASSWORD set "AGENT_DB_PASSWORD=%AGENT_MAIN_DB_PASSWORD%"
 if not defined AGENT_DB_NAME set "AGENT_DB_NAME=agent_center"
 set "JAVA_API_BASE_URL=http://127.0.0.1:%API_PORT%"
 set "MESSAGE_CENTER_BASE_URL=http://127.0.0.1:%MSG_PORT%"
