@@ -56,7 +56,9 @@ const DOMAIN_FILES = [
   'lessonLedger.js',
   // 2026-11-21：在线课堂（课次键 / 阶段 / 入口按钮 / 状态文案 / 课堂链接）。
   // 放在最后：本身零依赖，且 Web 的 my-classroom-core.js 与小程序都要用它。
-  'classroom.js'
+  'classroom.js',
+  // 2026-12-24：智能客服 Agent（工单/通知/回复/绑定状态文案与质检指标）。
+  'agent.js'
 ];
 
 const ADAPTER_FILES = [
@@ -228,6 +230,19 @@ window.ClassroomDomain = {
   classroomStateText: classroomStateText,
   classroomStateTone: classroomStateTone,
   classroomLink: classroomLink
+};
+// 智能客服 Agent 领域层（2026-12-24，WP6）：状态文案与质检指标唯一权威源。
+window.AgentDomain = {
+  AGENT_TICKET_STATUS: AGENT_TICKET_STATUS,
+  AGENT_NOTIFY_STATUS: AGENT_NOTIFY_STATUS,
+  AGENT_REPLY_STATUS: AGENT_REPLY_STATUS,
+  AGENT_BIND_SOURCE: AGENT_BIND_SOURCE,
+  agentStatusText: agentStatusText,
+  agentTicketStatusText: agentTicketStatusText,
+  agentNotifyStatusText: agentNotifyStatusText,
+  agentReplyStatusText: agentReplyStatusText,
+  agentBindSourceText: agentBindSourceText,
+  agentQualityMetrics: agentQualityMetrics
 };
 
 /* ---- 平台适配层（shared/adapters/*，零 DOM，运行时自动探测 wx/Web） ---- */

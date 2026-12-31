@@ -71,6 +71,8 @@ const BOOKING_PORT = parseInt(process.env.BOOKING_PORT || '8081', 10);
 const MSG_HOST = process.env.MSG_HOST || '127.0.0.1';
 const MSG_PORT = parseInt(process.env.MSG_PORT || '8090', 10);
 const CLASSROOM_PORT = parseInt(process.env.CLASSROOM_PORT || '8092', 10);
+// 智能客服 Agent（Java 版 8093）：0 显式关闭 /agent/ 路由
+const AGENT_PORT = parseInt(process.env.AGENT_PORT || '8093', 10);
 // 2026-11-16 起默认走 HTTPS（局域网 RTC 的 getUserMedia 只在安全上下文放行）。
 // 逃生口：DEV_TLS=0（或 false）退回 HTTP —— 供 tests/ 里硬编码 http://localhost:8080 的脚本用。
 const DEV_TLS = process.env.DEV_TLS !== '0' && process.env.DEV_TLS !== 'false';
@@ -85,6 +87,8 @@ startProxy({
   msgPort: MSG_PORT,
   // 0 表示显式关闭课堂路由（不传 classroomPort 时引擎行为与改造前一致）
   classroomPort: CLASSROOM_PORT > 0 ? CLASSROOM_PORT : undefined,
+  // 0 表示显式关闭 Agent 路由（默认 8093，与 nginx location ^~ /agent/ 一致）
+  agentPort: AGENT_PORT > 0 ? AGENT_PORT : undefined,
   // appWww 不传：由 dev-proxy 的 resolveAppWww 统一给默认值（见上方注释）
   tls: DEV_TLS,
   probe: process.env.NO_PROBE !== '1',

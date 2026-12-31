@@ -444,7 +444,23 @@ export const ENDPOINTS = {
 
   // 审计日志：操作类型 → 中文文案（唯一事实源在后端 AuditAction.label）。
   // 供 auditLog.js 的下拉/表格/详情展示中文；筛选参数仍传英文枚举名。
-  AUDIT_LOG_ACTION_LABELS: '/api/v1/audit-logs/action-labels'
+  AUDIT_LOG_ACTION_LABELS: '/api/v1/audit-logs/action-labels',
+
+  // ── 智能客服 Agent 管理端（阶段4：Java 版 8093，经 nginx location ^~ /agent/ 反代）──
+  // 与 /api/v1/agent/query/*（HMAC 内部只读问答）严格区分；前端只调下列管理端点。
+  // 全部走 JWT；路径前缀 /agent 已在四处免登录白名单之外，不进 /api/v1。
+  AGENT_CONFIG: '/agent/api/v1/agent/config',
+  AGENT_CONFIG_UPDATE: '/agent/api/v1/agent/config/update',
+  AGENT_CHANNELS: '/agent/api/v1/agent/channels',
+  AGENT_CHANNELS_SAVE: '/agent/api/v1/agent/channels/save',
+  AGENT_CONVERSATIONS: '/agent/api/v1/agent/conversations',
+  AGENT_TICKETS: '/agent/api/v1/agent/tickets',
+  AGENT_TICKET_TAKEOVER: (id) => `/agent/api/v1/agent/tickets/${encodeURIComponent(id || '')}/takeover`,
+  AGENT_TICKET_REPLY: (id) => `/agent/api/v1/agent/tickets/${encodeURIComponent(id || '')}/reply`,
+  AGENT_TICKET_CLOSE: (id) => `/agent/api/v1/agent/tickets/${encodeURIComponent(id || '')}/close`,
+  AGENT_BINDINGS: '/agent/api/v1/agent/bindings',
+  AGENT_BINDINGS_SUBMIT: '/agent/api/v1/agent/bindings/submit',
+  AGENT_BINDINGS_AUDIT: '/agent/api/v1/agent/bindings/audit'
 };
 
 // ── 后端程序探测目标（「数据维护 → 后台信息」Tab 与平台端「后端信息」页共用）──

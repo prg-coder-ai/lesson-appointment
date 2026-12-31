@@ -109,6 +109,10 @@
           <i class="fas fa-chalkboard"></i>
           <span>课堂监控</span>
         </div>
+        <div class="menu-item" key="agent_console" data-module="agent">
+          <i class="fas fa-headset"></i>
+          <span>智能客服</span>
+        </div>
         <div class="menu-group-title" data-page-node-id="ZvKXmth7hqNQXWU4ROrLK1">预约检视</div>
         <div class="menu-item" key="lesson_notice" data-page-node-id="DulTHi934i9s28ERRHc4h6">
           <i class="fa fa-calendar-alt" data-page-node-id="y6ECFklu3lWWPQGQONFIQb"></i>
@@ -408,6 +412,10 @@
         // 不在 admin.html 重做一套。embed=1 只隐藏运营台自身 header，页签保留。
         case "classroom_monitor":
           window.embedPageInCenter(dynamicContentCenter, 'classroom-ops.html', null, '课堂监控');
+          return;
+        // ===== 智能客服 Agent（2026-12-24 WP6）：与课堂监控同范式内嵌运营台 =====
+        case "agent_console":
+          window.embedPageInCenter(dynamicContentCenter, 'agent-ops.html', null, '智能客服');
           return;
         // ===== 系统配置：退改规则（免责 / 部分退费 / 不退费的时间点） =====
         case "refund_rule":

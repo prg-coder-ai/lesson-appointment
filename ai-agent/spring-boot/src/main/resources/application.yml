@@ -1,0 +1,117 @@
+# 智能客服 Agent Java 版（与 ai-agent/src/.env.example / Python Stream 契约对齐）
+server:
+  port: ${APP_PORT:8093}
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: agent-spring-boot
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DB:0}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3s
+
+agent:
+  corp-id: ${CORP_ID:}
+  agent-id: ${AGENT_ID:}
+  secret: ${SECRET:}
+  token: ${TOKEN:}
+  encoding-aes-key: ${ENCODING_AES_KEY:}
+  callback-channels: ${CALLBACK_CHANNELS:}
+  app-host: ${APP_HOST:0.0.0.0}
+  app-port: ${APP_PORT:8093}
+  redis-enabled: ${REDIS_ENABLED:true}
+
+  # Agent -> 现网 Java 只读问答 API（独立密钥，不复用现网 HMAC_KEY）
+  agent-api-hmac-key: ${AGENT_API_HMAC_KEY:}
+  java-api-base-url: ${JAVA_API_BASE_URL:http://127.0.0.1:8081}
+  java-api-key-id: ${JAVA_API_KEY_ID:agent-core}
+  java-api-timeout: ${JAVA_API_TIMEOUT:5.0}
+  default-tenant-id: ${DEFAULT_TENANT_ID:0}
+  time-zone: ${TIME_ZONE:Asia/Shanghai}
+  dict-cache-ttl: ${DICT_CACHE_TTL:300}
+  clarify-limit: ${CLARIFY_LIMIT:2}
+
+  # 回调安全
+  callback-body-max-bytes: ${CALLBACK_BODY_MAX_BYTES:1048576}
+  callback-timestamp-ttl: ${CALLBACK_TIMESTAMP_TTL:300}
+  callback-idempotency-ttl: ${CALLBACK_IDEMPOTENCY_TTL:86400}
+  callback-rate-limit-per-minute: ${CALLBACK_RATE_LIMIT_PER_MINUTE:60}
+
+  # 队列契约：stream 为默认，与 Python 版（Redis 7 Stream）键名/消费组/字段完全一致
+  # 仅本机 Redis <5.0 不支持 Stream 时，才用 AGENT_QUEUE_MODE=list 回退
+  queue-mode: ${AGENT_QUEUE_MODE:stream}
+  stream-key: ${STREAM_KEY:agent:inbox}
+  stream-group: ${STREAM_GROUP:agent-workers}
+  retry-stream-key: ${RETRY_STREAM_KEY:agent:retry}
+  dead-letter-stream-key: ${DEAD_LETTER_STREAM_KEY:agent:dead_letter}
+  # 以下 4 项仅在 queue-mode=list 时生效
+  inbox-list-key: ${AGENT_INBOX_LIST_KEY:${AGENT_INBOXLISTKEY:agent:inbox:list}}
+  processing-list-key: ${AGENT_PROCESSING_LIST_KEY:${AGENT_PROCESSINGLISTKEY:agent:inbox:processing}}
+  retry-list-key: ${AGENT_RETRY_LIST_KEY:${AGENT_RETRYLISTKEY:agent:retry:list}}
+  dead-letter-list-key: ${AGENT_DEAD_LETTER_LIST_KEY:${AGENT_DEADLETTERLISTKEY:agent:dead_letter:list}}
+  worker-consumers: ${WORKER_CONSUMERS:2}
+  worker-block-seconds: ${WORKER_BLOCK_SECONDS:2}
+  worker-max-retries: ${WORKER_MAX_RETRIES:3}
+  worker-retry-base-seconds: ${WORKER_RETRY_BASE_SECONDS:5.0}
+  worker-cleanup-interval-seconds: ${WORKER_CLEANUP_INTERVAL_SECONDS:3600}
+
+  # 企微出站与 1C 双通道提醒
+  wecom-api-base-url: ${WECOM_API_BASE_URL:https://qyapi.weixin.qq.com}
+  wecom-send-mode: ${WECOM_SEND_MODE:app}
+  wecom-token-cache-ttl: ${WECOM_TOKEN_CACHE_TTL:7000}
+  # 坐席名单缺省：本租户全部管理员（user.tenant_id=? AND role='admin' AND status='active'）
+  # 企微收件人取管理员 account（约定=企微 userid），站内留痕取管理员 user_id；显式配置优先
+  wecom-agent-userids: ${WECOM_AGENT_USERIDS:}
+  wecom-agent-userids-by-tenant: ${WECOM_AGENT_USERIDS_BY_TENANT:}
+  message-center-base-url: ${MESSAGE_CENTER_BASE_URL:http://127.0.0.1:8090}
+  message-center-jwt-secret: ${MESSAGE_CENTER_JWT_SECRET:}
+  message-center-jwt-ttl: ${MESSAGE_CENTER_JWT_TTL:3600}
+  message-center-inbox-userids: ${MESSAGE_CENTER_INBOX_USERIDS:}
+
+  # 4D 原文加密与留存
+  agent-content-encrypt-key: ${AGENT_CONTENT_ENCRYPT_KEY:}
+  retention-fallback-days: ${RETENTION_FALLBACK_DAYS:90}
+  # 3B 渠道配置缓存（管理端 /channels/save 主动失效；主库未启用时回退 CALLBACK_CHANNELS）
+  channel-cache-ttl: ${CHANNEL_CACHE_TTL:300}
+
+  # 大模型意图增强（OpenAI 兼容协议；留空则仅规则引擎，任何异常回退规则，不中断会话）
+  llm-base-url: ${LLM_BASE_URL:}
+  llm-api-key: ${LLM_API_KEY:}
+  llm-model: ${LLM_MODEL:}
+  llm-timeout: ${LLM_TIMEOUT:8.0}
+  llm-confidence-threshold: ${LLM_CONFIDENCE_THRESHOLD:0.6}
+
+  # 自有库 agent_center（仅绑定/工单/留痕/会话）
+  agent-db-enabled: ${AGENT_DB_ENABLED:false}
+  agent-db-type: ${AGENT_DB_TYPE:mysql}
+  agent-db-host: ${AGENT_DB_HOST:127.0.0.1}
+  agent-db-port: ${AGENT_DB_PORT:3306}
+  agent-db-name: ${AGENT_DB_NAME:agent_center}
+  agent-db-user: ${AGENT_DB_USER:agent_app}
+  agent-db-password: ${AGENT_DB_PASSWORD:}
+  agent-db-charset: ${AGENT_DB_CHARSET:utf8mb4}
+
+  # 管理端运营 API（阶段3余下工作）：JWT 与现网同密钥，主库仅访问 sys_tenant_agent_config / audit_log
+  admin-jwt-secret: ${ADMIN_JWT_SECRET:}
+  main-db-enabled: ${AGENT_MAIN_DB_ENABLED:false}
+  main-db-host: ${AGENT_MAIN_DB_HOST:127.0.0.1}
+  main-db-port: ${AGENT_MAIN_DB_PORT:3306}
+  main-db-name: ${AGENT_MAIN_DB_NAME:lesson_appointment}
+  main-db-user: ${AGENT_MAIN_DB_USER:}
+  main-db-password: ${AGENT_MAIN_DB_PASSWORD:}
+  main-db-charset: ${AGENT_MAIN_DB_CHARSET:utf8mb4}
+
+logging:
+  charset:
+    console: UTF-8
+  level:
+    com.reservation.agent: INFO

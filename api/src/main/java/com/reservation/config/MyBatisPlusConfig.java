@@ -81,7 +81,11 @@ public class MyBatisPlusConfig {
             // sys_eclassroom_instance = 课堂服务实例注册（地址/端口/状态）；
             // sys_tenant_eclassroom = 租户-实例关联（tenant_id 是业务列而非隔离列，由业务层显式查询）。
             // 不排除则插件的 `tenant_id = ?` 会撞 Unknown column（与 sys_industry 同因）。
-            "sys_eclassroom_instance", "sys_tenant_eclassroom"
+            "sys_eclassroom_instance", "sys_tenant_eclassroom",
+            // 智能客服渠道映射表（2026-12-24 WP1）：tenant_id 是业务归属列而非隔离列，
+            // 与 sys_tenant_eclassroom 同因；平台管理员视角需能查全量，业务层显式按 tenant_id 过滤。
+            // 不排除会被拼 `tenant_id = ?`，导致按 corp_id+agent_id 映射租户时查空。
+            "sys_tenant_agent_config"
     );
 
     @Bean

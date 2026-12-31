@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智能客服运营台</title>
+  <link rel="stylesheet" href="js/public/vendor/font-awesome/css/all.min.css">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #f5f6f8; color: #1f2328;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+    }
+    .ops-header {
+      display: flex; align-items: center; gap: 12px; padding: 12px 20px;
+      background: #fff; border-bottom: 1px solid #e3e6ea; position: sticky; top: 0; z-index: 20;
+    }
+    .ops-header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+    .ops-header .spacer { flex: 1; }
+    .ops-header .who { color: #6b7280; font-size: 12px; }
+    .embed-mode .ops-header { display: none; }
+    .btn {
+      padding: 6px 14px; border-radius: 6px; border: 1px solid #d0d5dd; background: #fff;
+      color: #1f2328; font-size: 13px; cursor: pointer;
+    }
+    .btn:hover { background: #f2f4f7; }
+    .btn.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+    .btn.primary:hover { background: #388bfd; }
+    .btn.danger { border-color: #f5c2c0; color: #b42318; }
+    .btn.small { padding: 3px 9px; font-size: 12px; }
+    .ops-tabs {
+      display: flex; gap: 4px; padding: 10px 20px 0; background: #fff; border-bottom: 1px solid #e3e6ea;
+      flex-wrap: wrap;
+    }
+    .ops-tabs button {
+      padding: 8px 16px; border: none; background: transparent; cursor: pointer; font-size: 13px;
+      color: #6b7280; border-bottom: 2px solid transparent;
+    }
+    .ops-tabs button.active { color: #1f6feb; border-bottom-color: #1f6feb; font-weight: 600; }
+    main { padding: 16px 20px 40px; }
+    .tab { display: none; }
+    .tab.active { display: block; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .card { background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; padding: 12px 14px; }
+    .card .k { color: #6b7280; font-size: 12px; }
+    .card .v { font-size: 22px; font-weight: 600; margin-top: 4px; }
+    .card .v.warn { color: #b54708; }
+    .panel { background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; margin-bottom: 14px; }
+    .panel-head {
+      display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #eef0f3;
+      font-weight: 600;
+    }
+    .panel-head .spacer { flex: 1; }
+    .panel-body { padding: 12px 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
+    th { color: #6b7280; font-weight: 600; background: #fafbfc; position: sticky; top: 0; }
+    tr:hover td { background: #fafbfc; }
+    .table-wrap { max-height: 460px; overflow: auto; }
+    .tag { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 11px; }
+    .tag.ok { background: #e7f6ec; color: #1a7f37; }
+    .tag.warn { background: #fff4e5; color: #b54708; }
+    .tag.err { background: #feeceb; color: #b42318; }
+    .tag.mute { background: #f2f4f7; color: #6b7280; }
+    .field { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; margin-bottom: 6px; }
+    .field input, .field select {
+      padding: 5px 8px; border: 1px solid #d0d5dd; border-radius: 6px; font-size: 12.5px; background: #fff;
+    }
+    .field input[type=text] { width: 220px; }
+    .field input[type=number] { width: 110px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 14px; }
+    .form-grid label { display: block; color: #6b7280; font-size: 12px; margin-bottom: 3px; }
+    .form-grid input, .form-grid select {
+      width: 100%; padding: 6px 8px; border: 1px solid #d0d5dd; border-radius: 6px; font-size: 12.5px;
+    }
+    .empty { color: #98a2b3; padding: 18px; text-align: center; }
+    .muted { color: #6b7280; line-height: 1.7; }
+    .inline-form { padding: 10px; background: #f8fafc; border: 1px dashed #d0d5dd; border-radius: 6px; margin-top: 8px; }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; background: #1f2328; color: #fff; padding: 10px 16px;
+      border-radius: 6px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <script>(function () { if (new URLSearchParams(location.search).get('embed') === '1') { document.documentElement.classList.add('embed-mode'); } })();</script>
+
+  <header class="ops-header">
+    <h1>智能客服运营台</h1>
+    <span class="spacer"></span>
+    <span class="who" id="ao-who"></span>
+    <button class="btn" onclick="window.agentOpsRefreshAll()">刷新全部</button>
+  </header>
+
+  <div class="ops-tabs">
+    <button class="active" id="ao-tab-btn-conversations" onclick="window.agentOpsSwitchTab('conversations')">会话观察</button>
+    <button id="ao-tab-btn-tickets" onclick="window.agentOpsSwitchTab('tickets')">工单与提醒</button>
+    <button id="ao-tab-btn-bindings" onclick="window.agentOpsSwitchTab('bindings')">绑定审核</button>
+    <button id="ao-tab-btn-channels" onclick="window.agentOpsSwitchTab('channels')">渠道与配置</button>
+    <button id="ao-tab-btn-quality" onclick="window.agentOpsSwitchTab('quality')">质检与指标</button>
+  </div>
+
+  <main>
+    <!-- 会话观察 -->
+    <section id="ao-tab-conversations" class="tab active">
+      <div class="panel">
+        <div class="panel-head">会话列表 <span class="spacer"></span>
+          <span class="field">外部联系人 <input type="text" id="ao-conv-ext" placeholder="external_userid，可留空"></span>
+          <button class="btn primary" onclick="window.agentOpsLoadConversations()">查询</button>
+        </div>
+        <div class="table-wrap"><table id="ao-conv-table"></table></div>
+      </div>
+    </section>
+
+    <!-- 工单与提醒 -->
+    <section id="ao-tab-tickets" class="tab">
+      <div class="panel">
+        <div class="panel-head">转人工工单 <span class="spacer"></span>
+          <span class="field">状态
+            <select id="ao-ticket-status">
+              <option value="">全部</option>
+              <option value="pending">待处理</option>
+              <option value="processing">处理中</option>
+              <option value="closed">已关闭</option>
+            </select>
+          </span>
+          <button class="btn primary" onclick="window.agentOpsLoadTickets()">查询</button>
+        </div>
+        <div class="table-wrap"><table id="ao-ticket-table"></table></div>
+      </div>
+      <div class="panel" id="ao-ticket-action-panel" style="display:none">
+        <div class="panel-head" id="ao-ticket-action-title">工单操作</div>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div><label>接管坐席（接管/回复时填写）</label><input type="text" id="ao-ticket-assignee" placeholder="管理端账号，可留空"></div>
+            <div><label>人工回复内容（回复时必填）</label><input type="text" id="ao-ticket-content" placeholder="发送给家长的人工答复"></div>
+          </div>
+          <div style="margin-top:10px">
+            <button class="btn primary" id="ao-ticket-submit" onclick="window.agentOpsSubmitTicketAction()">提交</button>
+            <button class="btn" onclick="window.agentOpsCloseTicketAction()">取消</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 绑定审核（2C） -->
+    <section id="ao-tab-bindings" class="tab">
+      <div class="panel">
+        <div class="panel-head">家长—子女绑定审核 <span class="spacer"></span>
+          <span class="muted">手机号归属由服务端经只读核验接口核对，页面不展示手机号密文</span>
+          <button class="btn" onclick="window.agentOpsOpenBindingSubmit()">登记绑定申请</button>
+          <button class="btn primary" onclick="window.agentOpsLoadBindings()">刷新</button>
+        </div>
+        <div class="table-wrap"><table id="ao-binding-table"></table></div>
+      </div>
+      <div class="panel" id="ao-binding-submit-panel" style="display:none">
+        <div class="panel-head">登记家长—子女绑定申请（2C 阶段 0）</div>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div><label>租户 ID（平台管理员必填；租户管理员留空）</label><input type="text" id="ao-binding-submit-tenant" placeholder="tenantId"></div>
+            <div><label>企微外部联系人 ID（来自已验签渠道，必填）</label><input type="text" id="ao-binding-submit-external" placeholder="external_userid"></div>
+            <div><label>学生 UUID（业务库 user.user_id，必填）</label><input type="text" id="ao-binding-submit-student" placeholder="36 位 UUID"></div>
+            <div><label>unionid（可选）</label><input type="text" id="ao-binding-submit-unionid" placeholder="wx_unionid"></div>
+            <div><label>openid（可选）</label><input type="text" id="ao-binding-submit-openid" placeholder="wx_openid"></div>
+            <div><label>学生姓名（可选）</label><input type="text" id="ao-binding-submit-name" placeholder="仅用于展示"></div>
+            <div><label>监护人手机号密文（必填，&lt;hmac&gt;:&lt;aes&gt; 格式）</label><input type="text" id="ao-binding-submit-phone" placeholder="禁止填入明文手机号"></div>
+          </div>
+          <div class="muted" style="margin-top:8px">提交后恒为待审核（pending_audit）；服务端在审核时经只读核验接口核对手机号归属，绝不自动置为已核对。</div>
+          <div style="margin-top:10px">
+            <button class="btn primary" onclick="window.agentOpsSubmitBindingRequest()">提交申请</button>
+            <button class="btn" onclick="window.agentOpsCloseBindingSubmit()">取消</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel" id="ao-binding-action-panel" style="display:none">
+        <div class="panel-head" id="ao-binding-action-title">审核操作</div>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div><label>学生 UUID（改绑时必填，需与业务库学生一致）</label><input type="text" id="ao-binding-student" placeholder="36 位 UUID"></div>
+            <div><label>审核说明（驳回/改绑/解绑时建议填写）</label><input type="text" id="ao-binding-reason" placeholder="写入 binding_audit 留痕"></div>
+          </div>
+          <div style="margin-top:10px">
+            <button class="btn primary" id="ao-binding-submit" onclick="window.agentOpsSubmitBindingAudit()">提交审核</button>
+            <button class="btn" onclick="window.agentOpsCloseBindingAction()">取消</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 渠道与配置（3B / 4D） -->
+    <section id="ao-tab-channels" class="tab">
+      <div class="panel">
+        <div class="panel-head">企微应用与客服渠道（3B 同租户多应用） <span class="spacer"></span>
+          <button class="btn" onclick="window.agentOpsResetChannelForm()">清空表单</button>
+          <button class="btn primary" onclick="window.agentOpsLoadChannels()">刷新</button>
+        </div>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div><label>configId（留空为新增）</label><input type="number" id="ao-ch-id" placeholder=""></div>
+            <div><label>tenantId</label><input type="number" id="ao-ch-tenant" placeholder=""></div>
+            <div><label>channelType</label><select id="ao-ch-type"><option value="wecom_group">wecom_group</option><option value="wecom_kf">wecom_kf</option></select></div>
+            <div><label>corpId</label><input type="text" id="ao-ch-corp" placeholder="ww..."></div>
+            <div><label>agentId</label><input type="text" id="ao-ch-agent" placeholder="1000002"></div>
+            <div><label>token（新增/编辑均需填写；加密存储不回显）</label><input type="text" id="ao-ch-token" placeholder=""></div>
+            <div><label>encodingAesKey（新增/编辑均需填写；加密存储不回显）</label><input type="text" id="ao-ch-aeskey" placeholder=""></div>
+            <div><label>SECRET（可选；加密存储不回显，留空=保持原值/回退环境变量）</label><input type="text" id="ao-ch-secret" placeholder=""></div>
+            <div><label>timeZone</label><input type="text" id="ao-ch-tz" placeholder="Asia/Shanghai"></div>
+            <div><label>status</label><select id="ao-ch-status"><option value="active">active</option><option value="disabled">disabled</option></select></div>
+            <div><label>enabled</label><select id="ao-ch-enabled"><option value="1">启用</option><option value="0">停用</option></select></div>
+            <div><label>租户留存天数（空=跟随平台默认 90）</label><input type="number" id="ao-ch-retention" placeholder="留空跟随平台"></div>
+          </div>
+          <div style="margin-top:10px">
+            <button class="btn primary" onclick="window.agentOpsSaveChannel()">保存渠道</button>
+          </div>
+        </div>
+        <div class="table-wrap"><table id="ao-channel-table"></table></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">租户总开关与留存默认值（4D） <span class="spacer"></span>
+          <button class="btn" onclick="window.agentOpsLoadConfigForm()">读取当前配置</button>
+        </div>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div><label>tenantId</label><input type="number" id="ao-cfg-tenant" placeholder=""></div>
+            <div><label>enabled（菜单显隐唯一判据）</label><select id="ao-cfg-enabled"><option value="1">启用</option><option value="0">停用</option></select></div>
+            <div><label>timeZone</label><input type="text" id="ao-cfg-tz" placeholder="Asia/Shanghai"></div>
+            <div><label>messageRetentionDays（留空跟随平台）</label><input type="number" id="ao-cfg-retention" placeholder="留空跟随平台"></div>
+          </div>
+          <div style="margin-top:10px">
+            <button class="btn primary" onclick="window.agentOpsUpdateConfig()">保存开关与留存</button>
+          </div>
+          <div class="muted" style="margin-top:8px">
+            生效优先级：租户留存天数 &gt; 平台 <code>sys_system_config.agent.message.retention.days</code>（默认 90 天） &gt; 代码兜底 90 天。
+            到期只清理 <code>message_content</code> 加密原文，<code>message_log</code> 摘要与审计不删。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 质检与指标 -->
+    <section id="ao-tab-quality" class="tab">
+      <div class="panel">
+        <div class="panel-head">质检与指标（由当前页会话与工单派生） <span class="spacer"></span>
+          <button class="btn primary" onclick="window.agentOpsLoadQuality()">重新统计</button>
+        </div>
+        <div class="panel-body">
+          <div class="cards" id="ao-quality-cards"></div>
+          <div class="muted">
+            口径：自动解决率 / 转人工率按会话列表末次回复状态统计（服务端单次最多返回 100 条，仅代表当前页样本）；
+            双通道到达率按已触发通知的工单（状态非 pending）统计「已送达」占比；
+            事实错误抽查、越权拦截数与回调时延 P95 需依赖质检抽检明细，后续工作包接入。
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="ao-toast"></div>
+
+  <script src="js/public/vendor/axios.min.js"></script>
+  <script src="js/shared-domain-bridge.js"></script>
+  <script src="js/public/utility_request.js"></script>
+  <script src="js/agent/ops.js"></script>
+</body>
+</html>

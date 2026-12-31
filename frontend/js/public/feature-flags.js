@@ -163,6 +163,82 @@
     items.forEach(function (item) {
       item.style.display = enabled ? '' : 'none';
     });
+
+    // 智能客服 Agent（2026-12-24 WP6）：沿用课堂同一套「未核对先显示、核对后收敛」双保险，
+    // 但独立缓存键与核对标记，避免课堂开关变动误伤智能客服菜单。
+    applyAgentMenuVisibility();
+  }
+
+  // ==================== 智能客服 Agent 特性开关（WP6）====================
+  var AGENT_STORAGE_KEY = 'agentConfig';
+  var AGENT_VERIFIED_KEY = 'agentConfigVerified';
+  var _agentEnsurePromise = null;
+
+  function isAgentVerified() {
+    try { return sessionStorage.getItem(AGENT_VERIFIED_KEY) === '1'; } catch (e) { return false; }
+  }
+  function markAgentVerified() {
+    try { sessionStorage.setItem(AGENT_VERIFIED_KEY, '1'); } catch (e) { /* ignore */ }
+  }
+  function getAgentConfig() {
+    try { return JSON.parse(localStorage.getItem(AGENT_STORAGE_KEY) || 'null'); } catch (e) { return null; }
+  }
+  function setAgentConfig(config) {
+    try { localStorage.setItem(AGENT_STORAGE_KEY, JSON.stringify(config || null)); }
+    catch (e) { console.error('setAgentConfig 写入失败', e); }
+  }
+  function hasAgent() {
+    var config = getAgentConfig();
+    return config !== null && config.enabled === true;
+  }
+  /** 主动核对一次 Agent 配置；force=true 无视本地缓存（每标签页核对一次，缓存脏可自愈） */
+  function ensureAgentConfig(force) {
+    var cur = getAgentConfig();
+    if (cur !== null && !force) return Promise.resolve(cur);
+    if (_agentEnsurePromise) return _agentEnsurePromise;
+
+    var token = null;
+    try { token = localStorage.getItem('token'); } catch (e) { /* ignore */ }
+    var ep = (window.ApiPaths && window.ApiPaths.ENDPOINTS && window.ApiPaths.ENDPOINTS.AGENT_CONFIG) || '';
+    if (!token || !ep || typeof window.request !== 'function') {
+      return Promise.resolve(null);
+    }
+
+    _agentEnsurePromise = window.request({
+      url: ep,
+      method: 'get',
+      customLoading: false,
+      customErrorMsg: false
+    }).then(function (cfg) {
+      if (cfg) {
+        setAgentConfig(cfg);
+        markAgentVerified();
+      }
+      return getAgentConfig();
+    }).catch(function () {
+      return null;
+    }).then(function (v) {
+      _agentEnsurePromise = null;
+      return v;
+    });
+    return _agentEnsurePromise;
+  }
+  function applyAgentMenuVisibility() {
+    var items = document.querySelectorAll('.menu-item[data-module="agent"]');
+    if (!items.length) return;
+
+    if (!isAgentVerified()) {
+      items.forEach(function (item) { item.style.display = ''; });
+      ensureAgentConfig(true).then(function (v) {
+        if (v !== null) applyAgentMenuVisibility();
+      });
+      return;
+    }
+    var config = getAgentConfig();
+    var enabled = config !== null && config.enabled === true;
+    items.forEach(function (item) {
+      item.style.display = enabled ? '' : 'none';
+    });
   }
 
   /**
@@ -247,4 +323,10 @@
   window.setEclassroomConfig = setConfig;
   window.applyMenuVisibility = applyMenuVisibility;
   window.guardClassroom = guardClassroom;
+  // 智能客服 Agent（WP6）
+  window.hasAgent = hasAgent;
+  window.hasAgentConfigVerified = isAgentVerified;
+  window.ensureAgentConfig = ensureAgentConfig;
+  window.setAgentConfig = setAgentConfig;
+  window.applyAgentMenuVisibility = applyAgentMenuVisibility;
 })();

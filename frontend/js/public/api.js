@@ -331,6 +331,25 @@ const userStr = STORE.getItem('currentUser');
     }
   }
 
+  // 智能客服 Agent 配置兜底补拉（同课堂口径：缓存为空且本标签页未核对过才发一次）
+  var _agentVerified = false;
+  try {
+    _agentVerified = typeof window.hasAgentConfigVerified === 'function'
+      && window.hasAgentConfigVerified();
+  } catch (e) { /* ignore */ }
+  if (STORE.getItem('token') && !STORE.getItem('agentConfig') && !_agentVerified) {
+    var _AEP = (window.ApiPaths && window.ApiPaths.ENDPOINTS) || {};
+    if (_AEP.AGENT_CONFIG) {
+      request({ url: _AEP.AGENT_CONFIG, method: 'get', customLoading: false, customErrorMsg: false })
+      .then(function (data) {
+        if (data && typeof window.setAgentConfig === 'function') {
+          window.setAgentConfig(data);
+        }
+      })
+      .catch(function (e) { /* ignore - non-critical */ });
+    }
+  }
+
   return userInfo;
  }
 

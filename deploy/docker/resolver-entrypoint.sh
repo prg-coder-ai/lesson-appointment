@@ -17,6 +17,8 @@
 #   MSG_UPSTREAM       例：http://message-service-xxxxxxxx.ap-shanghai.internal-run.tcloudbase.com:8090
 #   CLASSROOM_UPSTREAM 例：http://classroom-service-xxxxxxxx.ap-shanghai.internal-run.tcloudbase.com:8092
 #                      （2026-11-10 合并 eClassroom 分支后新增，在线课堂 + /ws/classrooms 反代）
+#   AGENT_UPSTREAM     例：http://agent-xxxxxxxx.ap-shanghai.internal-run.tcloudbase.com:8093
+#                      （可选，默认 http://127.0.0.1:8093；/agent/ 前缀回调与管理端运营 API）
 #
 #   ⚠ 内网域名必须带端口，且端口只能等于该服务**发布时填写的容器端口**
 #     （api=8081 / message-service=8090），其他端口不可用；内网是 http，不是 https。
@@ -41,6 +43,8 @@ RESOLVER_CONF=/etc/nginx/conf.d/00-resolver.conf
 API_UPSTREAM="${API_UPSTREAM:-}"
 MSG_UPSTREAM="${MSG_UPSTREAM:-}"
 CLASSROOM_UPSTREAM="${CLASSROOM_UPSTREAM:-}"
+# 可选：未配置时默认本机 8093（仅 /agent/ 前缀 502，不影响其余站点）
+AGENT_UPSTREAM="${AGENT_UPSTREAM:-http://127.0.0.1:8093}"
 
 die() { echo "[nginx-boot] ERROR: $*" >&2; exit 1; }
 
@@ -60,6 +64,7 @@ die() { echo "[nginx-boot] ERROR: $*" >&2; exit 1; }
 API_UPSTREAM="${API_UPSTREAM%/}"
 MSG_UPSTREAM="${MSG_UPSTREAM%/}"
 CLASSROOM_UPSTREAM="${CLASSROOM_UPSTREAM%/}"
+AGENT_UPSTREAM="${AGENT_UPSTREAM%/}"
 
 # 硬拦已被实测证伪的写法（见文件头）
 case "$API_UPSTREAM" in
@@ -73,6 +78,10 @@ esac
 case "$CLASSROOM_UPSTREAM" in
     *svc.cluster.local*)
         die "CLASSROOM_UPSTREAM 用了 svc.cluster.local —— 同上，必 502：$CLASSROOM_UPSTREAM" ;;
+esac
+case "$AGENT_UPSTREAM" in
+    *svc.cluster.local*)
+        die "AGENT_UPSTREAM 用了 svc.cluster.local —— 同上，必 502：$AGENT_UPSTREAM" ;;
 esac
 
 # 防呆：两个上游填反是最常见的配置事故，表现是「接口全 404」而不是连不上
@@ -88,18 +97,18 @@ case "$CLASSROOM_UPSTREAM" in
     *) echo "[nginx-boot] WARN: CLASSROOM_UPSTREAM 看起来不像课堂服务：$CLASSROOM_UPSTREAM" >&2 ;;
 esac
 
-export API_UPSTREAM MSG_UPSTREAM CLASSROOM_UPSTREAM
+export API_UPSTREAM MSG_UPSTREAM CLASSROOM_UPSTREAM AGENT_UPSTREAM
 
 # ------------------------------------------------------------------------------
 # ② 白名单渲染：只替换这两个变量，nginx 自己的 $host / $remote_addr 原样保留
 #    （不能用官方 /etc/nginx/templates 机制：20-envsubst-on-templates.sh 会替换**所有** $VAR，
 #      把 nginx 变量清成空串 —— 反代会丢真实 IP、Host 变空，排查成本极高）
 # ------------------------------------------------------------------------------
-envsubst '${API_UPSTREAM} ${MSG_UPSTREAM} ${CLASSROOM_UPSTREAM}' < "$TPL" > "$OUT"
+envsubst '${API_UPSTREAM} ${MSG_UPSTREAM} ${CLASSROOM_UPSTREAM} ${AGENT_UPSTREAM}' < "$TPL" > "$OUT"
 
 grep -qF 'proxy_pass $api_upstream' "$OUT" \
     || die "渲染结果里找不到 proxy_pass \$api_upstream —— 模板或 envsubst 白名单有问题"
-if grep -q 'API_UPSTREAM}' "$OUT" || grep -q 'MSG_UPSTREAM}' "$OUT" || grep -q 'CLASSROOM_UPSTREAM}' "$OUT"; then
+if grep -q 'API_UPSTREAM}' "$OUT" || grep -q 'MSG_UPSTREAM}' "$OUT" || grep -q 'CLASSROOM_UPSTREAM}' "$OUT" || grep -q 'AGENT_UPSTREAM}' "$OUT"; then
     die "渲染结果里仍有未替换的占位符（envsubst 没生效）"
 fi
 
@@ -133,6 +142,7 @@ echo "[nginx-boot] resolver   -> ${SERVERS}"
 echo "[nginx-boot] API_UPSTREAM       = ${API_UPSTREAM}"
 echo "[nginx-boot] MSG_UPSTREAM       = ${MSG_UPSTREAM}"
 echo "[nginx-boot] CLASSROOM_UPSTREAM = ${CLASSROOM_UPSTREAM}"
+echo "[nginx-boot] AGENT_UPSTREAM     = ${AGENT_UPSTREAM}"
 echo "[nginx-boot] 生效的上游配置："
 grep -nE '_upstream "|proxy_pass' "$OUT" | sed 's/^/[nginx-boot]   /' || true
 echo "[nginx-boot] /etc/resolv.conf："

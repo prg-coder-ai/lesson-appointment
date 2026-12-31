@@ -59,6 +59,15 @@ function toMessageService(urlPath) {
 }
 
 /**
+ * 智能客服 Agent（默认 8093）：回调 `/agent/wecom/callback` 与管理端运营 API
+ * `/agent/api/v1/agent/*` 均挂在独立 `/agent/` 前缀下，与 nginx `location ^~ /agent/`
+ * 的上游分流保持一致（不污染 `/api/v1` 的四处免登录白名单）。
+ */
+function toAgentService(urlPath) {
+  return urlPath.startsWith('/agent/');
+}
+
+/**
  * 是否属于 classroom-service（8092 在线课堂）。
  *
  * <p>前缀清单必须与 deploy/nginx/booking.conf 保持一致 —— 两边不同步会出现
@@ -523,11 +532,24 @@ function startProxy(o) {
       hostHeader: o.classroomHostHeader || o.apiHostHeader,
     })
     : null;
+  // 智能客服 Agent 也是可选的：不传 agentPort 时不挂 /agent/ 路由（零回归）
+  const agentTarget = o.agentPort
+    ? normalizeTarget({
+      protocol: o.agentProtocol || o.apiProtocol,
+      host: o.agentHost || o.apiHost,
+      port: o.agentPort,
+      hostHeader: o.agentHostHeader || o.apiHostHeader,
+    })
+    : null;
   // 本地监听协议：DEV_TLS 开启且证书可用时走 HTTPS，否则保持 HTTP（默认，零回归）
   const tls = resolveTls(o.tls);
   const scheme = tls ? 'https' : 'http';
   const handler = (req, res) => {
     const urlPath = (req.url || '/').split('?')[0];
+    // Agent 必须排在 /api/v1 之前：/agent/api/v1/agent/* 不能落进 booking 兜底
+    if (agentTarget && toAgentService(urlPath)) {
+      return proxy(req, res, agentTarget, 'agent');
+    }
     if (urlPath.startsWith('/api/v1')) {
       if (toMessageService(urlPath)) {
         return proxy(req, res, msgTarget, 'message-service');

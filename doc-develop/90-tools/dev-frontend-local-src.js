@@ -76,6 +76,8 @@ const MSG_PORT = parseInt(process.env.MSG_PORT || '8090', 10);
 // 课堂：默认 8092；设 CLASSROOM_PORT=0 可彻底关闭课堂路由（只调预约/消息时用）
 const CLASSROOM_HOST = process.env.CLASSROOM_HOST || API_HOST;
 const CLASSROOM_PORT = parseInt(process.env.CLASSROOM_PORT || '8092', 10);
+// 智能客服 Agent（Java 版 8093）：0 显式关闭 /agent/ 路由
+const AGENT_PORT = parseInt(process.env.AGENT_PORT || '8093', 10);
 // 2026-11-16 起默认走 HTTPS（局域网另一台电脑用摄像头必须有它：getUserMedia 只在
 // 安全上下文（https / localhost）放行，http://192.168.x.x 会被浏览器禁掉）。
 // 逃生口：DEV_TLS=0（或 false）退回 HTTP —— 供 tests/ 里硬编码 http://localhost:8080 的脚本用。
@@ -99,6 +101,8 @@ startProxy({
   // 0 表示显式关闭：dev-proxy 引擎在不传 classroomPort 时，行为与两服务版完全一致
   classroomHost: CLASSROOM_HOST,
   classroomPort: CLASSROOM_PORT > 0 ? CLASSROOM_PORT : undefined,
+  // 0 表示显式关闭 Agent 路由（默认 8093）
+  agentPort: AGENT_PORT > 0 ? AGENT_PORT : undefined,
   tls: DEV_TLS,
   probe: process.env.NO_PROBE !== '1',
   onProbe({ okBooking, okMsg, okClassroom }) {

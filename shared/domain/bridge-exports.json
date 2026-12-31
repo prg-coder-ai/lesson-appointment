@@ -22,7 +22,8 @@
     { "file": "errorCode.js", "global": "ErrorCodeDomain" },
     { "file": "message.js", "global": "MessageDomain" },
     { "file": "lessonLedger.js", "global": "LessonLedgerDomain" },
-    { "file": "classroom.js", "global": "ClassroomDomain" }
+    { "file": "classroom.js", "global": "ClassroomDomain" },
+    { "file": "agent.js", "global": "AgentDomain" }
   ],
 
   "_notExposed_note": [

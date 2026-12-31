@@ -66,7 +66,15 @@ public enum AuditAction {
     APP_PACKAGE_STATUS("课堂App安装包上下架"),
     // 2026-12-09：物理删除会抹掉包本体和记录，必须单独留一条审计，
     // 否则「谁传过带毒包」的证据链在删除那一刻断掉。删前由 @Audit 序列化参数留存。
-    APP_PACKAGE_DELETE("删除课堂App安装包");
+    APP_PACKAGE_DELETE("删除课堂App安装包"),
+
+    // 智能客服 Agent（WP3 管理端：渠道/开关/坐席/绑定审核，logParams=false 避免记录凭据与原文）
+    AGENT_CHANNEL_SAVE("保存智能客服渠道配置"),
+    AGENT_CONFIG_UPDATE("更新智能客服租户开关与留存配置"),
+    AGENT_TICKET_TAKEOVER("坐席接管智能客服工单"),
+    AGENT_TICKET_REPLY("坐席回复智能客服工单"),
+    AGENT_TICKET_CLOSE("关闭智能客服工单"),
+    AGENT_BINDING_AUDIT("审核家长子女绑定");
 
     private final String label;
     AuditAction(String label) { this.label = label; }

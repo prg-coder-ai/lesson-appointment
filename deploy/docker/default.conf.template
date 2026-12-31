@@ -13,6 +13,8 @@
 #   API_UPSTREAM       = http://api-xxxxxxxx.ap-shanghai.internal-run.tcloudbase.com:8081
 #   MSG_UPSTREAM       = http://message-service-xxxxxxxx.ap-shanghai.internal-run.tcloudbase.com:8090
 #   CLASSROOM_UPSTREAM = http://classroom-xxxxxxxx.ap-shanghai.internal-run.tcloudbase.com:8092
+#   AGENT_UPSTREAM     = http://agent-xxxxxxxx.ap-shanghai.internal-run.tcloudbase.com:8093
+#                      （可选，默认 http://127.0.0.1:8093；/agent/ 前缀回调与管理端运营 API）
 #
 #   ⚠ CLASSROOM_UPSTREAM 缺少 → 上面所有 /api/v1/{classrooms,files,uploads,attendance,
 #     schedules,rtc,recordings,admin/*} 与 /ws/classrooms 的 proxy_pass 指向空，上线即 502/404。
@@ -72,6 +74,7 @@ server {
     set $api_upstream "${API_UPSTREAM}";
     set $msg_upstream "${MSG_UPSTREAM}";
     set $classroom_upstream "${CLASSROOM_UPSTREAM}";
+    set $agent_upstream "${AGENT_UPSTREAM}";
 
     root   /var/www/frontend;             # dist 已复制到容器 /var/www/frontend
     index  index.html;                    # dist/index.html = 统一登录入口页
@@ -124,6 +127,21 @@ server {
     proxy_connect_timeout 10s;
     proxy_read_timeout    120s;
     proxy_send_timeout    120s;
+
+    # ==========================================================================
+    # 零、智能客服 Agent（独立 /agent/ 前缀，不污染 /api/v1 白名单）
+    #   /agent/wecom/callback  → 企微回调（验签/解密/MsgId 幂等/入队，<5s 返回）
+    #   /agent/api/v1/agent/*  → 管理端运营 API（JWT，Agent 内 AdminJwtService 验签）
+    #   ⚠ 优先级：^~ 前缀匹配优先于正则，且必须写在 /api/v1 之前防止落进 booking 兜底；
+    #     proxy_pass 不带 URI（不能写成 $agent_upstream/），否则 /agent 前缀被吃掉。
+    # ==========================================================================
+    location ^~ /agent/ {
+        proxy_pass $agent_upstream;
+        proxy_set_header Connection '';
+        proxy_cache off;
+        limit_req zone=api_zone burst=50 nodelay;
+        limit_req_status 429;
+    }
 
     # ==========================================================================
     # 一、走 message-service 的 4 条（前缀必须与 dev-proxy.js 完全一致）
@@ -460,7 +478,7 @@ server {
     # server 级 X-Frame-Options DENY 会让浏览器拒绝在 frame 中显示。
     # 必须放在 location ~* \.html$ 之前（正则 location 按配置顺序首个命中）。
     # nginx add_header 覆盖式继承：本块一旦写 add_header，其余安全头必须整套重发。
-    location ~ ^/(promo|auditLog|classroom-ops|legal)\.html$ {
+    location ~ ^/(promo|auditLog|classroom-ops|legal|agent-ops)\.html$ {
         add_header X-Frame-Options "SAMEORIGIN" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-XSS-Protection "1; mode=block" always;
